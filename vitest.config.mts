@@ -17,12 +17,22 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      include: ['src/renderer/src/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}'],
       exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/**/__fixtures__/**',
+        'src/**/*.d.ts',
+        'src/main/index.ts',
+        'src/preload/**',
         'src/renderer/src/main.tsx',
-        'src/renderer/src/env.d.ts',
         'src/renderer/src/test/**'
-      ]
+      ],
+      thresholds: {
+        lines: 80,
+        functions: 80,
+        branches: 80,
+        statements: 80
+      }
     }
   }
 })

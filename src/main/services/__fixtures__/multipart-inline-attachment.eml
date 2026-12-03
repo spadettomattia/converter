@@ -1,0 +1,47 @@
+From: Anna Rossi <anna.rossi@example.com>
+To: Luca Bianchi <luca.bianchi@example.org>, marta@example.org
+Cc: "Team Vendite" <vendite@example.com>
+Subject: Report mensile
+Date: Tue, 14 Jan 2025 09:30:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIXED"
+
+--MIXED
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset=utf-8
+
+Ciao Luca,
+ecco il report.
+
+--ALT
+Content-Type: multipart/related; boundary="REL"
+
+--REL
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Ciao <b>Luca</b>,</p><p>ecco il report.</p><img src="cid:Logo@Example.com" alt="Logo"></body></html>
+
+--REL
+Content-Type: image/png; name="logo.png"
+Content-Transfer-Encoding: base64
+Content-ID: <logo@example.com>
+Content-Disposition: inline; filename="logo.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmM
+IQAAAABJRU5ErkJggg==
+
+--REL--
+
+--ALT--
+
+--MIXED
+Content-Type: application/pdf; name="report.pdf"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="report.pdf"
+
+JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyA+PgplbmRvYmoKdHJhaWxlcgo8PCAv
+Um9vdCAxIDAgUiA+PgolJUVPRgo=
+
+--MIXED--

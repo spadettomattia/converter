@@ -4,10 +4,10 @@ import { basename } from 'node:path'
 
 import { IPC_CHANNELS, type EmlFailureReason, type EmlParseResult } from '../../shared/ipc'
 import { MAX_FILE_NAME_LENGTH } from '../../shared/limits'
-import { isTrustedSender } from '../navigation'
 import type { EmailStore } from '../services/email-store'
 import { parseEml, validateEmlFile } from '../services/eml-parser'
 import { emlFileEntrySchema, parseRequestSchema, removeRequestSchema } from './schemas'
+import { createTrustedSenderCheck } from './trusted-sender'
 
 export interface EmlHandlersConfig {
   readonly store: EmailStore
@@ -106,11 +106,8 @@ async function openDialog(event: IpcMainInvokeEvent, store: EmailStore): Promise
 }
 
 export function registerEmlHandlers(config: EmlHandlersConfig): void {
-  const { store, rendererDevUrl, rendererFilePath } = config
-  const isTrusted = (event: IpcMainInvokeEvent): boolean =>
-    event.senderFrame !== null &&
-    event.senderFrame === event.sender.mainFrame &&
-    isTrustedSender(event.senderFrame.url, rendererDevUrl, rendererFilePath)
+  const { store } = config
+  const isTrusted = createTrustedSenderCheck(config)
 
   ipcMain.handle(IPC_CHANNELS.parseEml, (event, payload: unknown) =>
     isTrusted(event) ? handleParseRequest(payload, store) : []

@@ -6,7 +6,6 @@ import {
   formatAddresses,
   formatDateTime,
   formatFileCount,
-  formatMegabytes,
   formatShortDate
 } from './format'
 
@@ -19,12 +18,6 @@ const attachment = (inline: boolean): AttachmentMeta => ({
 })
 
 describe('format helpers', () => {
-  it('formats megabytes with the Italian decimal comma', () => {
-    expect(formatMegabytes(2.5 * 1024 * 1024)).toBe('2,5 MB')
-    expect(formatMegabytes(0)).toBe('0,0 MB')
-    expect(formatMegabytes(10)).toBe('0,1 MB')
-  })
-
   it('formats counts and dates', () => {
     expect(formatFileCount(3)).toBe('3 file')
     expect(formatShortDate('2026-11-12T12:00:00.000Z')).toBe('12 nov 2026')

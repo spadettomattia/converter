@@ -1,5 +1,6 @@
-import { CloudUpload, Download, Mail } from 'lucide-react'
+import { CloudUpload, Download, Loader2, Mail } from 'lucide-react'
 
+import { ExportStatus } from '@renderer/components/ExportStatus'
 import { Button } from '@renderer/components/ui/button'
 import {
   Select,
@@ -8,15 +9,25 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
+import type { ExportOutcome } from '@renderer/hooks/use-document-export'
 import { FORMAT_OPTIONS } from '@renderer/lib/output-formats'
 import type { OutputFormat } from '@renderer/state/app-state'
 
 type ActionPanelProps = {
   format: OutputFormat
   onFormatChange: (format: OutputFormat) => void
+  onSave: () => void
+  isSaving: boolean
+  exportOutcome: ExportOutcome | null
 }
 
-export function ActionPanel({ format, onFormatChange }: ActionPanelProps): React.JSX.Element {
+export function ActionPanel({
+  format,
+  onFormatChange,
+  onSave,
+  isSaving,
+  exportOutcome
+}: ActionPanelProps): React.JSX.Element {
   return (
     <aside
       aria-label="Formato e azioni"
@@ -40,9 +51,14 @@ export function ActionPanel({ format, onFormatChange }: ActionPanelProps): React
         </SelectContent>
       </Select>
       <p className="mt-2 text-xs text-muted-foreground">Azioni</p>
-      <Button className="w-full justify-start" disabled data-testid="action-save">
-        <Download />
-        Salva sul PC
+      <Button
+        className="w-full justify-start"
+        disabled={isSaving}
+        onClick={onSave}
+        data-testid="action-save"
+      >
+        {isSaving ? <Loader2 className="animate-spin" aria-hidden /> : <Download />}
+        {isSaving ? 'Salvataggio…' : 'Salva sul PC'}
       </Button>
       <Button variant="outline" className="w-full justify-start" disabled data-testid="action-send">
         <Mail />
@@ -57,6 +73,7 @@ export function ActionPanel({ format, onFormatChange }: ActionPanelProps): React
         <CloudUpload />
         Carica su Drive
       </Button>
+      {exportOutcome && <ExportStatus outcome={exportOutcome} />}
     </aside>
   )
 }

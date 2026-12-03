@@ -1,5 +1,7 @@
+import { formatMegabytes } from '@shared/size'
+
 import { FileRow } from '@renderer/components/FileRow'
-import { formatFileCount, formatMegabytes } from '@renderer/lib/format'
+import { formatFileCount } from '@renderer/lib/format'
 import type { ImportedFile } from '@renderer/state/app-state'
 
 type FileListProps = {

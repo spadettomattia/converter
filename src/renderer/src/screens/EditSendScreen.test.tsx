@@ -10,8 +10,9 @@ import {
   type AppState,
   type ImportedFile
 } from '@renderer/state/app-state'
-import { makeDocument } from '@renderer/test/mock-api'
+import { installMockApi, makeDocument, type MockApi } from '@renderer/test/mock-api'
 import type { EmailDocument } from '@shared/email'
+import type { ExportResult } from '@shared/ipc'
 
 function readyFile(overrides: Partial<EmailDocument> = {}): ImportedFile {
   return {
@@ -232,10 +233,10 @@ describe('EditSendScreen', () => {
     )
   })
 
-  it('renders the action buttons disabled for now', () => {
+  it('enables saving and keeps the send and drive actions disabled', () => {
     renderScreen()
 
-    expect(screen.getByRole('button', { name: 'Salva sul PC' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Salva sul PC' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Invia per email' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Carica su Drive' })).toBeDisabled()
   })
@@ -289,5 +290,162 @@ describe('EditSendScreen', () => {
 
     expect(within(editorElement()).queryByRole('heading')).not.toBeInTheDocument()
     expect(editorElement()).toHaveTextContent('Ciao Luca')
+  })
+
+  describe('save to disk', () => {
+    let api: MockApi
+
+    beforeEach(() => {
+      api = installMockApi()
+    })
+
+    const clickSave = async (): Promise<void> => {
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('action-save'))
+      })
+    }
+
+    it('sends the content built from the email when there is no draft', async () => {
+      renderScreen()
+
+      await clickSave()
+
+      expect(api.exportDocument).toHaveBeenCalledTimes(1)
+      const request = api.exportDocument.mock.calls[0][0]
+      expect(request).toMatchObject({
+        emailId: 'id-a',
+        format: 'pdf',
+        includeAttachments: true
+      })
+      expect(request.content.type).toBe('doc')
+      expect(JSON.stringify(request.content)).toContain('Report mensile')
+    })
+
+    it('sends the draft when the user edited the content', async () => {
+      const draft: JSONContent = {
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Testo modificato' }] }]
+      }
+      renderScreen(
+        stateFor({
+          drafts: { k1: draft },
+          format: 'docx',
+          options: { includeAttachments: false, showHeader: true }
+        })
+      )
+
+      await clickSave()
+
+      expect(api.exportDocument).toHaveBeenCalledWith({
+        emailId: 'id-a',
+        format: 'docx',
+        content: draft,
+        includeAttachments: false
+      })
+    })
+
+    it('shows the saved file name', async () => {
+      api.exportDocument.mockResolvedValue({ ok: true, fileName: 'Report mensile.pdf' })
+      renderScreen()
+
+      await clickSave()
+
+      const status = screen.getByTestId('export-status')
+      expect(status).toHaveAttribute('role', 'status')
+      expect(status).toHaveTextContent('Salvato: Report mensile.pdf')
+    })
+
+    it('explains that .doc needs Word or LibreOffice', async () => {
+      api.exportDocument.mockResolvedValue({ ok: false, reason: 'doc-unavailable' })
+      renderScreen(stateFor({ format: 'doc' }))
+
+      await clickSave()
+
+      expect(screen.getByTestId('export-status')).toHaveTextContent(
+        'Per salvare in .doc serve Microsoft Word o LibreOffice. Prova con il formato .docx.'
+      )
+    })
+
+    it.each<ExportResult>([
+      { ok: false, reason: 'invalid' },
+      { ok: false, reason: 'failed' }
+    ])('shows a generic error for %o', async (result) => {
+      api.exportDocument.mockResolvedValue(result)
+      renderScreen()
+
+      await clickSave()
+
+      expect(screen.getByTestId('export-status')).toHaveTextContent(
+        'Non è stato possibile salvare il documento. Riprova.'
+      )
+    })
+
+    it('shows a generic error when the call rejects', async () => {
+      api.exportDocument.mockRejectedValue(new Error('ipc down'))
+      renderScreen()
+
+      await clickSave()
+
+      expect(screen.getByTestId('export-status')).toHaveTextContent(
+        'Non è stato possibile salvare il documento. Riprova.'
+      )
+    })
+
+    it('shows nothing when the user cancels the dialog', async () => {
+      api.exportDocument.mockResolvedValue({ ok: false, reason: 'cancelled' })
+      renderScreen()
+
+      await clickSave()
+
+      expect(api.exportDocument).toHaveBeenCalledTimes(1)
+      expect(screen.queryByTestId('export-status')).not.toBeInTheDocument()
+      expect(screen.getByTestId('action-save')).toBeEnabled()
+    })
+
+    it('disables the button with a saving label while the request is pending', async () => {
+      let resolveExport: (result: ExportResult) => void = () => undefined
+      api.exportDocument.mockReturnValue(
+        new Promise<ExportResult>((resolve) => {
+          resolveExport = resolve
+        })
+      )
+      renderScreen()
+
+      await clickSave()
+
+      const button = screen.getByTestId('action-save')
+      expect(button).toBeDisabled()
+      expect(button).toHaveTextContent('Salvataggio…')
+      expect(button.querySelector('svg.animate-spin')).not.toBeNull()
+
+      await act(async () => resolveExport({ ok: true, fileName: 'a.pdf' }))
+
+      expect(screen.getByTestId('action-save')).toBeEnabled()
+      expect(screen.getByTestId('action-save')).toHaveTextContent('Salva sul PC')
+      expect(screen.getByTestId('export-status')).toHaveTextContent('Salvato: a.pdf')
+    })
+
+    it('clears the message when the format changes', async () => {
+      renderScreen()
+      await clickSave()
+      expect(screen.getByTestId('export-status')).toBeInTheDocument()
+
+      await openSelect('format-select')
+      fireEvent.click(screen.getByRole('option', { name: 'Word (.docx)' }))
+
+      await waitFor(() => expect(screen.queryByTestId('export-status')).not.toBeInTheDocument())
+    })
+
+    it('clears the previous message when a new save starts', async () => {
+      api.exportDocument.mockResolvedValueOnce({ ok: true, fileName: 'a.pdf' })
+      api.exportDocument.mockResolvedValueOnce({ ok: false, reason: 'cancelled' })
+      renderScreen()
+      await clickSave()
+      expect(screen.getByTestId('export-status')).toBeInTheDocument()
+
+      await clickSave()
+
+      expect(screen.queryByTestId('export-status')).not.toBeInTheDocument()
+    })
   })
 })

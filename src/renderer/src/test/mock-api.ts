@@ -10,7 +10,10 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
   const api: MockApi = {
     parseEmlFiles: vi.fn<RendererApi['parseEmlFiles']>().mockResolvedValue([]),
     openEmlDialog: vi.fn<RendererApi['openEmlDialog']>().mockResolvedValue([]),
-    removeEmail: vi.fn<RendererApi['removeEmail']>().mockResolvedValue(undefined)
+    removeEmail: vi.fn<RendererApi['removeEmail']>().mockResolvedValue(undefined),
+    exportDocument: vi
+      .fn<RendererApi['exportDocument']>()
+      .mockResolvedValue({ ok: true, fileName: 'documento.pdf' })
   }
   Object.assign(api, overrides)
   window.api = api

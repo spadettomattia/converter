@@ -1,11 +1,18 @@
 import { z } from 'zod'
 
-import type { EmlFileEntry } from '../../shared/ipc'
+import type { DocAttrs, DocMark, DocNode } from '../../shared/document'
+import type { EmlFileEntry, ExportRequest } from '../../shared/ipc'
 import {
+  MAX_DOC_ATTR_LENGTH,
+  MAX_DOC_MARKS_PER_NODE,
+  MAX_DOC_TEXT_LENGTH,
   MAX_EML_SIZE_BYTES,
   MAX_FILE_NAME_LENGTH,
-  MAX_FILES_PER_REQUEST
+  MAX_FILES_PER_REQUEST,
+  MAX_TABLE_SPAN
 } from '../../shared/limits'
+import { OUTPUT_FORMATS } from '../../shared/output-format'
+import { isWithinDocLimits } from './doc-tree-limits'
 
 export const parseRequestSchema = z.array(z.unknown()).max(MAX_FILES_PER_REQUEST)
 
@@ -17,3 +24,85 @@ export const emlFileEntrySchema: z.ZodType<EmlFileEntry> = z.object({
 })
 
 export const removeRequestSchema = z.object({ emailId: z.uuid() })
+
+const NODE_TYPES = [
+  'doc',
+  'paragraph',
+  'heading',
+  'text',
+  'bulletList',
+  'orderedList',
+  'listItem',
+  'table',
+  'tableRow',
+  'tableHeader',
+  'tableCell',
+  'image',
+  'hardBreak',
+  'blockquote',
+  'codeBlock',
+  'horizontalRule'
+] as const
+
+const MARK_TYPES = ['bold', 'italic', 'underline', 'strike', 'code', 'link'] as const
+
+const ATTRS_BY_TYPE: Readonly<Record<string, ReadonlyArray<string>>> = {
+  heading: ['level'],
+  orderedList: ['start'],
+  tableHeader: ['colspan', 'rowspan'],
+  tableCell: ['colspan', 'rowspan'],
+  image: ['src', 'alt'],
+  link: ['href']
+}
+
+const MAX_ALT_LENGTH = 2_000
+const MAX_HREF_LENGTH = 8_192
+const MAX_LIST_START = 1_000_000
+
+const spanSchema = z.number().int().min(1).max(MAX_TABLE_SPAN)
+
+const attrsSchema = z.object({
+  level: z.number().int().min(1).max(6).nullish(),
+  start: z.number().int().min(0).max(MAX_LIST_START).nullish(),
+  colspan: spanSchema.nullish(),
+  rowspan: spanSchema.nullish(),
+  src: z.string().max(MAX_DOC_ATTR_LENGTH).nullish(),
+  alt: z.string().max(MAX_ALT_LENGTH).nullish(),
+  href: z.string().max(MAX_HREF_LENGTH).nullish()
+})
+
+function pickAttrs(
+  type: string,
+  attrs: z.output<typeof attrsSchema> | undefined
+): DocAttrs | undefined {
+  const entries = (ATTRS_BY_TYPE[type] ?? [])
+    .map((key) => [key, attrs?.[key as keyof typeof attrs]] as const)
+    .filter(([, value]) => value !== null && value !== undefined)
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
+
+const markSchema: z.ZodType<DocMark> = z
+  .object({ type: z.enum(MARK_TYPES), attrs: attrsSchema.optional() })
+  .transform(({ type, attrs }) => ({ type, attrs: pickAttrs(type, attrs) }))
+
+const docNodeSchema: z.ZodType<DocNode> = z.lazy(() =>
+  z
+    .object({
+      type: z.enum(NODE_TYPES),
+      attrs: attrsSchema.optional(),
+      content: z.array(docNodeSchema).optional(),
+      marks: z.array(markSchema).max(MAX_DOC_MARKS_PER_NODE).optional(),
+      text: z.string().max(MAX_DOC_TEXT_LENGTH).optional()
+    })
+    .transform(({ attrs, ...node }) => ({ ...node, attrs: pickAttrs(node.type, attrs) }))
+)
+
+export const exportRequestSchema: z.ZodType<ExportRequest> = z.object({
+  emailId: z.uuid(),
+  format: z.enum(OUTPUT_FORMATS),
+  content: z
+    .custom<unknown>(isWithinDocLimits)
+    .pipe(docNodeSchema)
+    .refine((node) => node.type === 'doc'),
+  includeAttachments: z.boolean()
+})

@@ -2,9 +2,10 @@ import type { JSONContent } from '@tiptap/core'
 
 import type { EmailDocument } from '@shared/email'
 import type { EmlFailureReason, EmlParseResult } from '@shared/ipc'
+import type { OutputFormat } from '@shared/output-format'
 
 export type StepId = 'import' | 'convert' | 'edit-send'
-export type OutputFormat = 'pdf' | 'docx' | 'doc'
+export type { OutputFormat }
 
 export type ConversionOptions = {
   readonly includeAttachments: boolean

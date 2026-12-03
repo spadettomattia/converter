@@ -2,19 +2,36 @@ import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+const alias = {
+  '@renderer': resolve('src/renderer/src'),
+  '@shared': resolve('src/shared')
+}
+
 export default defineConfig({
   plugins: [react()],
-  resolve: {
-    alias: {
-      '@renderer': resolve('src/renderer/src'),
-      '@shared': resolve('src/shared')
-    }
-  },
+  resolve: { alias },
   test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['src/renderer/src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'main',
+          environment: 'node',
+          globals: true,
+          include: ['src/main/**/*.test.ts', 'src/preload/**/*.test.ts']
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'renderer',
+          environment: 'jsdom',
+          globals: true,
+          setupFiles: ['src/renderer/src/test/setup.ts'],
+          include: ['src/renderer/**/*.test.{ts,tsx}', 'src/shared/**/*.test.ts']
+        }
+      }
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
@@ -23,6 +40,7 @@ export default defineConfig({
         'src/**/__fixtures__/**',
         'src/**/*.d.ts',
         'src/main/index.ts',
+        'src/main/services/document/electron-pdf-window.ts',
         'src/preload/**',
         'src/renderer/src/main.tsx',
         'src/renderer/src/test/**'

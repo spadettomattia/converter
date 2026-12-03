@@ -2,6 +2,7 @@ import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 
+import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
 import { isAllowedNavigation } from './navigation'
 import { createEmailStore } from './services/email-store'
@@ -55,7 +56,9 @@ function createWindow(): void {
 app.whenReady().then(() => {
   electronApp.setAppUserModelId(APP_USER_MODEL_ID)
 
-  registerEmlHandlers({ store: createEmailStore(), rendererDevUrl, rendererFilePath })
+  const store = createEmailStore()
+  registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
+  registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
 
   createWindow()
 

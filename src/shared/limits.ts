@@ -1,3 +1,10 @@
 export const MAX_EML_SIZE_BYTES = 50 * 1024 * 1024
 export const MAX_FILES_PER_REQUEST = 50
 export const MAX_FILE_NAME_LENGTH = 260
+export const MAX_DOC_NODES = 50_000
+export const MAX_DOC_DEPTH = 40
+export const MAX_DOC_CHARS = 60 * 1024 * 1024
+export const MAX_DOC_TEXT_LENGTH = 1_000_000
+export const MAX_DOC_ATTR_LENGTH = 30 * 1024 * 1024
+export const MAX_DOC_MARKS_PER_NODE = 10
+export const MAX_TABLE_SPAN = 1000

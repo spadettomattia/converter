@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+
+import { MAX_DOC_DEPTH, MAX_DOC_NODES } from '../../shared/limits'
+import { exportRequestSchema } from './schemas'
+
+const EMAIL_ID = '5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11'
+
+const text = (value: string, marks?: unknown[]): unknown => ({ type: 'text', text: value, marks })
+
+function request(content: unknown, overrides: Record<string, unknown> = {}): unknown {
+  return { emailId: EMAIL_ID, format: 'pdf', content, includeAttachments: true, ...overrides }
+}
+
+function doc(...children: unknown[]): unknown {
+  return { type: 'doc', content: children }
+}
+
+function nested(depth: number): unknown {
+  return Array.from({ length: depth }).reduce<unknown>(
+    (inner) => ({ type: 'blockquote', content: [inner] }),
+    { type: 'paragraph' }
+  )
+}
+
+describe('exportRequestSchema', () => {
+  it('accepts a valid tree and keeps only the attrs each node needs', () => {
+    const content = doc(
+      { type: 'heading', attrs: { level: 2, evil: 'x' }, content: [text('Titolo')] },
+      {
+        type: 'paragraph',
+        content: [
+          text('link', [{ type: 'link', attrs: { href: 'https://a.test', target: '_blank' } }]),
+          text('bold', [{ type: 'bold' }])
+        ]
+      },
+      { type: 'orderedList', attrs: { start: 3 }, content: [] }
+    )
+
+    const parsed = exportRequestSchema.safeParse(request(content))
+
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    const [heading, paragraph, list] = parsed.data.content.content ?? []
+    expect(heading.attrs).toEqual({ level: 2 })
+    expect(paragraph.content?.[0].marks?.[0]).toEqual({
+      type: 'link',
+      attrs: { href: 'https://a.test' }
+    })
+    expect(list.attrs).toEqual({ start: 3 })
+  })
+
+  it('rejects an unknown node type', () => {
+    const parsed = exportRequestSchema.safeParse(request(doc({ type: 'iframe' })))
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('rejects an unknown mark', () => {
+    const parsed = exportRequestSchema.safeParse(
+      request(doc({ type: 'paragraph', content: [text('x', [{ type: 'highlight' }])] }))
+    )
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('rejects a heading level outside 1-6', () => {
+    const parsed = exportRequestSchema.safeParse(
+      request(doc({ type: 'heading', attrs: { level: 7 }, content: [] }))
+    )
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('rejects a tree deeper than the limit', () => {
+    const parsed = exportRequestSchema.safeParse(request(doc(nested(MAX_DOC_DEPTH - 1))))
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('accepts a tree within the depth limit', () => {
+    const parsed = exportRequestSchema.safeParse(request(doc(nested(MAX_DOC_DEPTH - 2))))
+
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects a tree with too many nodes', () => {
+    const paragraphs = Array.from({ length: MAX_DOC_NODES + 1 }, () => ({ type: 'paragraph' }))
+
+    const parsed = exportRequestSchema.safeParse(request(doc(...paragraphs)))
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('rejects a non-uuid emailId', () => {
+    expect(exportRequestSchema.safeParse(request(doc(), { emailId: 'abc' })).success).toBe(false)
+  })
+
+  it('rejects an unknown format', () => {
+    expect(exportRequestSchema.safeParse(request(doc(), { format: 'rtf' })).success).toBe(false)
+  })
+
+  it('rejects a non-boolean includeAttachments', () => {
+    expect(
+      exportRequestSchema.safeParse(request(doc(), { includeAttachments: 'yes' })).success
+    ).toBe(false)
+  })
+
+  it('rejects a root that is not a doc node', () => {
+    expect(exportRequestSchema.safeParse(request({ type: 'paragraph' })).success).toBe(false)
+  })
+
+  it('rejects a cyclic structure without recursing forever', () => {
+    const cyclic: { type: string; content: unknown[] } = { type: 'doc', content: [] }
+    cyclic.content.push(cyclic)
+
+    expect(exportRequestSchema.safeParse(request(cyclic)).success).toBe(false)
+  })
+})

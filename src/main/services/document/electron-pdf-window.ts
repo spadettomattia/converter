@@ -5,11 +5,16 @@ import { PDF_TIMEOUT_MS, type HiddenWindowOptions, type PdfDeps, type PdfWindow 
 
 function createElectronWindow(options: HiddenWindowOptions): PdfWindow {
   const window = new BrowserWindow({ show: options.show, webPreferences: options.webPreferences })
+  window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   return {
     loadFile: (path) => window.loadFile(path),
     printToPDF: async (printOptions) =>
       new Uint8Array(await window.webContents.printToPDF(printOptions)),
-    onWillNavigate: (handler) => window.webContents.on('will-navigate', handler),
+    onWillNavigate: (handler) => {
+      window.webContents.on('will-navigate', handler)
+      window.webContents.on('will-redirect', handler)
+      window.webContents.on('will-frame-navigate', handler)
+    },
     denyWindowOpen: () => window.webContents.setWindowOpenHandler(() => ({ action: 'deny' })),
     destroy: () => {
       if (!window.isDestroyed()) {

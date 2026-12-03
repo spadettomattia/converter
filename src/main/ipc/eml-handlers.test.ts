@@ -18,7 +18,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: electronMock.fromWebContents }
 }))
 
-import { MAX_EML_SIZE_BYTES } from '../../shared/limits'
+import { MAX_EML_SIZE_BYTES, MAX_PARSE_REQUEST_BYTES } from '../../shared/limits'
 import { IPC_CHANNELS } from '../../shared/ipc'
 import { createEmailStore } from '../services/email-store'
 import {
@@ -78,6 +78,32 @@ describe('handleParseRequest', () => {
     )
 
     expect(result).toMatchObject({ name: 'a.eml', ok: false, reason: 'invalid' })
+  })
+
+  it('rejects a request whose total size exceeds the request limit as too-large', async () => {
+    const store = createEmailStore()
+    const chunk = Math.floor(MAX_PARSE_REQUEST_BYTES / 4) + 1
+    const entries = Array.from({ length: 4 }, (_, index) => ({
+      name: `big-${index}.eml`,
+      data: new Uint8Array(chunk)
+    }))
+
+    const results = await handleParseRequest(entries, store)
+
+    expect(results).toHaveLength(4)
+    expect(results.map((result) => result.name)).toEqual(entries.map((entry) => entry.name))
+    expect(results.every((result) => !result.ok && result.reason === 'too-large')).toBe(true)
+  })
+
+  it('accepts a request that stays within the request limit', async () => {
+    const entries = [
+      { name: 'a.eml', data: fixture('no-subject-group.eml') },
+      { name: 'b.eml', data: fixture('hostile-html.eml') }
+    ]
+
+    const results = await handleParseRequest(entries, createEmailStore())
+
+    expect(results.map((result) => result.ok)).toEqual([true, true])
   })
 
   it.each([

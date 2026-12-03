@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 
+import { logSafeError } from './log-error'
 import { buildAuthUrl } from './services/google/auth-url'
 import { googleConfigFromEnv } from './services/google/config'
 import { createDriveService, type DriveService } from './services/google/drive-service'
@@ -18,7 +19,7 @@ const TOKEN_FILE_NAME = 'google-token.bin'
 const FOLDER_FILE_NAME = 'drive-folder.json'
 const STATE_BYTES = 32
 
-const logError = (label: string) => (error: unknown) => console.error(label, error)
+const logError = (label: string) => (error: unknown) => logSafeError(label, error)
 
 export function createDraftDeps(): DraftDeps {
   return {

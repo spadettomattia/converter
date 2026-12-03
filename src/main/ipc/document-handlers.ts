@@ -7,6 +7,7 @@ import type { OutputFormat } from '../../shared/output-format'
 import type { ExportInput } from '../services/document/export-document'
 import { safeFileName } from '../services/document/file-name'
 import { FORMAT_INFO } from '../services/document/format-info'
+import { logSafeError } from '../log-error'
 import type { EmailStore } from '../services/email-store'
 import { electronExportBytes } from './electron-export-bytes'
 import { produceBytes, resolveExportRequest, type ExportBytes } from './export-pipeline'
@@ -95,7 +96,7 @@ async function handleTrustedExport(
     writeFile,
     exportBytes: electronExportBytes,
     documentsDir: app.getPath('documents'),
-    logError: (error) => console.error('Document export failed', error)
+    logError: (error) => logSafeError('Document export failed', error)
   })
 }
 

@@ -10,6 +10,8 @@ import {
 
 const TEMP_ROOT = join('C:', 'tmp')
 const WORK_DIR = join(TEMP_ROOT, 'eml-doc-1')
+const SYSTEM_ROOT = join('D:', 'Win')
+const POWERSHELL = join(SYSTEM_ROOT, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 const SOFFICE = join('C:', 'Program Files', 'LibreOffice', 'program', 'soffice.exe')
 
 type Harness = {
@@ -17,15 +19,18 @@ type Harness = {
   readonly execFile: ReturnType<typeof vi.fn<ExecFileFn>>
   readonly rm: ReturnType<typeof vi.fn>
   readonly writeFile: ReturnType<typeof vi.fn>
+  readonly logError: ReturnType<typeof vi.fn>
 }
 
 function harness(options: {
   readonly execFile?: ExecFileFn
   readonly existing?: ReadonlyArray<string>
+  readonly env?: Readonly<Record<string, string | undefined>>
 }): Harness {
   const execFile = vi.fn<ExecFileFn>(options.execFile ?? (async () => undefined))
   const rm = vi.fn(async () => undefined)
   const writeFile = vi.fn(async () => undefined)
+  const logError = vi.fn()
   const deps: DocConverterDeps = {
     execFile,
     mkdtemp: async () => WORK_DIR,
@@ -35,9 +40,10 @@ function harness(options: {
     exists: async (path) => (options.existing ?? []).includes(path),
     tempDir: TEMP_ROOT,
     programFilesDirs: [join('C:', 'Program Files')],
-    env: { PATH: 'x' }
+    env: options.env ?? { PATH: 'x', SystemRoot: SYSTEM_ROOT },
+    logError
   }
-  return { deps, execFile, rm, writeFile }
+  return { deps, execFile, rm, writeFile, logError }
 }
 
 const SOURCE = join(WORK_DIR, 'document.docx')
@@ -52,7 +58,7 @@ describe('convertDocxToDoc', () => {
     expect(Array.from(result)).toEqual([0xd0, 0xcf])
     expect(execFile).toHaveBeenCalledTimes(1)
     const [file, args, options] = execFile.mock.calls[0]
-    expect(file).toBe('powershell.exe')
+    expect(file).toBe(POWERSHELL)
     expect(args.slice(0, 6)).toEqual([
       '-NoProfile',
       '-NonInteractive',
@@ -91,13 +97,13 @@ describe('convertDocxToDoc', () => {
       existing: [SOFFICE],
       execFile: async (file) => {
         calls.push(file)
-        if (file === 'powershell.exe') throw new Error('no word')
+        if (file === POWERSHELL) throw new Error('no word')
       }
     })
 
     await convertDocxToDoc(new Uint8Array([1]), deps)
 
-    expect(calls).toEqual(['powershell.exe', SOFFICE])
+    expect(calls).toEqual([POWERSHELL, SOFFICE])
     expect(execFile.mock.calls[1][1]).toEqual([
       '--headless',
       '--convert-to',
@@ -141,5 +147,41 @@ describe('convertDocxToDoc', () => {
 
     await expect(convertDocxToDoc(new Uint8Array([1]), deps)).rejects.toThrow('disk full')
     expect(rm).toHaveBeenCalledWith(WORK_DIR, { recursive: true, force: true })
+  })
+
+  it('falls back to C:\\Windows when SystemRoot is not set', async () => {
+    const { deps, execFile } = harness({ env: { PATH: 'x' } })
+
+    await convertDocxToDoc(new Uint8Array([1]), deps)
+
+    expect(execFile.mock.calls[0][0]).toBe(
+      join('C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    )
+  })
+
+  it('keeps the original error and logs when the cleanup fails after a conversion error', async () => {
+    const { deps, rm, logError } = harness({
+      execFile: async () => {
+        throw new Error('timed out')
+      }
+    })
+    const cleanupError = new Error('EBUSY')
+    rm.mockRejectedValueOnce(cleanupError)
+
+    await expect(convertDocxToDoc(new Uint8Array([1]), deps)).rejects.toBeInstanceOf(
+      DocConverterUnavailableError
+    )
+    expect(rm).toHaveBeenCalledTimes(1)
+    expect(logError).toHaveBeenCalledWith(cleanupError)
+  })
+
+  it('returns the converted document and logs when only the cleanup fails', async () => {
+    const { deps, rm, logError } = harness({})
+    rm.mockRejectedValueOnce(new Error('EBUSY'))
+
+    const result = await convertDocxToDoc(new Uint8Array([1]), deps)
+
+    expect(Array.from(result)).toEqual([0xd0, 0xcf])
+    expect(logError).toHaveBeenCalledTimes(1)
   })
 })

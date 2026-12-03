@@ -110,16 +110,20 @@ describe('startLoopbackAuthorization', () => {
     expect(server.listening).toBe(false)
   })
 
-  it('rejects a callback with the wrong state and closes the server', async () => {
+  it('answers 400 to a callback with the wrong state and keeps waiting for the real one', async () => {
     const { server, session, redirectUri } = await start()
-    const settled = session.result.catch((error: unknown) => error)
 
-    const reply = await request(`${redirectUri}/?state=forged&code=the-code`)
+    const forged = await request(`${redirectUri}/?state=forged&code=the-code`)
+    const shorter = await request(`${redirectUri}/?state=s&code=the-code`)
+    const missing = await request(`${redirectUri}/?code=the-code`)
 
-    expect(reply.status).toBe(400)
-    expect(reply.body).toContain('Accesso non riuscito')
-    expect(await settled).toBeInstanceOf(AuthFailedError)
-    expect(server.listening).toBe(false)
+    expect(forged.status).toBe(400)
+    expect(shorter.status).toBe(400)
+    expect(missing.status).toBe(400)
+    expect(server.listening).toBe(true)
+    const reply = await request(`${redirectUri}/?state=state-1&code=real`)
+    expect(reply.status).toBe(200)
+    await expect(session.result).resolves.toMatchObject({ code: 'real' })
   })
 
   it('answers 400 to an unrelated path and keeps waiting', async () => {

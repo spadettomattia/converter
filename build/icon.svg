@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="docg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3ecf9"/>
+    </linearGradient>
+    <linearGradient id="envg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f8ff0"/>
+      <stop offset="1" stop-color="#0f5bb8"/>
+    </linearGradient>
+    <linearGradient id="flapg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fbaf7"/>
+      <stop offset="1" stop-color="#4b9df2"/>
+    </linearGradient>
+  </defs>
+  <path d="M92 20 H164 Q172 20 178 26 L222 70 Q228 76 228 84 V208 Q228 236 200 236 H92 Q64 236 64 208 V48 Q64 20 92 20 Z" fill="url(#docg)" stroke="#b9cbe6" stroke-width="3"/>
+  <path d="M164 22 V62 Q164 84 186 84 H226" fill="#cfdff5" stroke="#b9cbe6" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="132" y="104" width="68" height="12" rx="6" fill="#9fc3ee"/>
+  <rect x="132" y="128" width="68" height="12" rx="6" fill="#9fc3ee"/>
+  <rect x="160" y="152" width="40" height="12" rx="6" fill="#9fc3ee"/>
+  <rect x="24" y="132" width="148" height="104" rx="26" fill="url(#envg)"/>
+  <path d="M30 150 Q34 140 46 146 L98 182 L150 146 Q162 140 166 150 L106 196 Q98 202 90 196 Z" fill="url(#flapg)"/>
+</svg>

@@ -11,7 +11,11 @@ const DEV_CSP = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "connect-src 'self' ws://localhost:* http://localhost:*"
+  "connect-src 'self' ws://localhost:* http://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-src 'none'"
 ].join('; ')
 
 const devContentSecurityPolicy: Plugin = {

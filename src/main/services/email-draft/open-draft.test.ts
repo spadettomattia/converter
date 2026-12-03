@@ -97,6 +97,10 @@ describe('openEmailDraft', () => {
 })
 
 describe('cleanupOldDrafts', () => {
+  it('keeps drafts for one hour', () => {
+    expect(DRAFT_RETENTION_MS).toBe(60 * 60 * 1000)
+  })
+
   const OLD = NOW - DRAFT_RETENTION_MS - 1
   const FRESH = NOW - DRAFT_RETENTION_MS + 60_000
 
@@ -116,7 +120,7 @@ describe('cleanupOldDrafts', () => {
     return { ...base, deps }
   }
 
-  it('removes only the folders older than 24 hours', async () => {
+  it('removes only the folders older than one hour', async () => {
     const { deps } = withEntries({ stale: OLD, recent: FRESH })
 
     await cleanupOldDrafts(deps)

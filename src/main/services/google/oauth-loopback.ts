@@ -1,5 +1,6 @@
 import type { IncomingMessage, RequestListener, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { timingSafeEqual } from 'node:crypto'
 
 import { DRIVE_FILE_ID_PATTERN, GOOGLE_AUTH_URL_PREFIX } from './config'
 import { ERROR_PAGE, PAGE_HEADERS, REJECTED_PAGE, SUCCESS_PAGE } from './loopback-pages'
@@ -74,13 +75,24 @@ function pickedFileIdFrom(url: URL): string | Error {
   return DRIVE_FILE_ID_PATTERN.test(first) ? first : new AuthFailedError('Malformed picked id')
 }
 
+function isSameState(received: string | null, expected: string): boolean {
+  if (received === null) {
+    return false
+  }
+  const receivedBytes = Buffer.from(received)
+  const expectedBytes = Buffer.from(expected)
+  return (
+    receivedBytes.length === expectedBytes.length && timingSafeEqual(receivedBytes, expectedBytes)
+  )
+}
+
 function judgeRequest(request: IncomingMessage, state: string, expectPick: boolean): Verdict {
   const url = new URL(request.url ?? '', `http://${LOOPBACK_HOST}`)
   if (request.method !== 'GET' || url.pathname !== CALLBACK_PATH) {
     return { kind: 'ignore' }
   }
-  if (url.searchParams.get('state') !== state) {
-    return { kind: 'fail', error: new AuthFailedError('State mismatch') }
+  if (!isSameState(url.searchParams.get('state'), state)) {
+    return { kind: 'ignore' }
   }
   const denial = url.searchParams.get('error')
   if (denial !== null && expectPick) {

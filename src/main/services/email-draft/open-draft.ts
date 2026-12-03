@@ -3,10 +3,9 @@ import { basename, extname, join } from 'node:path'
 import type { EmailDraftMode } from '../../../shared/ipc'
 import type { DocumentFile } from '../document/format-info'
 import { composeDraftMessage } from './compose-draft'
+import { mailtoUrl } from './mailto-url'
 
-const HOUR_MS = 60 * 60 * 1000
-
-export const DRAFT_RETENTION_MS = 24 * HOUR_MS
+export const DRAFT_RETENTION_MS = 60 * 60 * 1000
 export const DRAFTS_DIR_NAME = 'eml-converter-drafts'
 export const FALLBACK_SUBJECT = 'Documento'
 const MISSING_ENTRY_CODE = 'ENOENT'
@@ -37,10 +36,6 @@ export type DraftInput = {
   readonly subject: string
   readonly document: DocumentFile
   readonly bytes: Uint8Array
-}
-
-function mailtoUrl(subject: string): string {
-  return `mailto:?subject=${encodeURIComponent(subject)}`
 }
 
 async function openMailtoFallback(

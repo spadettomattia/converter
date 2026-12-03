@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAX_DOC_DEPTH, MAX_DOC_NODES } from '../../shared/limits'
+import { MAX_DOC_DEPTH, MAX_DOC_NODES, MAX_HREF_LENGTH } from '../../shared/limits'
 import { exportRequestSchema } from './schemas'
 
 const EMAIL_ID = '5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11'
@@ -47,6 +47,23 @@ describe('exportRequestSchema', () => {
       attrs: { href: 'https://a.test' }
     })
     expect(list.attrs).toEqual({ start: 3 })
+  })
+
+  it('accepts a link href at the length limit and rejects one above it', () => {
+    const linked = (href: string): unknown =>
+      request(doc({ type: 'paragraph', content: [text('x', [{ type: 'link', attrs: { href } }])] }))
+    const prefix = 'https://a.test/'
+
+    const atLimit = exportRequestSchema.safeParse(
+      linked(prefix + 'a'.repeat(MAX_HREF_LENGTH - prefix.length))
+    )
+    const overLimit = exportRequestSchema.safeParse(
+      linked(prefix + 'a'.repeat(MAX_HREF_LENGTH - prefix.length + 1))
+    )
+
+    expect(MAX_HREF_LENGTH).toBe(8192)
+    expect(atLimit.success).toBe(true)
+    expect(overLimit.success).toBe(false)
   })
 
   it('rejects an unknown node type', () => {

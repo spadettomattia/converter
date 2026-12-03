@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import { IPC_CHANNELS, type EmlFailureReason, type EmlParseResult } from '../../shared/ipc'
-import { MAX_FILE_NAME_LENGTH } from '../../shared/limits'
+import { MAX_FILE_NAME_LENGTH, MAX_PARSE_REQUEST_BYTES } from '../../shared/limits'
 import type { EmailStore } from '../services/email-store'
 import { parseEml, validateEmlFile } from '../services/eml-parser'
 import { emlFileEntrySchema, parseRequestSchema, removeRequestSchema } from './schemas'
@@ -42,6 +42,15 @@ function entryName(entry: unknown): string {
   return typeof name === 'string' ? name.slice(0, MAX_FILE_NAME_LENGTH) : ''
 }
 
+function entryBytes(entry: unknown): number {
+  const data = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'data') : undefined
+  return data instanceof Uint8Array ? data.byteLength : 0
+}
+
+function totalBytes(entries: ReadonlyArray<unknown>): number {
+  return entries.reduce<number>((sum, entry) => sum + entryBytes(entry), 0)
+}
+
 export async function handleParseRequest(
   payload: unknown,
   store: EmailStore
@@ -49,6 +58,10 @@ export async function handleParseRequest(
   const request = parseRequestSchema.safeParse(payload)
   if (!request.success) {
     return [failure('', 0, 'invalid')]
+  }
+
+  if (totalBytes(request.data) > MAX_PARSE_REQUEST_BYTES) {
+    return request.data.map((entry) => failure(entryName(entry), entryBytes(entry), 'too-large'))
   }
 
   const results: EmlParseResult[] = []

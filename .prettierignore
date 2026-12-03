@@ -8,3 +8,7 @@ LICENSE.md
 tsconfig.json
 tsconfig.*.json
 docs
+test-results
+playwright-report
+site
+.github

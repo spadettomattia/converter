@@ -9,6 +9,7 @@ import {
   MAX_EML_SIZE_BYTES,
   MAX_FILE_NAME_LENGTH,
   MAX_FILES_PER_REQUEST,
+  MAX_HREF_LENGTH,
   MAX_TABLE_SPAN
 } from '../../shared/limits'
 import { OUTPUT_FORMATS } from '../../shared/output-format'
@@ -56,7 +57,6 @@ const ATTRS_BY_TYPE: Readonly<Record<string, ReadonlyArray<string>>> = {
 }
 
 const MAX_ALT_LENGTH = 2_000
-const MAX_HREF_LENGTH = 8_192
 const MAX_LIST_START = 1_000_000
 
 const spanSchema = z.number().int().min(1).max(MAX_TABLE_SPAN)

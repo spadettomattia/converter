@@ -4,13 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
+import { logSafeError } from '../../log-error'
+
 const SOURCE_ENV_VAR = 'EML_CONVERTER_SOURCE'
 const TARGET_ENV_VAR = 'EML_CONVERTER_TARGET'
 const CONVERSION_TIMEOUT_MS = 90_000
 const WORK_DIR_PREFIX = 'eml-doc-'
 const SOURCE_FILE_NAME = 'document.docx'
 const TARGET_FILE_NAME = 'document.doc'
-const POWERSHELL = 'powershell.exe'
+const DEFAULT_SYSTEM_ROOT = 'C:\\Windows'
+const POWERSHELL_SEGMENTS = ['System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'] as const
 const UNAVAILABLE_MESSAGE = 'No converter available for the .doc format'
 
 const WORD_SCRIPT = `
@@ -63,6 +66,7 @@ export type DocConverterDeps = {
   readonly tempDir: string
   readonly programFilesDirs: ReadonlyArray<string>
   readonly env: Readonly<Record<string, string | undefined>>
+  readonly logError: (error: unknown) => void
 }
 
 type Paths = { readonly workDir: string; readonly source: string; readonly target: string }
@@ -86,13 +90,18 @@ export function createDocConverterDeps(): DocConverterDeps {
     programFilesDirs: [process.env['ProgramFiles'], process.env['ProgramFiles(x86)']].filter(
       (dir): dir is string => Boolean(dir)
     ),
-    env: process.env
+    env: process.env,
+    logError: (error) => logSafeError('Word conversion cleanup failed', error)
   }
+}
+
+function powershellPath(deps: DocConverterDeps): string {
+  return join(deps.env['SystemRoot'] ?? DEFAULT_SYSTEM_ROOT, ...POWERSHELL_SEGMENTS)
 }
 
 async function convertWithWord(paths: Paths, deps: DocConverterDeps): Promise<void> {
   await deps.execFile(
-    POWERSHELL,
+    powershellPath(deps),
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', WORD_SCRIPT],
     {
       env: { ...deps.env, [SOURCE_ENV_VAR]: paths.source, [TARGET_ENV_VAR]: paths.target },
@@ -141,6 +150,14 @@ async function runConverters(paths: Paths, deps: DocConverterDeps): Promise<void
   }
 }
 
+async function removeWorkDir(workDir: string, deps: DocConverterDeps): Promise<void> {
+  try {
+    await deps.rm(workDir, { recursive: true, force: true })
+  } catch (error) {
+    deps.logError(error)
+  }
+}
+
 export async function convertDocxToDoc(
   docx: Uint8Array,
   deps: DocConverterDeps = createDocConverterDeps()
@@ -156,6 +173,6 @@ export async function convertDocxToDoc(
     await runConverters(paths, deps)
     return await deps.readFile(paths.target)
   } finally {
-    await deps.rm(workDir, { recursive: true, force: true })
+    await removeWorkDir(workDir, deps)
   }
 }

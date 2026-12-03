@@ -98,7 +98,7 @@ describe('ConvertScreen', () => {
     )
   })
 
-  it('moves to the edit step placeholder and back, with completed steps checked', async () => {
+  it('moves to the edit step and back, with completed steps checked', async () => {
     await openConvert()
 
     fireEvent.click(screen.getByRole('button', { name: 'Converti e modifica' }))
@@ -108,7 +108,7 @@ describe('ConvertScreen', () => {
     )
     expect(screen.getByTestId('step-import')).toHaveAttribute('data-state', 'done')
     expect(screen.getByTestId('step-convert')).toHaveAttribute('data-state', 'done')
-    expect(screen.getByTestId('edit-send-placeholder')).toBeInTheDocument()
+    expect(screen.getByTestId('editor-content')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Indietro' }))
     expect(screen.getByTestId('step-convert')).toHaveAttribute('aria-current', 'step')

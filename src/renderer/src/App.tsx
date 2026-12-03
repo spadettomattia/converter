@@ -3,7 +3,7 @@ import { useReducer } from 'react'
 import { AppHeader } from '@renderer/components/AppHeader'
 import type { Step } from '@renderer/components/Stepper'
 import { ConvertScreen } from '@renderer/screens/ConvertScreen'
-import { EditSendPlaceholder } from '@renderer/screens/EditSendPlaceholder'
+import { EditSendScreen } from '@renderer/screens/EditSendScreen'
 import { ImportScreen } from '@renderer/screens/ImportScreen'
 import { appReducer, initialState } from '@renderer/state/app-state'
 
@@ -21,7 +21,7 @@ function App(): React.JSX.Element {
       <AppHeader steps={STEPS} currentStepId={state.step} />
       {state.step === 'import' && <ImportScreen state={state} dispatch={dispatch} />}
       {state.step === 'convert' && <ConvertScreen state={state} dispatch={dispatch} />}
-      {state.step === 'edit-send' && <EditSendPlaceholder dispatch={dispatch} />}
+      {state.step === 'edit-send' && <EditSendScreen state={state} dispatch={dispatch} />}
     </div>
   )
 }

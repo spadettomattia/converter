@@ -56,7 +56,8 @@ describe('appReducer', () => {
       files: [],
       selectedKey: null,
       format: 'pdf',
-      options: { includeAttachments: true, showHeader: true }
+      options: { includeAttachments: true, showHeader: true },
+      drafts: {}
     })
   })
 
@@ -178,5 +179,54 @@ describe('toImportedFile', () => {
         reason: 'extension'
       }
     )
+  })
+})
+
+describe('drafts', () => {
+  const draftA = { type: 'doc', content: [{ type: 'paragraph' }] }
+  const draftB = { type: 'doc', content: [{ type: 'heading' }] }
+  const withDrafts = stateWith({ files: [ready], drafts: { b: draftA, other: draftB } })
+
+  it('starts without drafts', () => {
+    expect(initialState.drafts).toEqual({})
+  })
+
+  it('stores a draft by file key without mutating the previous state', () => {
+    const next = appReducer(initialState, { type: 'draft-changed', key: 'b', content: draftA })
+
+    expect(next.drafts).toEqual({ b: draftA })
+    expect(initialState.drafts).toEqual({})
+  })
+
+  it('replaces the draft of the same key and keeps the others', () => {
+    const next = appReducer(withDrafts, { type: 'draft-changed', key: 'b', content: draftB })
+
+    expect(next.drafts).toEqual({ b: draftB, other: draftB })
+    expect(withDrafts.drafts.b).toBe(draftA)
+  })
+
+  it('drops only the draft of a removed file', () => {
+    const next = appReducer(withDrafts, { type: 'file-removed', key: 'b' })
+
+    expect(next.drafts).toEqual({ other: draftB })
+  })
+
+  it('clears every draft when the header option changes', () => {
+    const next = appReducer(withDrafts, { type: 'option-set', option: 'showHeader', value: false })
+
+    expect(next.drafts).toEqual({})
+    expect(next.options.showHeader).toBe(false)
+  })
+
+  it('keeps drafts when other options or the format change', () => {
+    const attachments = appReducer(withDrafts, {
+      type: 'option-set',
+      option: 'includeAttachments',
+      value: false
+    })
+    const format = appReducer(withDrafts, { type: 'format-set', format: 'docx' })
+
+    expect(attachments.drafts).toBe(withDrafts.drafts)
+    expect(format.drafts).toBe(withDrafts.drafts)
   })
 })

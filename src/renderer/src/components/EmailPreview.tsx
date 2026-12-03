@@ -1,17 +1,9 @@
 import { Paperclip } from 'lucide-react'
 
-import type { EmailAddress, EmailDocument } from '@shared/email'
+import type { EmailDocument } from '@shared/email'
 
-import { formatDateTime } from '@renderer/lib/format'
+import { formatAddress, formatAddresses, formatDateTime } from '@renderer/lib/format'
 import { buildPreviewDocument } from '@renderer/lib/preview-document'
-
-function formatAddress({ name, address }: EmailAddress): string {
-  return name ? `${name} <${address}>` : address
-}
-
-function formatAddresses(addresses: ReadonlyArray<EmailAddress>): string {
-  return addresses.map(formatAddress).join(', ')
-}
 
 function MetaLine({ label, value }: { label: string; value: string }): React.JSX.Element | null {
   if (!value) {

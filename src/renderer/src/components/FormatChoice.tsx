@@ -1,19 +1,8 @@
 import { Check } from 'lucide-react'
 
 import { RadioGroup, RadioGroupItem } from '@renderer/components/ui/radio-group'
+import { FORMAT_OPTIONS } from '@renderer/lib/output-formats'
 import type { OutputFormat } from '@renderer/state/app-state'
-
-type FormatOption = {
-  value: OutputFormat
-  label: string
-  description: string
-}
-
-const FORMAT_OPTIONS: readonly FormatOption[] = [
-  { value: 'pdf', label: 'PDF', description: 'Ideale da archiviare e condividere' },
-  { value: 'docx', label: 'Word (.docx)', description: 'Modificabile in Word e Google Docs' },
-  { value: 'doc', label: 'Word 97-2003 (.doc)', description: 'Per software più datati' }
-]
 
 type FormatChoiceProps = {
   value: OutputFormat

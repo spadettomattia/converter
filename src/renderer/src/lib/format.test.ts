@@ -2,6 +2,8 @@ import type { AttachmentMeta } from '@shared/email'
 
 import {
   describeAttachmentCount,
+  formatAddress,
+  formatAddresses,
   formatDateTime,
   formatFileCount,
   formatMegabytes,
@@ -36,5 +38,22 @@ describe('format helpers', () => {
     expect(describeAttachmentCount([attachment(true)])).toBe('nessun allegato')
     expect(describeAttachmentCount([attachment(false)])).toBe('1 allegato')
     expect(describeAttachmentCount([attachment(false), attachment(false)])).toBe('2 allegati')
+  })
+})
+
+describe('address formatting', () => {
+  it('formats a single address with or without a display name', () => {
+    expect(formatAddress({ name: 'Anna', address: 'a@example.com' })).toBe('Anna <a@example.com>')
+    expect(formatAddress({ name: '', address: 'a@example.com' })).toBe('a@example.com')
+  })
+
+  it('joins multiple addresses with a comma', () => {
+    expect(
+      formatAddresses([
+        { name: 'Anna', address: 'a@example.com' },
+        { name: '', address: 'b@example.com' }
+      ])
+    ).toBe('Anna <a@example.com>, b@example.com')
+    expect(formatAddresses([])).toBe('')
   })
 })

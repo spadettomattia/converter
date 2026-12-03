@@ -1,4 +1,4 @@
-import type { AttachmentMeta } from '@shared/email'
+import type { AttachmentMeta, EmailAddress } from '@shared/email'
 
 const BYTES_PER_MEGABYTE = 1024 * 1024
 const MIN_VISIBLE_MEGABYTES = 0.1
@@ -43,4 +43,12 @@ export function describeAttachmentCount(attachments: ReadonlyArray<AttachmentMet
     return 'nessun allegato'
   }
   return count === 1 ? '1 allegato' : `${count} allegati`
+}
+
+export function formatAddress({ name, address }: EmailAddress): string {
+  return name ? `${name} <${address}>` : address
+}
+
+export function formatAddresses(addresses: ReadonlyArray<EmailAddress>): string {
+  return addresses.map(formatAddress).join(', ')
 }

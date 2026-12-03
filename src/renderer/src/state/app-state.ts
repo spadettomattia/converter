@@ -1,3 +1,5 @@
+import type { JSONContent } from '@tiptap/core'
+
 import type { EmailDocument } from '@shared/email'
 import type { EmlFailureReason, EmlParseResult } from '@shared/ipc'
 
@@ -40,6 +42,7 @@ export type AppState = {
   readonly selectedKey: string | null
   readonly format: OutputFormat
   readonly options: ConversionOptions
+  readonly drafts: Readonly<Record<string, JSONContent>>
 }
 
 export type AppAction =
@@ -50,6 +53,7 @@ export type AppAction =
   | { readonly type: 'convert-opened' }
   | { readonly type: 'step-set'; readonly step: StepId }
   | { readonly type: 'format-set'; readonly format: OutputFormat }
+  | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
   | {
       readonly type: 'option-set'
       readonly option: keyof ConversionOptions
@@ -61,7 +65,8 @@ export const initialState: AppState = {
   files: [],
   selectedKey: null,
   format: 'pdf',
-  options: { includeAttachments: true, showHeader: true }
+  options: { includeAttachments: true, showHeader: true },
+  drafts: {}
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -93,7 +98,18 @@ function removeFile(state: AppState, key: string): AppState {
   return {
     ...state,
     files: state.files.filter((file) => file.key !== key),
-    selectedKey: state.selectedKey === key ? null : state.selectedKey
+    selectedKey: state.selectedKey === key ? null : state.selectedKey,
+    drafts: Object.fromEntries(
+      Object.entries(state.drafts).filter(([draftKey]) => draftKey !== key)
+    )
+  }
+}
+
+function setOption(state: AppState, option: keyof ConversionOptions, value: boolean): AppState {
+  return {
+    ...state,
+    options: { ...state.options, [option]: value },
+    drafts: option === 'showHeader' ? {} : state.drafts
   }
 }
 
@@ -129,6 +145,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'format-set':
       return { ...state, format: action.format }
     case 'option-set':
-      return { ...state, options: { ...state.options, [action.option]: action.value } }
+      return setOption(state, action.option, action.value)
+    case 'draft-changed':
+      return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
   }
 }

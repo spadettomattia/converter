@@ -13,7 +13,25 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     removeEmail: vi.fn<RendererApi['removeEmail']>().mockResolvedValue(undefined),
     exportDocument: vi
       .fn<RendererApi['exportDocument']>()
-      .mockResolvedValue({ ok: true, fileName: 'documento.pdf' })
+      .mockResolvedValue({ ok: true, fileName: 'documento.pdf' }),
+    createEmailDraft: vi
+      .fn<RendererApi['createEmailDraft']>()
+      .mockResolvedValue({ ok: true, mode: 'draft' }),
+    getDriveStatus: vi
+      .fn<RendererApi['getDriveStatus']>()
+      .mockResolvedValue({ configured: true, connected: false, folderName: null }),
+    uploadToDrive: vi.fn<RendererApi['uploadToDrive']>().mockResolvedValue({
+      ok: true,
+      fileName: 'documento.pdf',
+      fileId: 'file-id-0001',
+      folderName: 'EML Converter'
+    }),
+    pickDriveFolder: vi
+      .fn<RendererApi['pickDriveFolder']>()
+      .mockResolvedValue({ ok: true, folderName: 'Archivio' }),
+    cancelDriveAuth: vi.fn<RendererApi['cancelDriveAuth']>().mockResolvedValue(undefined),
+    disconnectDrive: vi.fn<RendererApi['disconnectDrive']>().mockResolvedValue(undefined),
+    openDriveFile: vi.fn<RendererApi['openDriveFile']>().mockResolvedValue(undefined)
   }
   Object.assign(api, overrides)
   window.api = api

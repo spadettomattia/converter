@@ -1,0 +1,299 @@
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const electronMock = vi.hoisted(() => ({
+  handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>()
+}))
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (event: unknown, payload?: unknown) => unknown) => {
+      electronMock.handlers.set(channel, handler)
+    }
+  }
+}))
+
+import { IPC_CHANNELS } from '../../shared/ipc'
+import { DocConverterUnavailableError } from '../services/document/doc'
+import type { DriveService } from '../services/google/drive-service'
+import { createEmailStore } from '../services/email-store'
+import type { ParsedEmail } from '../services/eml-parser'
+import {
+  handleDriveOpenFile,
+  handleDriveUpload,
+  registerDriveHandlers,
+  type DriveHandlerDeps
+} from './drive-handlers'
+
+const RENDERER_FILE = join('C:', 'app', 'out', 'renderer', 'index.html')
+const TRUSTED_URL = 'http://localhost:5173/'
+
+function parsedEmail(subject: string): ParsedEmail {
+  return {
+    document: {
+      subject,
+      from: null,
+      to: [],
+      cc: [],
+      date: null,
+      html: '',
+      text: '',
+      attachments: [],
+      hasBlockedRemoteImages: false
+    },
+    attachments: []
+  }
+}
+
+type Harness = {
+  readonly emailId: string
+  readonly deps: DriveHandlerDeps
+  readonly service: { [Key in keyof DriveService]: ReturnType<typeof vi.fn> }
+  readonly exportBytes: ReturnType<typeof vi.fn>
+  readonly openExternal: ReturnType<typeof vi.fn>
+  readonly logError: ReturnType<typeof vi.fn>
+}
+
+function setup(configured = true): Harness {
+  const store = createEmailStore()
+  const emailId = store.add(parsedEmail('Report: Q3'))
+  const service = {
+    isConfigured: vi.fn(() => configured),
+    status: vi.fn(async () => ({ configured, connected: true, folderName: 'Archivio' })),
+    pickFolder: vi.fn(async () => ({ ok: true, folderName: 'Archivio' })),
+    upload: vi.fn(async () => ({
+      ok: true,
+      fileName: 'Report Q3.pdf',
+      fileId: 'file-1',
+      folderName: 'Archivio'
+    })),
+    cancelAuth: vi.fn(),
+    disconnect: vi.fn(async () => undefined)
+  }
+  const exportBytes = vi.fn(async () => new Uint8Array([4, 2]))
+  const openExternal = vi.fn(async () => undefined)
+  const logError = vi.fn()
+  return {
+    emailId,
+    deps: {
+      store,
+      service: service as unknown as DriveService,
+      exportBytes,
+      openExternal,
+      logError
+    },
+    service,
+    exportBytes,
+    openExternal,
+    logError
+  }
+}
+
+function payload(emailId: string, format = 'pdf'): unknown {
+  return {
+    emailId,
+    format,
+    content: { type: 'doc', content: [{ type: 'paragraph' }] },
+    includeAttachments: false
+  }
+}
+
+describe('handleDriveUpload', () => {
+  it('rejects an invalid payload', async () => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveUpload({ nope: true }, deps)).toEqual({ ok: false, reason: 'invalid' })
+    expect(service.upload).not.toHaveBeenCalled()
+  })
+
+  it('answers not-configured before producing any bytes', async () => {
+    const { deps, emailId, exportBytes, service } = setup(false)
+
+    expect(await handleDriveUpload(payload(emailId), deps)).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
+    expect(exportBytes).not.toHaveBeenCalled()
+    expect(service.upload).not.toHaveBeenCalled()
+  })
+
+  it('uploads the document with a safe name and the right mime type', async () => {
+    const { deps, emailId, service } = setup()
+
+    const result = await handleDriveUpload(payload(emailId, 'docx'), deps)
+
+    expect(result).toEqual({
+      ok: true,
+      fileName: 'Report Q3.pdf',
+      fileId: 'file-1',
+      folderName: 'Archivio'
+    })
+    expect(service.upload).toHaveBeenCalledWith({
+      fileName: 'Report Q3.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      bytes: new Uint8Array([4, 2])
+    })
+  })
+
+  it('forwards a service failure reason', async () => {
+    const { deps, emailId, service } = setup()
+    service.upload.mockResolvedValueOnce({ ok: false, reason: 'auth-required' })
+
+    expect(await handleDriveUpload(payload(emailId), deps)).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+  })
+
+  it('forwards a folder-unavailable failure', async () => {
+    const { deps, emailId, service } = setup()
+    service.upload.mockResolvedValueOnce({ ok: false, reason: 'folder-unavailable' })
+
+    expect(await handleDriveUpload(payload(emailId), deps)).toEqual({
+      ok: false,
+      reason: 'folder-unavailable'
+    })
+  })
+
+  it('forwards an access denial', async () => {
+    const { deps, emailId, service } = setup()
+    service.upload.mockResolvedValueOnce({ ok: false, reason: 'access-denied' })
+
+    expect(await handleDriveUpload(payload(emailId), deps)).toEqual({
+      ok: false,
+      reason: 'access-denied'
+    })
+  })
+
+  it('maps the unavailable converter to doc-unavailable', async () => {
+    const { deps, emailId, exportBytes, service } = setup()
+    exportBytes.mockRejectedValueOnce(new DocConverterUnavailableError())
+
+    expect(await handleDriveUpload(payload(emailId, 'doc'), deps)).toEqual({
+      ok: false,
+      reason: 'doc-unavailable'
+    })
+    expect(service.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDriveOpenFile', () => {
+  it('opens the exact Drive URL built from a valid id', async () => {
+    const { deps, openExternal } = setup()
+
+    await handleDriveOpenFile({ fileId: '1AbC_dEf-123456' }, deps)
+
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://drive.google.com/file/d/1AbC_dEf-123456/view'
+    )
+  })
+
+  it.each([
+    'short',
+    '../../etc/passwd/xxxxxxxx',
+    'abc def ghi jkl',
+    'abcdefghij?x=1',
+    'abcdefghij/../evil',
+    `${'a'.repeat(201)}`,
+    ''
+  ])('ignores the invalid id %j', async (fileId) => {
+    const { deps, openExternal } = setup()
+
+    await handleDriveOpenFile({ fileId }, deps)
+
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('ignores a payload that is not an object with a string id', async () => {
+    const { deps, openExternal } = setup()
+
+    await handleDriveOpenFile({ fileId: 42 }, deps)
+    await handleDriveOpenFile(null, deps)
+
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('logs and survives a failure to open the browser', async () => {
+    const { deps, openExternal, logError } = setup()
+    openExternal.mockRejectedValueOnce(new Error('no browser'))
+
+    await expect(handleDriveOpenFile({ fileId: '1AbC_dEf-123456' }, deps)).resolves.toBeUndefined()
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('registerDriveHandlers', () => {
+  beforeEach(() => electronMock.handlers.clear())
+
+  function event(url: string): unknown {
+    const mainFrame = { url }
+    return { senderFrame: mainFrame, sender: { mainFrame } }
+  }
+
+  function register(): Harness {
+    const context = setup()
+    registerDriveHandlers({
+      ...context.deps,
+      rendererDevUrl: 'http://localhost:5173',
+      rendererFilePath: RENDERER_FILE
+    })
+    return context
+  }
+
+  const handlerFor = (channel: string): ((event: unknown, payload?: unknown) => unknown) =>
+    electronMock.handlers.get(channel) as (event: unknown, payload?: unknown) => unknown
+
+  it('rejects every channel from an untrusted sender', async () => {
+    const { emailId, service, openExternal } = register()
+    const evil = event('https://evil.test/')
+
+    expect(await handlerFor(IPC_CHANNELS.driveStatus)(evil)).toEqual({
+      configured: false,
+      connected: false,
+      folderName: null
+    })
+    expect(await handlerFor(IPC_CHANNELS.drivePickFolder)(evil)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(await handlerFor(IPC_CHANNELS.driveUpload)(evil, payload(emailId))).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    await handlerFor(IPC_CHANNELS.driveCancelAuth)(evil)
+    await handlerFor(IPC_CHANNELS.driveDisconnect)(evil)
+    await handlerFor(IPC_CHANNELS.driveOpenFile)(evil, { fileId: '1AbC_dEf-123456' })
+
+    expect(service.status).not.toHaveBeenCalled()
+    expect(service.pickFolder).not.toHaveBeenCalled()
+    expect(service.upload).not.toHaveBeenCalled()
+    expect(service.cancelAuth).not.toHaveBeenCalled()
+    expect(service.disconnect).not.toHaveBeenCalled()
+    expect(openExternal).not.toHaveBeenCalled()
+  })
+
+  it('serves a trusted sender on every channel', async () => {
+    const { emailId, service, openExternal } = register()
+    const trusted = event(TRUSTED_URL)
+
+    expect(await handlerFor(IPC_CHANNELS.driveStatus)(trusted)).toEqual({
+      configured: true,
+      connected: true,
+      folderName: 'Archivio'
+    })
+    expect(await handlerFor(IPC_CHANNELS.drivePickFolder)(trusted)).toEqual({
+      ok: true,
+      folderName: 'Archivio'
+    })
+    expect(await handlerFor(IPC_CHANNELS.driveUpload)(trusted, payload(emailId))).toMatchObject({
+      ok: true
+    })
+    await handlerFor(IPC_CHANNELS.driveCancelAuth)(trusted)
+    await handlerFor(IPC_CHANNELS.driveDisconnect)(trusted)
+    await handlerFor(IPC_CHANNELS.driveOpenFile)(trusted, { fileId: '1AbC_dEf-123456' })
+
+    expect(service.cancelAuth).toHaveBeenCalledTimes(1)
+    expect(service.disconnect).toHaveBeenCalledTimes(1)
+    expect(openExternal).toHaveBeenCalledTimes(1)
+  })
+})

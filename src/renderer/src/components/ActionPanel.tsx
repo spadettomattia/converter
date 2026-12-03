@@ -1,7 +1,8 @@
-import { CloudUpload, Download, Loader2, Mail } from 'lucide-react'
+import { CloudUpload, Download, Mail } from 'lucide-react'
 
+import { ActionButton } from '@renderer/components/ActionButton'
+import { DriveNotes } from '@renderer/components/DriveNotes'
 import { ExportStatus } from '@renderer/components/ExportStatus'
-import { Button } from '@renderer/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -9,25 +10,29 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
-import type { ExportOutcome } from '@renderer/hooks/use-document-export'
+import type { DocumentActions } from '@renderer/hooks/use-document-actions'
+import type { DriveConnection } from '@renderer/hooks/use-drive-connection'
 import { FORMAT_OPTIONS } from '@renderer/lib/output-formats'
 import type { OutputFormat } from '@renderer/state/app-state'
 
 type ActionPanelProps = {
   format: OutputFormat
   onFormatChange: (format: OutputFormat) => void
-  onSave: () => void
-  isSaving: boolean
-  exportOutcome: ExportOutcome | null
+  actions: DocumentActions
+  drive: DriveConnection
+  onOpenDriveFile: (fileId: string) => void
 }
 
 export function ActionPanel({
   format,
   onFormatChange,
-  onSave,
-  isSaving,
-  exportOutcome
+  actions,
+  drive,
+  onOpenDriveFile
 }: ActionPanelProps): React.JSX.Element {
+  const busy = actions.pending !== null
+  const driveAvailable = drive.status?.configured === true
+
   return (
     <aside
       aria-label="Formato e azioni"
@@ -51,29 +56,38 @@ export function ActionPanel({
         </SelectContent>
       </Select>
       <p className="mt-2 text-xs text-muted-foreground">Azioni</p>
-      <Button
-        className="w-full justify-start"
-        disabled={isSaving}
-        onClick={onSave}
-        data-testid="action-save"
-      >
-        {isSaving ? <Loader2 className="animate-spin" aria-hidden /> : <Download />}
-        {isSaving ? 'Salvataggio…' : 'Salva sul PC'}
-      </Button>
-      <Button variant="outline" className="w-full justify-start" disabled data-testid="action-send">
-        <Mail />
-        Invia per email
-      </Button>
-      <Button
-        variant="outline"
-        className="w-full justify-start"
-        disabled
-        data-testid="action-drive"
-      >
-        <CloudUpload />
-        Carica su Drive
-      </Button>
-      {exportOutcome && <ExportStatus outcome={exportOutcome} />}
+      <ActionButton
+        primary
+        testId="action-save"
+        icon={<Download />}
+        label="Salva sul PC"
+        pendingLabel="Salvataggio…"
+        isPending={actions.pending === 'save'}
+        disabled={busy}
+        onClick={() => void actions.run('save')}
+      />
+      <ActionButton
+        testId="action-send"
+        icon={<Mail />}
+        label="Invia per email"
+        pendingLabel="Preparazione email…"
+        isPending={actions.pending === 'email'}
+        disabled={busy}
+        onClick={() => void actions.run('email')}
+      />
+      <ActionButton
+        testId="action-drive"
+        icon={<CloudUpload />}
+        label="Carica su Drive"
+        pendingLabel="Caricamento…"
+        isPending={actions.pending === 'drive'}
+        disabled={busy || !driveAvailable}
+        onClick={() => void actions.run('drive')}
+      />
+      <DriveNotes drive={drive} pending={actions.pending} onPick={() => void actions.run('pick')} />
+      {actions.outcome && (
+        <ExportStatus outcome={actions.outcome} onOpenDriveFile={onOpenDriveFile} />
+      )}
     </aside>
   )
 }

@@ -6,5 +6,6 @@ coverage
 *.log
 *.log*
 .env*
+!.env.example
 .DS_Store
 .eslintcache

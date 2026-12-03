@@ -1,10 +1,15 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
+import { createAppDriveService, createDraftDeps } from './composition-root'
 import { registerDocumentHandlers } from './ipc/document-handlers'
+import { registerDriveHandlers } from './ipc/drive-handlers'
+import { electronExportBytes } from './ipc/electron-export-bytes'
+import { registerEmailDraftHandlers } from './ipc/email-draft-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
 import { isAllowedNavigation } from './navigation'
+import { cleanupOldDrafts } from './services/email-draft/open-draft'
 import { createEmailStore } from './services/email-store'
 
 const WINDOW_WIDTH = 1100
@@ -59,6 +64,27 @@ app.whenReady().then(() => {
   const store = createEmailStore()
   registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
   registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
+
+  const draftDeps = createDraftDeps()
+  registerEmailDraftHandlers({
+    store,
+    exportBytes: electronExportBytes,
+    draft: draftDeps,
+    rendererDevUrl,
+    rendererFilePath
+  })
+  registerDriveHandlers({
+    store,
+    service: createAppDriveService(),
+    exportBytes: electronExportBytes,
+    openExternal: (url) => shell.openExternal(url),
+    logError: (error) => console.error('Google Drive failed', error),
+    rendererDevUrl,
+    rendererFilePath
+  })
+  void cleanupOldDrafts(draftDeps).catch((error: unknown) =>
+    console.error('Draft cleanup failed', error)
+  )
 
   createWindow()
 

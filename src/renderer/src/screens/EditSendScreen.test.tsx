@@ -233,12 +233,15 @@ describe('EditSendScreen', () => {
     )
   })
 
-  it('enables saving and keeps the send and drive actions disabled', () => {
+  it('enables saving, sending and, once the status is known, the Drive upload', async () => {
+    installMockApi()
     renderScreen()
 
     expect(screen.getByRole('button', { name: 'Salva sul PC' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Invia per email' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Carica su Drive' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Invia per email' })).toBeEnabled()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Carica su Drive' })).toBeEnabled()
+    )
   })
 
   it('goes back to the convert step', () => {
@@ -376,7 +379,7 @@ describe('EditSendScreen', () => {
       await clickSave()
 
       expect(screen.getByTestId('export-status')).toHaveTextContent(
-        'Non è stato possibile salvare il documento. Riprova.'
+        'Operazione non riuscita. Riprova.'
       )
     })
 
@@ -387,7 +390,7 @@ describe('EditSendScreen', () => {
       await clickSave()
 
       expect(screen.getByTestId('export-status')).toHaveTextContent(
-        'Non è stato possibile salvare il documento. Riprova.'
+        'Operazione non riuscita. Riprova.'
       )
     })
 

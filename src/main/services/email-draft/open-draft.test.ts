@@ -1,0 +1,157 @@
+import { join } from 'node:path'
+import PostalMime from 'postal-mime'
+import { describe, expect, it, vi } from 'vitest'
+
+import { cleanupOldDrafts, DRAFT_RETENTION_MS, openEmailDraft, type DraftDeps } from './open-draft'
+
+const ROOT = join('C:', 'Temp', 'eml-converter-drafts')
+const NOW = 1_800_000_000_000
+const DOCUMENT = { fileName: 'Report Q3.pdf', mimeType: 'application/pdf' }
+const BYTES = new Uint8Array([1, 2, 3, 250])
+
+type Harness = {
+  readonly deps: DraftDeps
+  readonly files: Map<string, Uint8Array | string>
+  readonly openPath: ReturnType<typeof vi.fn>
+  readonly openExternal: ReturnType<typeof vi.fn>
+  readonly showItemInFolder: ReturnType<typeof vi.fn>
+}
+
+function harness(openPathResult = ''): Harness {
+  const files = new Map<string, Uint8Array | string>()
+  const openPath = vi.fn(async () => openPathResult)
+  const openExternal = vi.fn(async () => undefined)
+  const showItemInFolder = vi.fn()
+  const deps: DraftDeps = {
+    draftsRoot: ROOT,
+    newId: () => 'draft-1',
+    now: () => NOW,
+    fs: {
+      mkdir: vi.fn(async () => undefined),
+      writeFile: vi.fn(async (path: string, data: Uint8Array | string) => {
+        files.set(path, data)
+      }),
+      readdir: vi.fn(async () => []),
+      stat: vi.fn(async () => ({ mtimeMs: NOW })),
+      rm: vi.fn(async () => undefined)
+    },
+    openPath,
+    openExternal,
+    showItemInFolder,
+    logError: vi.fn()
+  }
+  return { deps, files, openPath, openExternal, showItemInFolder }
+}
+
+const EML_PATH = join(ROOT, 'draft-1', 'Report Q3.eml')
+const DOCUMENT_PATH = join(ROOT, 'draft-1', 'Report Q3.pdf')
+
+describe('openEmailDraft', () => {
+  it('writes the draft under the drafts folder and opens it', async () => {
+    const { deps, files, openPath } = harness()
+
+    const mode = await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES },
+      deps
+    )
+
+    expect(mode).toBe('draft')
+    expect(openPath).toHaveBeenCalledWith(EML_PATH)
+    const parsed = await PostalMime.parse(Buffer.from(files.get(EML_PATH) as Uint8Array))
+    expect(parsed.subject).toBe('Report Q3')
+    expect(new Uint8Array(parsed.attachments[0].content as ArrayBuffer)).toEqual(BYTES)
+  })
+
+  it('uses the fallback subject when the email has none', async () => {
+    const { deps, files } = harness()
+
+    await openEmailDraft({ subject: '   ', document: DOCUMENT, bytes: BYTES }, deps)
+
+    const parsed = await PostalMime.parse(Buffer.from(files.get(EML_PATH) as Uint8Array))
+    expect(parsed.subject).toBe('Documento')
+  })
+
+  it('falls back to a mailto link and shows the document when the draft cannot be opened', async () => {
+    const { deps, files, openExternal, showItemInFolder } = harness('No application is associated')
+
+    const mode = await openEmailDraft(
+      { subject: 'Costi & ricavi? #1 è ok', document: DOCUMENT, bytes: BYTES },
+      deps
+    )
+
+    expect(mode).toBe('mailto')
+    expect(openExternal).toHaveBeenCalledWith(
+      `mailto:?subject=${encodeURIComponent('Costi & ricavi? #1 è ok')}`
+    )
+    expect(files.get(DOCUMENT_PATH)).toEqual(BYTES)
+    expect(showItemInFolder).toHaveBeenCalledWith(DOCUMENT_PATH)
+  })
+
+  it('does not write the document next to the draft when the draft opens', async () => {
+    const { deps, files } = harness()
+
+    await openEmailDraft({ subject: 'Report Q3', document: DOCUMENT, bytes: BYTES }, deps)
+
+    expect(files.has(DOCUMENT_PATH)).toBe(false)
+  })
+})
+
+describe('cleanupOldDrafts', () => {
+  const OLD = NOW - DRAFT_RETENTION_MS - 1
+  const FRESH = NOW - DRAFT_RETENTION_MS + 60_000
+
+  function withEntries(entries: Readonly<Record<string, number>>): Harness {
+    const base = harness()
+    const deps: DraftDeps = {
+      ...base.deps,
+      fs: {
+        ...base.deps.fs,
+        readdir: vi.fn(async () => Object.keys(entries)),
+        stat: vi.fn(async (path: string) => {
+          const name = path.slice(ROOT.length + 1)
+          return { mtimeMs: entries[name] }
+        })
+      }
+    }
+    return { ...base, deps }
+  }
+
+  it('removes only the folders older than 24 hours', async () => {
+    const { deps } = withEntries({ stale: OLD, recent: FRESH })
+
+    await cleanupOldDrafts(deps)
+
+    expect(deps.fs.rm).toHaveBeenCalledTimes(1)
+    expect(deps.fs.rm).toHaveBeenCalledWith(join(ROOT, 'stale'), { recursive: true, force: true })
+  })
+
+  it('keeps going and logs when one folder cannot be removed', async () => {
+    const { deps } = withEntries({ first: OLD, second: OLD })
+    vi.mocked(deps.fs.rm).mockRejectedValueOnce(new Error('EBUSY'))
+
+    await cleanupOldDrafts(deps)
+
+    expect(deps.fs.rm).toHaveBeenCalledTimes(2)
+    expect(deps.logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays silent when the drafts folder does not exist yet', async () => {
+    const { deps } = harness()
+    vi.mocked(deps.fs.readdir).mockRejectedValueOnce(
+      Object.assign(new Error('missing'), { code: 'ENOENT' })
+    )
+
+    await expect(cleanupOldDrafts(deps)).resolves.toBeUndefined()
+    expect(deps.logError).not.toHaveBeenCalled()
+  })
+
+  it('logs and survives an unreadable drafts folder', async () => {
+    const { deps } = harness()
+    vi.mocked(deps.fs.readdir).mockRejectedValueOnce(
+      Object.assign(new Error('denied'), { code: 'EACCES' })
+    )
+
+    await expect(cleanupOldDrafts(deps)).resolves.toBeUndefined()
+    expect(deps.logError).toHaveBeenCalledTimes(1)
+  })
+})

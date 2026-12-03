@@ -1,11 +1,12 @@
 import { ArrowLeft } from 'lucide-react'
-import { useState, type Dispatch } from 'react'
+import { useCallback, useState, type Dispatch } from 'react'
 
 import { ActionPanel } from '@renderer/components/ActionPanel'
 import { EmailEditor } from '@renderer/components/editor/EmailEditor'
 import { ScreenFooter } from '@renderer/components/ScreenFooter'
 import { Button } from '@renderer/components/ui/button'
-import { useDocumentExport } from '@renderer/hooks/use-document-export'
+import { useDocumentActions, type ActionKind } from '@renderer/hooks/use-document-actions'
+import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
 import { buildEditorContent } from '@renderer/lib/editor-content'
 import {
   selectedReadyFile,
@@ -40,7 +41,17 @@ function FileEditor({ file, state, dispatch }: FileEditorProps): React.JSX.Eleme
 
 export function EditSendScreen({ state, dispatch }: EditSendScreenProps): React.JSX.Element {
   const file = selectedReadyFile(state)
-  const documentExport = useDocumentExport(file, state)
+  const drive = useDriveConnection()
+  const { refresh } = drive
+  const handleSettled = useCallback(
+    (kind: ActionKind) => {
+      if (kind === 'drive' || kind === 'pick') {
+        void refresh()
+      }
+    },
+    [refresh]
+  )
+  const actions = useDocumentActions(file, state, handleSettled)
 
   return (
     <>
@@ -49,9 +60,9 @@ export function EditSendScreen({ state, dispatch }: EditSendScreenProps): React.
         <ActionPanel
           format={state.format}
           onFormatChange={(format) => dispatch({ type: 'format-set', format })}
-          onSave={() => void documentExport.save()}
-          isSaving={documentExport.isSaving}
-          exportOutcome={documentExport.outcome}
+          actions={actions}
+          drive={drive}
+          onOpenDriveFile={(fileId) => void window.api.openDriveFile({ fileId })}
         />
       </main>
       <ScreenFooter

@@ -1,3 +1,5 @@
+import { Check } from 'lucide-react'
+
 import { cn } from '@renderer/lib/utils'
 
 export type Step = {
@@ -35,7 +37,7 @@ export function Stepper({ steps, currentStepId }: StepperProps): React.JSX.Eleme
                 !isCurrent && !isDone && 'text-muted-foreground'
               )}
             >
-              {index + 1}
+              {isDone ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : index + 1}
             </span>
             <span
               className={cn(

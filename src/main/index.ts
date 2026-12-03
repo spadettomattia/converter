@@ -2,7 +2,9 @@ import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 
+import { registerEmlHandlers } from './ipc/eml-handlers'
 import { isAllowedNavigation } from './navigation'
+import { createEmailStore } from './services/email-store'
 
 const WINDOW_WIDTH = 1100
 const WINDOW_HEIGHT = 760
@@ -10,10 +12,10 @@ const WINDOW_MIN_WIDTH = 900
 const WINDOW_MIN_HEIGHT = 640
 const APP_USER_MODEL_ID = 'com.emlconverter.app'
 
-function createWindow(): void {
-  const rendererFilePath = join(__dirname, '../renderer/index.html')
-  const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+const rendererFilePath = join(__dirname, '../renderer/index.html')
+const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
 
+function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
@@ -52,6 +54,8 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId(APP_USER_MODEL_ID)
+
+  registerEmlHandlers({ store: createEmailStore(), rendererDevUrl, rendererFilePath })
 
   createWindow()
 

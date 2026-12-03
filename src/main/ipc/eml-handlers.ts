@@ -1,0 +1,126 @@
+import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+
+import { IPC_CHANNELS, type EmlFailureReason, type EmlParseResult } from '../../shared/ipc'
+import { MAX_FILE_NAME_LENGTH } from '../../shared/limits'
+import { isTrustedSender } from '../navigation'
+import type { EmailStore } from '../services/email-store'
+import { parseEml, validateEmlFile } from '../services/eml-parser'
+import { emlFileEntrySchema, parseRequestSchema, removeRequestSchema } from './schemas'
+
+export interface EmlHandlersConfig {
+  readonly store: EmailStore
+  readonly rendererDevUrl: string | undefined
+  readonly rendererFilePath: string
+}
+
+function failure(name: string, size: number, reason: EmlFailureReason): EmlParseResult {
+  return { name, size, ok: false, reason }
+}
+
+async function processEntry(
+  name: string,
+  data: Uint8Array,
+  store: EmailStore
+): Promise<EmlParseResult> {
+  const size = data.byteLength
+  const validation = validateEmlFile({ name, size })
+  if (!validation.ok) {
+    return failure(name, size, validation.reason)
+  }
+  try {
+    const parsed = await parseEml(data)
+    return { name, size, ok: true, emailId: store.add(parsed), document: parsed.document }
+  } catch {
+    return failure(name, size, 'parse')
+  }
+}
+
+function entryName(entry: unknown): string {
+  const name = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'name') : undefined
+  return typeof name === 'string' ? name.slice(0, MAX_FILE_NAME_LENGTH) : ''
+}
+
+export async function handleParseRequest(
+  payload: unknown,
+  store: EmailStore
+): Promise<EmlParseResult[]> {
+  const request = parseRequestSchema.safeParse(payload)
+  if (!request.success) {
+    return [failure('', 0, 'invalid')]
+  }
+
+  const results: EmlParseResult[] = []
+  for (const entry of request.data) {
+    const file = emlFileEntrySchema.safeParse(entry)
+    results.push(
+      file.success
+        ? await processEntry(file.data.name, file.data.data, store)
+        : failure(entryName(entry), 0, 'invalid')
+    )
+  }
+  return results
+}
+
+async function processPath(path: string, store: EmailStore): Promise<EmlParseResult> {
+  const name = basename(path)
+  try {
+    const { size } = await stat(path)
+    const validation = validateEmlFile({ name, size })
+    if (!validation.ok) {
+      return failure(name, size, validation.reason)
+    }
+    return await processEntry(name, new Uint8Array(await readFile(path)), store)
+  } catch {
+    return failure(name, 0, 'parse')
+  }
+}
+
+export async function handleSelectedPaths(
+  paths: ReadonlyArray<string>,
+  store: EmailStore
+): Promise<EmlParseResult[]> {
+  const results: EmlParseResult[] = []
+  for (const path of paths) {
+    results.push(await processPath(path, store))
+  }
+  return results
+}
+
+export function handleRemoveRequest(payload: unknown, store: EmailStore): boolean {
+  const request = removeRequestSchema.safeParse(payload)
+  return request.success ? store.remove(request.data.emailId) : false
+}
+
+async function openDialog(event: IpcMainInvokeEvent, store: EmailStore): Promise<EmlParseResult[]> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  if (!window) {
+    return []
+  }
+  const selection = await dialog.showOpenDialog(window, {
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Email', extensions: ['eml'] }]
+  })
+  return selection.canceled ? [] : handleSelectedPaths(selection.filePaths, store)
+}
+
+export function registerEmlHandlers(config: EmlHandlersConfig): void {
+  const { store, rendererDevUrl, rendererFilePath } = config
+  const isTrusted = (event: IpcMainInvokeEvent): boolean =>
+    event.senderFrame !== null &&
+    event.senderFrame === event.sender.mainFrame &&
+    isTrustedSender(event.senderFrame.url, rendererDevUrl, rendererFilePath)
+
+  ipcMain.handle(IPC_CHANNELS.parseEml, (event, payload: unknown) =>
+    isTrusted(event) ? handleParseRequest(payload, store) : []
+  )
+  ipcMain.handle(IPC_CHANNELS.openEmlDialog, (event) =>
+    isTrusted(event) ? openDialog(event, store) : []
+  )
+  ipcMain.handle(IPC_CHANNELS.removeEmail, (event, payload: unknown) => {
+    if (isTrusted(event)) {
+      handleRemoveRequest(payload, store)
+    }
+  })
+}

@@ -1,9 +1,10 @@
 import PostalMime, { type Address, type Attachment, type Email, type Mailbox } from 'postal-mime'
 
 import type { AttachmentMeta, EmailAddress, EmailDocument } from '../../shared/email'
+import { MAX_EML_SIZE_BYTES } from '../../shared/limits'
 import { sanitizeEmailHtml } from './sanitize'
 
-export const MAX_EML_SIZE_BYTES = 50 * 1024 * 1024
+export { MAX_EML_SIZE_BYTES }
 
 const EML_EXTENSION = /\.eml$/i
 const PARSE_ERROR_MESSAGE = 'Unable to parse the EML file'

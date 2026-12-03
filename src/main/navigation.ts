@@ -11,3 +11,18 @@ export function isAllowedNavigation(
 
   return targetUrl === pathToFileURL(rendererFilePath).href
 }
+
+export function isTrustedSender(
+  senderUrl: string | undefined,
+  rendererDevUrl: string | undefined,
+  rendererFilePath: string
+): boolean {
+  if (!senderUrl) {
+    return false
+  }
+  try {
+    return isAllowedNavigation(senderUrl, rendererDevUrl, rendererFilePath)
+  } catch {
+    return false
+  }
+}

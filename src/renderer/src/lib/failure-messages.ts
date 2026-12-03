@@ -1,0 +1,9 @@
+import type { EmlFailureReason } from '@shared/ipc'
+
+export const FAILURE_MESSAGES: Readonly<Record<EmlFailureReason, string>> = {
+  extension: 'Formato non supportato. Usa un file .eml.',
+  empty: 'Il file è vuoto.',
+  'too-large': 'Il file supera i 50 MB.',
+  parse: 'Impossibile leggere questa email.',
+  invalid: 'File non valido.'
+}

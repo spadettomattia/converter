@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+:root {
+  --background: #f6f6f7;
+  --foreground: #1a1a1c;
+  --surface: #ffffff;
+  --surface-muted: #efeff1;
+  --muted-foreground: #6b6b72;
+  --border: rgb(0 0 0 / 0.14);
+  --input: rgb(0 0 0 / 0.14);
+  --accent: #eaeaed;
+  --accent-foreground: #1a1a1c;
+  --primary: #0a67d8;
+  --primary-foreground: #ffffff;
+  --secondary: #efeff1;
+  --secondary-foreground: #1a1a1c;
+  --ring: #0a67d8;
+  --success: #1a7f45;
+  --warning: #a35f00;
+  --danger: #c4261d;
+  --destructive: #c4261d;
+  --radius: 8px;
+  --radius-card: 12px;
+  --hairline: 0.5px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1b1b1d;
+    --foreground: #f2f2f4;
+    --surface: #26262a;
+    --surface-muted: #2f2f34;
+    --muted-foreground: #9e9ea6;
+    --border: rgb(255 255 255 / 0.16);
+    --input: rgb(255 255 255 / 0.16);
+    --accent: #34343a;
+    --accent-foreground: #f2f2f4;
+    --primary: #4c9aff;
+    --primary-foreground: #0b1a2e;
+    --secondary: #2f2f34;
+    --secondary-foreground: #f2f2f4;
+    --ring: #4c9aff;
+    --success: #4cc27f;
+    --warning: #e0a13a;
+    --danger: #ff7b72;
+    --destructive: #d9453c;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-destructive: var(--destructive);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-card);
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+    border-width: 0;
+    border-style: solid;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@utility border-hairline {
+  border-width: var(--hairline);
+}

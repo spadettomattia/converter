@@ -1,47 +1,182 @@
-import { describe, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'node:events'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { checkForUpdates } from './auto-update'
+import {
+  UPDATE_CHECK_INTERVAL_MS,
+  createUpdateService,
+  type AppUpdater,
+  type UpdateServiceDeps
+} from './auto-update'
 
-describe('checkForUpdates', () => {
-  it('does not contact the updater when the app is not packaged', async () => {
-    const updater = { checkForUpdatesAndNotify: vi.fn().mockResolvedValue(null) }
+class FakeUpdater extends EventEmitter implements AppUpdater {
+  autoDownload = false
+  autoInstallOnAppQuit = false
+  checkForUpdates = vi.fn<AppUpdater['checkForUpdates']>().mockResolvedValue(null)
+  quitAndInstall = vi.fn<AppUpdater['quitAndInstall']>()
+}
 
-    await checkForUpdates({ isPackaged: false, updater, logError: vi.fn() })
+type Harness = {
+  readonly updater: FakeUpdater
+  readonly notifyReady: ReturnType<typeof vi.fn<UpdateServiceDeps['notifyReady']>>
+  readonly logError: ReturnType<typeof vi.fn<UpdateServiceDeps['logError']>>
+  readonly service: ReturnType<typeof createUpdateService>
+}
 
-    expect(updater.checkForUpdatesAndNotify).not.toHaveBeenCalled()
+function setup(isPackaged = true): Harness {
+  const updater = new FakeUpdater()
+  const notifyReady = vi.fn<UpdateServiceDeps['notifyReady']>()
+  const logError = vi.fn<UpdateServiceDeps['logError']>()
+  const service = createUpdateService({ isPackaged, updater, notifyReady, logError })
+  return { updater, notifyReady, logError, service }
+}
+
+describe('createUpdateService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
   })
 
-  it('checks for updates when the app is packaged', async () => {
-    const updater = { checkForUpdatesAndNotify: vi.fn().mockResolvedValue(null) }
-    const logError = vi.fn()
-
-    await checkForUpdates({ isPackaged: true, updater, logError })
-
-    expect(updater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(1)
-    expect(logError).not.toHaveBeenCalled()
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('logs the error instead of throwing when the update check fails', async () => {
+  it('does nothing when the app is not packaged', () => {
+    const { updater, service } = setup(false)
+
+    service.start()
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS * 2)
+
+    expect(updater.checkForUpdates).not.toHaveBeenCalled()
+    expect(updater.autoDownload).toBe(false)
+    expect(updater.listenerCount('update-downloaded')).toBe(0)
+  })
+
+  it('enables download and install on quit, then checks immediately', () => {
+    const { updater, service } = setup()
+
+    service.start()
+
+    expect(updater.autoDownload).toBe(true)
+    expect(updater.autoInstallOnAppQuit).toBe(true)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks again every interval and stops after stop', () => {
+    const { updater, service } = setup()
+    service.start()
+
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(3)
+
+    service.stop()
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS * 3)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(3)
+  })
+
+  it('checks every four hours', () => {
+    expect(UPDATE_CHECK_INTERVAL_MS).toBe(4 * 60 * 60 * 1000)
+  })
+
+  it('does not start a second schedule when started twice', () => {
+    const { updater, service } = setup()
+
+    service.start()
+    service.start()
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
+
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  it('logs a rejected check and keeps checking', async () => {
+    const { updater, logError, service } = setup()
     const failure = new Error('offline')
-    const updater = { checkForUpdatesAndNotify: vi.fn().mockRejectedValue(failure) }
-    const logError = vi.fn()
+    updater.checkForUpdates.mockRejectedValueOnce(failure)
 
-    await expect(checkForUpdates({ isPackaged: true, updater, logError })).resolves.toBeUndefined()
+    service.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(logError).toHaveBeenCalledWith(failure)
+
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  it('logs a synchronous failure of the check', () => {
+    const { updater, logError, service } = setup()
+    const failure = new Error('boom')
+    updater.checkForUpdates.mockImplementationOnce(() => {
+      throw failure
+    })
+
+    service.start()
 
     expect(logError).toHaveBeenCalledWith(failure)
   })
 
-  it('logs a synchronous failure of the updater as well', async () => {
-    const failure = new Error('boom')
-    const updater = {
-      checkForUpdatesAndNotify: vi.fn(() => {
-        throw failure
-      })
-    }
-    const logError = vi.fn()
+  it('logs updater errors', () => {
+    const { updater, logError, service } = setup()
+    const failure = new Error('signature')
+    service.start()
 
-    await checkForUpdates({ isPackaged: true, updater, logError })
+    updater.emit('error', failure)
 
     expect(logError).toHaveBeenCalledWith(failure)
+  })
+
+  it('remembers the downloaded version and notifies the window', () => {
+    const { updater, notifyReady, service } = setup()
+    service.start()
+
+    updater.emit('update-downloaded', { version: '1.4.0' })
+
+    expect(notifyReady).toHaveBeenCalledWith({ version: '1.4.0' })
+    expect(service.getState()).toEqual({ readyVersion: '1.4.0' })
+  })
+
+  it('has no ready version before a download', () => {
+    const { service } = setup()
+    service.start()
+
+    expect(service.getState()).toEqual({ readyVersion: null })
+  })
+
+  it('ignores a downloaded event with an invalid payload', () => {
+    const { updater, notifyReady, service } = setup()
+    service.start()
+
+    updater.emit('update-downloaded', { version: 42 })
+
+    expect(notifyReady).not.toHaveBeenCalled()
+    expect(service.getState()).toEqual({ readyVersion: null })
+  })
+
+  it('does not install when no update was downloaded', () => {
+    const { updater, service } = setup()
+    service.start()
+
+    service.install()
+
+    expect(updater.quitAndInstall).not.toHaveBeenCalled()
+  })
+
+  it('installs a downloaded update with a visible installer and relaunch', () => {
+    const { updater, service } = setup()
+    service.start()
+    updater.emit('update-downloaded', { version: '1.4.0' })
+
+    service.install()
+
+    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1)
+    expect(updater.quitAndInstall).toHaveBeenCalledWith(false, true)
+  })
+
+  it('does not install when not packaged even if the event fires', () => {
+    const { updater, service } = setup(false)
+    service.start()
+    updater.emit('update-downloaded', { version: '1.4.0' })
+
+    service.install()
+
+    expect(updater.quitAndInstall).not.toHaveBeenCalled()
   })
 })

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 import type { RendererApi } from '@shared/api'
 import { IPC_CHANNELS } from '@shared/ipc'
+import { parseUpdateReadyInfo } from '@shared/update'
 
 const api: RendererApi = {
   parseEmlFiles: (files) => ipcRenderer.invoke(IPC_CHANNELS.parseEml, files),
@@ -21,7 +22,21 @@ const api: RendererApi = {
   pickDriveFolder: () => ipcRenderer.invoke(IPC_CHANNELS.drivePickFolder),
   cancelDriveAuth: () => ipcRenderer.invoke(IPC_CHANNELS.driveCancelAuth),
   disconnectDrive: () => ipcRenderer.invoke(IPC_CHANNELS.driveDisconnect),
-  openDriveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveOpenFile, request)
+  openDriveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveOpenFile, request),
+  getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
+  installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
+  onUpdateReady: (listener) => {
+    const handler = (_event: unknown, payload: unknown): void => {
+      const info = parseUpdateReadyInfo(payload)
+      if (info) {
+        listener(info)
+      }
+    }
+    ipcRenderer.on(IPC_CHANNELS.updateReady, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.updateReady, handler)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('api', api)

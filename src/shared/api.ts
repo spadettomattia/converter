@@ -16,6 +16,7 @@ import type {
   ExportRequest,
   ExportResult
 } from './ipc'
+import type { UpdateReadyInfo, UpdateState } from './update'
 
 export interface RendererApi {
   parseEmlFiles(files: ReadonlyArray<EmlFileEntry>): Promise<EmlParseResult[]>
@@ -36,4 +37,7 @@ export interface RendererApi {
   cancelDriveAuth(): Promise<void>
   disconnectDrive(): Promise<void>
   openDriveFile(request: DriveOpenFileRequest): Promise<void>
+  getUpdateState(): Promise<UpdateState>
+  installUpdate(): Promise<void>
+  onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

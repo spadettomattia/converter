@@ -20,7 +20,10 @@ export const IPC_CHANNELS = {
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
   useDownloadsFolder: 'eml:use-downloads',
-  openListedEml: 'eml:open-listed'
+  openListedEml: 'eml:open-listed',
+  updateReady: 'update:ready',
+  updateState: 'update:state',
+  updateInstall: 'update:install'
 } as const
 
 export type EmlFileEntry = {

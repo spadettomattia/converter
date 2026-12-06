@@ -18,12 +18,14 @@ import { electronExportBytes } from './ipc/electron-export-bytes'
 import { registerEmailDraftHandlers } from './ipc/email-draft-handlers'
 import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
+import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
 import { guardWebContents } from './window-guards'
 import { cleanupOldDrafts } from './services/email-draft/open-draft'
 import { createEmailStore } from './services/email-store'
-import { checkForUpdates } from './services/update/auto-update'
+import { IPC_CHANNELS } from '../shared/ipc'
+import { createUpdateService } from './services/update/auto-update'
 
 const WINDOW_WIDTH = 1100
 const WINDOW_HEIGHT = 760
@@ -41,8 +43,21 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 const rendererFilePath = join(__dirname, '../renderer/index.html')
 const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
 
+let mainWindow: BrowserWindow | null = null
+
+const updateService = createUpdateService({
+  isPackaged: app.isPackaged,
+  updater: autoUpdater,
+  notifyReady: (info) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(IPC_CHANNELS.updateReady, info)
+    }
+  },
+  logError: (error) => logSafeError('Update check failed', error)
+})
+
 function createWindow(): void {
-  const mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
     minWidth: WINDOW_MIN_WIDTH,
@@ -61,21 +76,25 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
-    void checkForUpdates({
-      isPackaged: app.isPackaged,
-      updater: autoUpdater,
-      logError: (error) => logSafeError('Update check failed', error)
-    })
+  mainWindow = window
+
+  window.on('closed', () => {
+    if (mainWindow === window) {
+      mainWindow = null
+    }
   })
 
-  guardWebContents(mainWindow.webContents, rendererDevUrl, rendererFilePath)
+  window.on('ready-to-show', () => {
+    window.show()
+    updateService.start()
+  })
+
+  guardWebContents(window.webContents, rendererDevUrl, rendererFilePath)
 
   if (rendererDevUrl) {
-    void mainWindow.loadURL(rendererDevUrl)
+    void window.loadURL(rendererDevUrl)
   } else {
-    void mainWindow.loadFile(rendererFilePath)
+    void window.loadFile(rendererFilePath)
   }
 }
 
@@ -104,6 +123,7 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
+  registerUpdateHandlers({ service: updateService, rendererDevUrl, rendererFilePath })
   registerDriveHandlers({
     store,
     service: createAppDriveService(),
@@ -126,6 +146,7 @@ app.whenReady().then(() => {
       return
     }
     quitCleanupStarted = true
+    updateService.stop()
     event.preventDefault()
     void runBestEffort(cleanupDrafts, QUIT_CLEANUP_TIMEOUT_MS).finally(() => app.quit())
   })

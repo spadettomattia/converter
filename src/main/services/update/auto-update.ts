@@ -1,22 +1,83 @@
-export type UpdateChecker = {
-  readonly checkForUpdatesAndNotify: () => Promise<unknown>
+import {
+  parseUpdateReadyInfo,
+  type UpdateReadyInfo,
+  type UpdateState
+} from '../../../shared/update'
+
+export const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
+
+export interface AppUpdater {
+  autoDownload: boolean
+  autoInstallOnAppQuit: boolean
+  on(event: 'update-downloaded', listener: (info: unknown) => void): unknown
+  on(event: 'error', listener: (error: Error) => void): unknown
+  checkForUpdates(): Promise<unknown>
+  quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void
 }
 
-export type AutoUpdateDeps = {
+export type UpdateServiceDeps = {
   readonly isPackaged: boolean
-  readonly updater: UpdateChecker
+  readonly updater: AppUpdater
+  readonly notifyReady: (info: UpdateReadyInfo) => void
   readonly logError: (error: unknown) => void
 }
 
-export async function checkForUpdates({
+export type UpdateService = {
+  readonly start: () => void
+  readonly stop: () => void
+  readonly getState: () => UpdateState
+  readonly install: () => void
+}
+
+export function createUpdateService({
   isPackaged,
   updater,
+  notifyReady,
   logError
-}: AutoUpdateDeps): Promise<void> {
-  if (!isPackaged) return
-  try {
-    await updater.checkForUpdatesAndNotify()
-  } catch (error) {
-    logError(error)
+}: UpdateServiceDeps): UpdateService {
+  let readyVersion: string | null = null
+  let timer: ReturnType<typeof setInterval> | null = null
+
+  const check = (): void => {
+    try {
+      updater.checkForUpdates().catch(logError)
+    } catch (error) {
+      logError(error)
+    }
   }
+
+  const start = (): void => {
+    if (!isPackaged || timer !== null) {
+      return
+    }
+    updater.autoDownload = true
+    updater.autoInstallOnAppQuit = true
+    updater.on('update-downloaded', (payload) => {
+      const info = parseUpdateReadyInfo(payload)
+      if (!info) {
+        return
+      }
+      readyVersion = info.version
+      notifyReady(info)
+    })
+    updater.on('error', logError)
+    check()
+    timer = setInterval(check, UPDATE_CHECK_INTERVAL_MS)
+  }
+
+  const stop = (): void => {
+    if (timer !== null) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+
+  const install = (): void => {
+    if (!isPackaged || readyVersion === null) {
+      return
+    }
+    updater.quitAndInstall(false, true)
+  }
+
+  return { start, stop, getState: () => ({ readyVersion }), install }
 }

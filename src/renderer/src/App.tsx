@@ -1,8 +1,10 @@
-import { useReducer } from 'react'
+import { useReducer, useState } from 'react'
 
 import { AppHeader } from '@renderer/components/AppHeader'
 import type { Step } from '@renderer/components/Stepper'
+import { UpdateBanner } from '@renderer/components/UpdateBanner'
 import { TooltipProvider } from '@renderer/components/ui/tooltip'
+import { useUpdateReady } from '@renderer/hooks/use-update-ready'
 import { ChooseScreen } from '@renderer/screens/ChooseScreen'
 import { EditScreen } from '@renderer/screens/EditScreen'
 import { SendScreen } from '@renderer/screens/SendScreen'
@@ -28,6 +30,8 @@ function completedSteps(state: AppState): readonly string[] {
 
 function App(): React.JSX.Element {
   const [state, dispatch] = useReducer(appReducer, initialState)
+  const readyVersion = useUpdateReady()
+  const [updateDismissed, setUpdateDismissed] = useState(false)
 
   return (
     <TooltipProvider>
@@ -37,6 +41,9 @@ function App(): React.JSX.Element {
           currentStepId={state.sendResult ? NO_CURRENT_STEP : state.step}
           completedStepIds={completedSteps(state)}
         />
+        {readyVersion !== null && !updateDismissed && (
+          <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
+        )}
         {state.step === 'choose' && <ChooseScreen state={state} dispatch={dispatch} />}
         {state.step === 'edit' && <EditScreen state={state} dispatch={dispatch} />}
         {state.step === 'send' && <SendScreen state={state} dispatch={dispatch} />}

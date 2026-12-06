@@ -64,7 +64,12 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .mockResolvedValue({ ok: true, folder: MOCK_DRIVE_FOLDER }),
     cancelDriveAuth: vi.fn<RendererApi['cancelDriveAuth']>().mockResolvedValue(undefined),
     disconnectDrive: vi.fn<RendererApi['disconnectDrive']>().mockResolvedValue(undefined),
-    openDriveFile: vi.fn<RendererApi['openDriveFile']>().mockResolvedValue(undefined)
+    openDriveFile: vi.fn<RendererApi['openDriveFile']>().mockResolvedValue(undefined),
+    getUpdateState: vi
+      .fn<RendererApi['getUpdateState']>()
+      .mockResolvedValue({ readyVersion: null }),
+    installUpdate: vi.fn<RendererApi['installUpdate']>().mockResolvedValue(undefined),
+    onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined)
   }
   Object.assign(api, overrides)
   window.api = api

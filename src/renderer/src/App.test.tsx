@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import App from './App'
 import { emlFile, installMockApi, okResult } from '@renderer/test/mock-api'
@@ -52,5 +52,45 @@ describe('App', () => {
       await screen.findByRole('heading', { name: 'Quale email vuoi convertire?' })
     ).toBeInTheDocument()
     expect(screen.getByTestId('step-choose')).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('shows no update banner when no update is ready', async () => {
+    const api = installMockApi()
+    render(<App />)
+
+    await waitFor(() => expect(api.getUpdateState).toHaveBeenCalled())
+
+    expect(screen.queryByTestId('update-banner')).not.toBeInTheDocument()
+  })
+
+  it('shows the update banner below the header and hides it for the session on later', async () => {
+    installMockApi({ getUpdateState: vi.fn().mockResolvedValue({ readyVersion: '1.4.0' }) })
+    render(<App />)
+
+    const banner = await screen.findByTestId('update-banner')
+    expect(banner).toHaveTextContent('1.4.0')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Converti' }).compareDocumentPosition(banner) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByTestId('update-dismiss'))
+
+    expect(screen.queryByTestId('update-banner')).not.toBeInTheDocument()
+  })
+
+  it('shows the banner when the main process announces an update after load', async () => {
+    let announce: (info: { version: string }) => void = () => undefined
+    installMockApi({
+      onUpdateReady: vi.fn((listener: typeof announce) => {
+        announce = listener
+        return () => undefined
+      })
+    })
+    render(<App />)
+
+    act(() => announce({ version: '3.0.0' }))
+
+    expect(await screen.findByTestId('update-banner')).toHaveTextContent('3.0.0')
   })
 })

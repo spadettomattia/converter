@@ -9,22 +9,21 @@ import {
 } from '@renderer/components/drive/DriveFolderDialog'
 import { AttachmentsSection } from '@renderer/components/AttachmentsSection'
 import { DoneView } from '@renderer/components/DoneView'
+import { FormatPicker } from '@renderer/components/FormatPicker'
 import { ScreenFooter } from '@renderer/components/ScreenFooter'
 import { ActionCard } from '@renderer/components/ui/action-card'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
-import { SegmentedButton } from '@renderer/components/ui/segmented-button'
 import { buildExportRequest, useDocumentActions } from '@renderer/hooks/use-document-actions'
 import { useDriveAttachmentsRetry } from '@renderer/hooks/use-drive-attachments-retry'
 import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
 import { describeAttachmentCount } from '@renderer/lib/format'
-import { documentFileName, FORMAT_OPTIONS } from '@renderer/lib/output-formats'
+import { documentFileName } from '@renderer/lib/output-formats'
 import {
   selectedReadyFile,
   type AppAction,
   type AppState,
-  type OutputFormat,
   type ReadyFile,
   type SendResult
 } from '@renderer/state/app-state'
@@ -104,11 +103,9 @@ function Choices({
   return (
     <div>
       <p className="mb-2.5 text-sm font-semibold text-on-surface-variant">1. Scegli il formato</p>
-      <SegmentedButton
-        aria-label="Formato del documento"
-        options={FORMAT_OPTIONS}
+      <FormatPicker
         value={state.format}
-        onValueChange={(format) => dispatch({ type: 'format-set', format: format as OutputFormat })}
+        onValueChange={(format) => dispatch({ type: 'format-set', format })}
       />
       <AttachmentsSection
         emailId={file.emailId}

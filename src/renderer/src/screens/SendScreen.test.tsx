@@ -61,16 +61,16 @@ describe('SendScreen layout', () => {
     renderScreen(SendScreen, sendState())
 
     const group = screen.getByRole('radiogroup', { name: 'Formato del documento' })
-    expect(within(group).getByTestId('segment-pdf')).toHaveAttribute('aria-checked', 'true')
-    expect(within(group).getByTestId('segment-pdf')).toHaveTextContent('consigliato')
-    expect(within(group).getByTestId('segment-docx')).toHaveTextContent('.docx')
-    expect(within(group).getByTestId('segment-doc')).toHaveTextContent('Word vecchio')
+    expect(within(group).getByTestId('format-pdf')).toHaveAttribute('aria-checked', 'true')
+    expect(within(group).getByTestId('format-pdf')).toHaveTextContent('Consigliato')
+    expect(within(group).getByTestId('format-docx')).toHaveTextContent('DOCX')
+    expect(within(group).getByTestId('format-doc')).toHaveTextContent('Word 97–2003')
   })
 
   it('dispatches format-set when another format is chosen', () => {
     const { dispatch } = renderScreen(SendScreen, sendState())
 
-    fireEvent.click(screen.getByTestId('segment-docx'))
+    fireEvent.click(screen.getByTestId('format-docx'))
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'format-set', format: 'docx' })
     expect(screen.getByTestId('document-name')).toHaveTextContent('Report mensile.docx')

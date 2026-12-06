@@ -3,13 +3,14 @@ import type { OutputFormat } from '@renderer/state/app-state'
 export type FormatOption = {
   value: OutputFormat
   label: string
-  description: string
+  hint: string
+  recommended?: boolean
 }
 
 export const FORMAT_OPTIONS: readonly FormatOption[] = [
-  { value: 'pdf', label: 'PDF', description: 'consigliato' },
-  { value: 'docx', label: 'Word', description: '.docx' },
-  { value: 'doc', label: 'Word vecchio', description: '.doc' }
+  { value: 'pdf', label: 'PDF', hint: 'Si apre ovunque, non modificabile', recommended: true },
+  { value: 'docx', label: 'Word', hint: 'Modificabile con Word recente' },
+  { value: 'doc', label: 'Word 97–2003', hint: 'Per programmi vecchi' }
 ]
 
 const FILE_NAME_FORBIDDEN = /[\\/:*?"<>|]/g

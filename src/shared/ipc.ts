@@ -1,5 +1,5 @@
 import type { DocNode } from './document'
-import type { EmailDocument } from './email'
+import type { EmailAddress, EmailDocument } from './email'
 import type { OutputFormat } from './output-format'
 
 export const IPC_CHANNELS = {
@@ -10,10 +10,17 @@ export const IPC_CHANNELS = {
   emailDraft: 'document:email-draft',
   driveStatus: 'drive:status',
   driveUpload: 'drive:upload',
+  driveConnect: 'drive:connect',
+  driveListFolders: 'drive:list-folders',
+  driveCreateFolder: 'drive:create-folder',
   drivePickFolder: 'drive:pick-folder',
   driveCancelAuth: 'drive:cancel-auth',
   driveDisconnect: 'drive:disconnect',
-  driveOpenFile: 'drive:open-file'
+  driveOpenFile: 'drive:open-file',
+  listEmlFolder: 'eml:list-folder',
+  chooseEmlFolder: 'eml:choose-folder',
+  useDownloadsFolder: 'eml:use-downloads',
+  openListedEml: 'eml:open-listed'
 } as const
 
 export type EmlFileEntry = {
@@ -30,6 +37,22 @@ export type EmlParseResult = {
   | { readonly ok: true; readonly emailId: string; readonly document: EmailDocument }
   | { readonly ok: false; readonly reason: EmlFailureReason }
 )
+
+export type EmlFolderEntry = {
+  readonly id: string
+  readonly fileName: string
+  readonly subject: string
+  readonly from: EmailAddress | null
+  readonly date: string | null
+  readonly size: number
+  readonly modifiedAt: string
+}
+
+export type EmlFolderListing = {
+  readonly folderLabel: string
+  readonly isDownloads: boolean
+  readonly entries: ReadonlyArray<EmlFolderEntry>
+}
 
 export type ExportRequest = {
   readonly emailId: string
@@ -55,7 +78,6 @@ export type EmailDraftResult =
 export type DriveStatus = {
   readonly configured: boolean
   readonly connected: boolean
-  readonly folderName: string | null
 }
 
 export type DriveUploadFailureReason =
@@ -68,12 +90,60 @@ export type DriveUploadFailureReason =
   | 'doc-unavailable'
   | 'failed'
 
+export type DriveFolder = {
+  readonly id: string
+  readonly name: string
+  readonly ownerName: string | null
+  readonly ownedByMe: boolean
+  readonly canAddChildren: boolean
+  readonly lastUsedAt: string | null
+  readonly modifiedTime: string | null
+}
+
+export type DriveConnectResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly reason: 'not-configured' | 'cancelled' | 'access-denied' | 'failed'
+    }
+
+export type DriveFolderListRequest =
+  { readonly section: 'shared' | 'mine' } | { readonly parentId: string }
+
+export type DriveFolderListResult =
+  | { readonly ok: true; readonly folders: ReadonlyArray<DriveFolder> }
+  | {
+      readonly ok: false
+      readonly reason: 'not-configured' | 'auth-required' | 'folder-unavailable' | 'failed'
+    }
+
+export type DriveCreateFolderRequest = {
+  readonly parentId: string
+  readonly name: string
+}
+
+export type DriveCreateFolderResult =
+  | { readonly ok: true; readonly folder: DriveFolder }
+  | {
+      readonly ok: false
+      readonly reason:
+        | 'invalid'
+        | 'not-configured'
+        | 'auth-required'
+        | 'folder-unavailable'
+        | 'access-denied'
+        | 'failed'
+    }
+
+export type DriveUploadRequest = ExportRequest & { readonly folderId: string }
+
 export type DriveUploadResult =
   | {
       readonly ok: true
       readonly fileName: string
       readonly fileId: string
       readonly folderName: string
+      readonly folderId: string
     }
   | { readonly ok: false; readonly reason: DriveUploadFailureReason }
 
@@ -82,7 +152,7 @@ export type DriveOpenFileRequest = {
 }
 
 export type DrivePickFolderResult =
-  | { readonly ok: true; readonly folderName: string }
+  | { readonly ok: true; readonly folder: DriveFolder }
   | {
       readonly ok: false
       readonly reason: 'not-configured' | 'cancelled' | 'access-denied' | 'failed'

@@ -1,6 +1,6 @@
 appId: com.emlconverter.app
-productName: EML Converter
-copyright: © EML Converter
+productName: Converti
+copyright: © Converti
 directories:
   buildResources: build
 files:
@@ -25,7 +25,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: EML-Converter-Setup-${version}.${ext}
+  artifactName: Converti-Setup-${version}.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   installerIcon: build/icon.ico

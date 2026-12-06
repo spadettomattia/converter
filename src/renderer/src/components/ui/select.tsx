@@ -1,7 +1,7 @@
 import * as SelectPrimitive from '@radix-ui/react-select'
-import { Check, ChevronDown } from 'lucide-react'
 import * as React from 'react'
 
+import { Icon } from '@renderer/components/ui/icon'
 import { cn } from '@renderer/lib/utils'
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>): React.JSX.Element {
@@ -21,14 +21,14 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-8 w-fit items-center justify-between gap-2 rounded-md border-hairline bg-surface px-3 text-sm whitespace-nowrap outline-none transition-[color,background-color,border-color,box-shadow] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "flex h-10 w-fit cursor-pointer items-center justify-between gap-2 rounded-sm border border-outline bg-transparent px-3 text-sm whitespace-nowrap text-on-surface outline-none transition-[color,background-color,border-color,box-shadow] hover:bg-surface-container-high focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-on-surface-variant [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown className="text-muted-foreground" aria-hidden />
+        <Icon name="expand_more" size={20} className="text-on-surface-variant" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
@@ -47,7 +47,7 @@ function SelectContent({
         position={position}
         sideOffset={4}
         className={cn(
-          'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-md border-hairline bg-surface text-foreground shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+          'relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-sm bg-surface-container text-on-surface shadow-[0_4px_16px_rgb(0_0_0/0.2)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
           position === 'popper' && 'w-full min-w-(--radix-select-trigger-width)',
           className
         )}
@@ -68,14 +68,14 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-8 pl-2 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex w-full cursor-default items-center rounded-[8px] py-2 pr-9 pl-3 text-sm outline-none select-none focus:bg-surface-container-highest data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         className
       )}
       {...props}
     >
       <span className="absolute right-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="size-4" aria-hidden />
+          <Icon name="check" size={18} />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

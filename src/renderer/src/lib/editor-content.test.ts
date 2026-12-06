@@ -16,10 +16,8 @@ function collectMarks(node: JSONContent): ReadonlyArray<{ type: string; attrs?: 
 }
 
 describe('buildEditorContent', () => {
-  it('builds a heading and a meta paragraph when the header is shown', () => {
-    const [heading, meta] = nodes(
-      buildEditorContent(makeDocument(), { showHeader: true, includeAttachments: false })
-    )
+  it('always starts with a heading and a meta paragraph', () => {
+    const [heading, meta, body] = nodes(buildEditorContent(makeDocument()))
 
     expect(heading.type).toBe('heading')
     expect(heading.attrs).toEqual({ level: 1 })
@@ -28,24 +26,12 @@ describe('buildEditorContent', () => {
     expect(textOf(meta)).toMatch(
       /^Da Anna Rossi <anna\.rossi@example\.com> · 12 nov 2026.* · A Luca Bianchi <luca@example\.org>$/
     )
-  })
-
-  it('omits header nodes when the header is hidden', () => {
-    const content = nodes(
-      buildEditorContent(makeDocument(), { showHeader: false, includeAttachments: false })
-    )
-
-    expect(content.some((node) => node.type === 'heading')).toBe(false)
-    expect(content).toHaveLength(1)
-    expect(textOf(content[0])).toBe('Ciao Luca')
+    expect(textOf(body)).toBe('Ciao Luca')
   })
 
   it('falls back to a placeholder subject and skips empty meta parts', () => {
     const [heading, meta] = nodes(
-      buildEditorContent(makeDocument({ subject: '', date: null, to: [] }), {
-        showHeader: true,
-        includeAttachments: false
-      })
+      buildEditorContent(makeDocument({ subject: '', date: null, to: [] }))
     )
 
     expect(textOf(heading)).toBe('(senza oggetto)')
@@ -53,12 +39,7 @@ describe('buildEditorContent', () => {
   })
 
   it('omits the meta paragraph when nothing is known about the message', () => {
-    const content = nodes(
-      buildEditorContent(makeDocument({ from: null, to: [], date: null }), {
-        showHeader: true,
-        includeAttachments: false
-      })
-    )
+    const content = nodes(buildEditorContent(makeDocument({ from: null, to: [], date: null })))
 
     expect(content[0].type).toBe('heading')
     expect(content[1].type).toBe('paragraph')
@@ -67,22 +48,15 @@ describe('buildEditorContent', () => {
 
   it('keeps an html subject as literal text', () => {
     const subject = '<img src=x onerror=alert(1)>'
-    const [heading] = nodes(
-      buildEditorContent(makeDocument({ subject }), { showHeader: true, includeAttachments: false })
-    )
+    const [heading] = nodes(buildEditorContent(makeDocument({ subject })))
 
     expect(heading.content).toEqual([{ type: 'text', text: subject }])
   })
 
   it('converts the html body keeping formatting marks', () => {
-    const content = nodes(
-      buildEditorContent(makeDocument({ html: '<p><strong>x</strong></p>' }), {
-        showHeader: false,
-        includeAttachments: false
-      })
-    )
+    const content = nodes(buildEditorContent(makeDocument({ html: '<p><strong>x</strong></p>' })))
 
-    expect(content[0].content?.[0]).toMatchObject({
+    expect(content[2].content?.[0]).toMatchObject({
       type: 'text',
       text: 'x',
       marks: [{ type: 'bold' }]
@@ -92,11 +66,9 @@ describe('buildEditorContent', () => {
   it('drops links with a javascript protocol but keeps safe ones', () => {
     const html =
       '<p><a href="javascript:alert(1)">bad</a> <a href="https://example.com">good</a></p>'
-    const content = buildEditorContent(makeDocument({ html }), {
-      showHeader: false,
-      includeAttachments: false
-    })
-    const links = collectMarks(content).filter((mark) => mark.type === 'link')
+    const links = collectMarks(buildEditorContent(makeDocument({ html }))).filter(
+      (mark) => mark.type === 'link'
+    )
 
     expect(links).toHaveLength(1)
     expect(links[0].attrs).toMatchObject({ href: 'https://example.com' })
@@ -104,25 +76,17 @@ describe('buildEditorContent', () => {
 
   it('splits the plain text into paragraphs when there is no html', () => {
     const content = nodes(
-      buildEditorContent(makeDocument({ html: '', text: 'Uno\nDue\n\nTre' }), {
-        showHeader: false,
-        includeAttachments: false
-      })
-    )
+      buildEditorContent(makeDocument({ html: '', text: 'Uno\nDue\n\nTre' }))
+    ).slice(2)
 
     expect(content.map(textOf)).toEqual(['Uno', 'Due', 'Tre'])
     expect(content.every((node) => node.type === 'paragraph')).toBe(true)
   })
 
-  it('returns one empty paragraph for an email without body', () => {
-    const content = nodes(
-      buildEditorContent(makeDocument({ html: '', text: '  \n ' }), {
-        showHeader: false,
-        includeAttachments: false
-      })
-    )
+  it('keeps only the header for an email without body', () => {
+    const content = nodes(buildEditorContent(makeDocument({ html: '', text: '  \n ' })))
 
-    expect(content).toEqual([{ type: 'paragraph' }])
+    expect(content.map((node) => node.type)).toEqual(['heading', 'paragraph'])
   })
 
   describe('attached photos', () => {
@@ -131,15 +95,10 @@ describe('buildEditorContent', () => {
       { id: 'att-3', filename: 'two.png', src: 'data:image/png;base64,BBBB' }
     ]
 
-    it('appends a heading, then each image followed by its file name', () => {
-      const content = nodes(
-        buildEditorContent(makeDocument({ attachedImages }), {
-          showHeader: false,
-          includeAttachments: true
-        })
-      )
+    it('always appends a heading, then each image followed by its file name', () => {
+      const content = nodes(buildEditorContent(makeDocument({ attachedImages })))
 
-      expect(content.slice(1)).toEqual([
+      expect(content.slice(3)).toEqual([
         {
           type: 'heading',
           attrs: { level: 2 },
@@ -152,34 +111,8 @@ describe('buildEditorContent', () => {
       ])
     })
 
-    it('omits the photos when attachments are not included', () => {
-      const content = nodes(
-        buildEditorContent(makeDocument({ attachedImages }), {
-          showHeader: false,
-          includeAttachments: false
-        })
-      )
-
-      expect(content).toHaveLength(1)
-    })
-
     it('adds nothing when there are no attached images', () => {
-      const content = nodes(
-        buildEditorContent(makeDocument(), { showHeader: false, includeAttachments: true })
-      )
-
-      expect(content).toHaveLength(1)
-    })
-
-    it('uses the section even when the body is empty', () => {
-      const content = nodes(
-        buildEditorContent(makeDocument({ html: '', text: '', attachedImages }), {
-          showHeader: false,
-          includeAttachments: true
-        })
-      )
-
-      expect(content[0].type).toBe('heading')
+      expect(nodes(buildEditorContent(makeDocument()))).toHaveLength(3)
     })
   })
 })

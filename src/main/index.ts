@@ -6,11 +6,17 @@ import { autoUpdater } from 'electron-updater'
 import appIcon from '../../build/icon.png?asset'
 
 import { runBestEffort } from './best-effort'
-import { createAppDriveService, createDraftDeps } from './composition-root'
+import {
+  createAppDriveService,
+  createAppEmlFolderService,
+  createDraftDeps,
+  removeLegacyDriveFolderFile
+} from './composition-root'
 import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerDriveHandlers } from './ipc/drive-handlers'
 import { electronExportBytes } from './ipc/electron-export-bytes'
 import { registerEmailDraftHandlers } from './ipc/email-draft-handlers'
+import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
@@ -25,6 +31,12 @@ const WINDOW_MIN_WIDTH = 900
 const WINDOW_MIN_HEIGHT = 640
 const APP_USER_MODEL_ID = 'com.emlconverter.app'
 const QUIT_CLEANUP_TIMEOUT_MS = 2_000
+const LEGACY_CLEANUP_TIMEOUT_MS = 2_000
+const USER_DATA_DIR_NAME = 'EML Converter'
+
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), USER_DATA_DIR_NAME))
+}
 
 const rendererFilePath = join(__dirname, '../renderer/index.html')
 const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
@@ -35,7 +47,7 @@ function createWindow(): void {
     height: WINDOW_HEIGHT,
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
-    title: 'EML Converter',
+    title: 'Converti',
     icon: appIcon,
     show: false,
     autoHideMenuBar: true,
@@ -76,6 +88,12 @@ app.whenReady().then(() => {
 
   const store = createEmailStore()
   registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
+  registerEmlFolderHandlers({
+    service: createAppEmlFolderService(),
+    store,
+    rendererDevUrl,
+    rendererFilePath
+  })
   registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
 
   const draftDeps = createDraftDeps()
@@ -100,6 +118,7 @@ app.whenReady().then(() => {
       logSafeError('Draft cleanup failed', error)
     )
   void cleanupDrafts()
+  void runBestEffort(removeLegacyDriveFolderFile, LEGACY_CLEANUP_TIMEOUT_MS)
 
   let quitCleanupStarted = false
   app.on('before-quit', (event) => {

@@ -6,7 +6,15 @@ import {
   formatAddresses,
   formatDateTime,
   formatFileCount,
-  formatShortDate
+  formatKilobytes,
+  formatListDate,
+  formatRelativeDay,
+  formatSender,
+  formatSenderName,
+  formatShortDate,
+  hashIndex,
+  initialsOf,
+  isRecent
 } from './format'
 
 const attachment = (inline: boolean): AttachmentMeta => ({
@@ -27,9 +35,12 @@ describe('format helpers', () => {
     expect(formatDateTime(null)).toBeNull()
   })
 
-  it('describes the number of non-inline attachments', () => {
+  it('describes the number of listed attachments', () => {
     expect(describeAttachmentCount([])).toBe('nessun allegato')
     expect(describeAttachmentCount([attachment(true)])).toBe('nessun allegato')
+    expect(describeAttachmentCount([{ ...attachment(false), embedded: true }])).toBe(
+      'nessun allegato'
+    )
     expect(describeAttachmentCount([attachment(false)])).toBe('1 allegato')
     expect(describeAttachmentCount([attachment(false), attachment(false)])).toBe('2 allegati')
   })
@@ -49,5 +60,59 @@ describe('address formatting', () => {
       ])
     ).toBe('Anna <a@example.com>, b@example.com')
     expect(formatAddresses([])).toBe('')
+  })
+})
+
+describe('list helpers', () => {
+  const now = new Date(2026, 11, 6, 12, 0)
+
+  it('formats list dates relative to today', () => {
+    expect(formatListDate(new Date(2026, 11, 6, 10, 42).toISOString(), now)).toBe('Oggi, 10:42')
+    expect(formatListDate(new Date(2026, 11, 5, 18, 5).toISOString(), now)).toBe('Ieri, 18:05')
+    expect(formatListDate(new Date(2026, 10, 28, 9, 0).toISOString(), now)).toBe('28 nov')
+    expect(formatListDate(new Date(2025, 10, 28, 9, 0).toISOString(), now)).toBe('28 nov 2025')
+    expect(formatListDate(null, now)).toBe('')
+  })
+
+  it('formats relative days', () => {
+    expect(formatRelativeDay(new Date(2026, 11, 6, 1, 0).toISOString(), now)).toBe('oggi')
+    expect(formatRelativeDay(new Date(2026, 11, 5, 23, 0).toISOString(), now)).toBe('ieri')
+    expect(formatRelativeDay(new Date(2026, 10, 28).toISOString(), now)).toBe('28 nov')
+    expect(formatRelativeDay(new Date(2025, 10, 28).toISOString(), now)).toBe('28 nov 2025')
+    expect(formatRelativeDay(null, now)).toBe('')
+  })
+
+  it('flags entries modified in the last 24 hours', () => {
+    expect(isRecent(new Date(now.getTime() - 3_600_000).toISOString(), now)).toBe(true)
+    expect(isRecent(new Date(now.getTime() - 25 * 3_600_000).toISOString(), now)).toBe(false)
+  })
+
+  it('formats senders', () => {
+    const named = { name: 'Anna Rossi', address: 'anna@example.com' }
+    const bare = { name: '', address: 'no-reply@example.com' }
+
+    expect(formatSenderName(named)).toBe('Anna Rossi')
+    expect(formatSenderName(bare)).toBe('no-reply@example.com')
+    expect(formatSenderName(null)).toBe('')
+    expect(formatSender(named)).toBe('Anna Rossi · anna@example.com')
+    expect(formatSender(bare)).toBe('no-reply@example.com')
+    expect(formatSender(null)).toBe('')
+  })
+
+  it('derives initials', () => {
+    expect(initialsOf('Anna Rossi')).toBe('AR')
+    expect(initialsOf('inps')).toBe('IN')
+    expect(initialsOf('  ')).toBe('?')
+  })
+
+  it('hashes into a stable index', () => {
+    expect(hashIndex('Anna', 3)).toBe(hashIndex('Anna', 3))
+    expect(hashIndex('Anna', 3)).toBeLessThan(3)
+  })
+
+  it('formats sizes in kilobytes and megabytes', () => {
+    expect(formatKilobytes(10)).toBe('1 KB')
+    expect(formatKilobytes(184 * 1024)).toBe('184 KB')
+    expect(formatKilobytes(2.5 * 1024 * 1024)).toBe('2,5 MB')
   })
 })

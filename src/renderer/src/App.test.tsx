@@ -1,23 +1,56 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import App from './App'
+import { emlFile, installMockApi, okResult } from '@renderer/test/mock-api'
 
 describe('App', () => {
   it('renders the app title and the three steps with the first one current', () => {
+    installMockApi()
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'EML Converter' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Converti' })).toBeInTheDocument()
+    const chooseStep = screen.getByTestId('step-choose')
+    const editStep = screen.getByTestId('step-edit')
+    const sendStep = screen.getByTestId('step-send')
 
-    const importStep = screen.getByTestId('step-import')
-    const convertStep = screen.getByTestId('step-convert')
-    const editSendStep = screen.getByTestId('step-edit-send')
+    expect(within(chooseStep).getByText("Scegli l'email")).toBeInTheDocument()
+    expect(within(editStep).getByText('Controlla il testo')).toBeInTheDocument()
+    expect(within(sendStep).getByText('Salva o invia')).toBeInTheDocument()
+    expect(chooseStep).toHaveAttribute('aria-current', 'step')
+    expect(editStep).not.toHaveAttribute('aria-current')
+    expect(sendStep).not.toHaveAttribute('aria-current')
+  })
 
-    expect(within(importStep).getByText('Importa')).toBeInTheDocument()
-    expect(within(convertStep).getByText('Converti')).toBeInTheDocument()
-    expect(within(editSendStep).getByText('Modifica e invia')).toBeInTheDocument()
+  it('walks through the three steps and marks them as done', async () => {
+    const api = installMockApi()
+    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
+    render(<App />)
 
-    expect(importStep).toHaveAttribute('aria-current', 'step')
-    expect(convertStep).not.toHaveAttribute('aria-current')
-    expect(editSendStep).not.toHaveAttribute('aria-current')
+    fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { files: [emlFile('a.eml')] } })
+    await waitFor(() =>
+      expect(screen.getByTestId('file-row-file-1')).toHaveAttribute('data-status', 'ready')
+    )
+    const row = screen.getByTestId('file-row-file-1')
+    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Controlla il testo' })).toBeInTheDocument()
+    expect(screen.getByTestId('step-choose')).toHaveAttribute('data-state', 'done')
+    expect(screen.getByTestId('step-edit')).toHaveAttribute('aria-current', 'step')
+
+    fireEvent.click(screen.getByRole('button', { name: /Avanti: salva o invia/ }))
+    expect(
+      await screen.findByRole('heading', { name: 'Cosa vuoi fare con il documento?' })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('step-edit')).toHaveAttribute('data-state', 'done')
+
+    fireEvent.click(screen.getByTestId('action-save'))
+    expect(await screen.findByTestId('done-view')).toBeInTheDocument()
+    expect(screen.getByTestId('step-send')).toHaveAttribute('data-state', 'done')
+
+    fireEvent.click(screen.getByTestId('done-another'))
+    expect(
+      await screen.findByRole('heading', { name: 'Quale email vuoi convertire?' })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('step-choose')).toHaveAttribute('aria-current', 'step')
   })
 })

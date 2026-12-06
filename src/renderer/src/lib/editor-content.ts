@@ -10,11 +10,6 @@ const META_SEPARATOR = ' · '
 const ATTACHED_IMAGES_TITLE = 'Foto allegate'
 const TEXT_LINE_BREAKS = /\r?\n/
 
-export type EditorContentOptions = {
-  readonly showHeader: boolean
-  readonly includeAttachments: boolean
-}
-
 function paragraph(text: string): JSONContent {
   return text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' }
 }
@@ -68,15 +63,11 @@ function buildAttachedImageNodes(document: EmailDocument): ReadonlyArray<JSONCon
   return [heading, ...images]
 }
 
-export function buildEditorContent(
-  document: EmailDocument,
-  { showHeader, includeAttachments }: EditorContentOptions
-): JSONContent {
-  const body = buildBodyNodes(document)
+export function buildEditorContent(document: EmailDocument): JSONContent {
   const nodes = [
-    ...(showHeader ? buildHeaderNodes(document) : []),
-    ...body,
-    ...(includeAttachments ? buildAttachedImageNodes(document) : [])
+    ...buildHeaderNodes(document),
+    ...buildBodyNodes(document),
+    ...buildAttachedImageNodes(document)
   ]
-  return { type: 'doc', content: nodes.length > 0 ? nodes : [paragraph('')] }
+  return { type: 'doc', content: nodes }
 }

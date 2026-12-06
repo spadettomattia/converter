@@ -1,10 +1,12 @@
 export type SafeErrorDescription = {
   readonly name: string
-  readonly message: string
+  readonly message?: string
   readonly code?: string | number
+  readonly errno?: number
   readonly status?: number
 }
 
+const SYSTEM_CODE = /^[A-Z][A-Z0-9_]*$/
 const NON_ERROR_NAME = 'NonError'
 const UNKNOWN_MESSAGE = 'Unknown error'
 
@@ -24,6 +26,11 @@ function pickStatus(error: Error): number | undefined {
   return typeof responseStatus === 'number' ? responseStatus : undefined
 }
 
+function pickErrno(error: Error): number | undefined {
+  const errno: unknown = Reflect.get(error, 'errno')
+  return typeof errno === 'number' ? errno : undefined
+}
+
 export function describeError(error: unknown): SafeErrorDescription {
   if (!(error instanceof Error)) {
     return {
@@ -32,6 +39,10 @@ export function describeError(error: unknown): SafeErrorDescription {
     }
   }
   const code = pickCode(error)
+  if (typeof code === 'string' && SYSTEM_CODE.test(code)) {
+    const errno = pickErrno(error)
+    return { name: error.name, code, ...(errno === undefined ? {} : { errno }) }
+  }
   const status = pickStatus(error)
   return {
     name: error.name,

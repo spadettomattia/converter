@@ -36,6 +36,19 @@ describe('describeError', () => {
     expect(describeError(error)).toEqual({ name: 'Error', message: 'forbidden', status: 403 })
   })
 
+  it('drops the message and path of system errors and keeps name, code and errno', () => {
+    const error = Object.assign(new Error("ENOENT: no such file, open '/home/anna/Segreto.eml'"), {
+      code: 'ENOENT',
+      errno: -4058,
+      path: '/home/anna/Segreto.eml'
+    })
+
+    const described = describeError(error)
+
+    expect(described).toEqual({ name: 'Error', code: 'ENOENT', errno: -4058 })
+    expect(JSON.stringify(described)).not.toContain('Segreto')
+  })
+
   it('describes a thrown non-error value as a plain message', () => {
     expect(describeError('plain')).toEqual({ name: 'NonError', message: 'plain' })
     expect(describeError({ secret: 'x' })).toEqual({ name: 'NonError', message: 'Unknown error' })

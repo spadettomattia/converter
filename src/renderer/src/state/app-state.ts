@@ -1,16 +1,25 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { EmailDocument } from '@shared/email'
-import type { EmlFailureReason, EmlParseResult } from '@shared/ipc'
+import type { EmailDraftMode, EmlFailureReason, EmlParseResult } from '@shared/ipc'
 import type { OutputFormat } from '@shared/output-format'
 
-export type StepId = 'import' | 'convert' | 'edit-send'
+export type StepId = 'choose' | 'edit' | 'send'
 export type { OutputFormat }
 
 export type ConversionOptions = {
   readonly includeAttachments: boolean
-  readonly showHeader: boolean
 }
+
+export type SendResult =
+  | { readonly kind: 'saved'; readonly fileName: string }
+  | { readonly kind: 'email'; readonly mode: EmailDraftMode }
+  | {
+      readonly kind: 'drive'
+      readonly fileName: string
+      readonly fileId: string
+      readonly folderName: string
+    }
 
 export type ImportedFile =
   | {
@@ -26,6 +35,7 @@ export type ImportedFile =
       readonly status: 'ready'
       readonly emailId: string
       readonly document: EmailDocument
+      readonly listed?: boolean
     }
   | {
       readonly key: string
@@ -44,30 +54,30 @@ export type AppState = {
   readonly format: OutputFormat
   readonly options: ConversionOptions
   readonly drafts: Readonly<Record<string, JSONContent>>
+  readonly sendResult: SendResult | null
 }
 
 export type AppAction =
   | { readonly type: 'files-added'; readonly files: ReadonlyArray<ImportedFile> }
   | { readonly type: 'file-resolved'; readonly file: ImportedFile }
   | { readonly type: 'file-removed'; readonly key: string }
-  | { readonly type: 'file-selected'; readonly key: string }
-  | { readonly type: 'convert-opened' }
+  | { readonly type: 'file-opened'; readonly key: string }
+  | { readonly type: 'listed-file-opened'; readonly file: ReadyFile }
   | { readonly type: 'step-set'; readonly step: StepId }
   | { readonly type: 'format-set'; readonly format: OutputFormat }
   | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
-  | {
-      readonly type: 'option-set'
-      readonly option: keyof ConversionOptions
-      readonly value: boolean
-    }
+  | { readonly type: 'attachments-list-set'; readonly value: boolean }
+  | { readonly type: 'send-succeeded'; readonly result: SendResult }
+  | { readonly type: 'send-result-cleared' }
 
 export const initialState: AppState = {
-  step: 'import',
+  step: 'choose',
   files: [],
   selectedKey: null,
   format: 'pdf',
-  options: { includeAttachments: true, showHeader: true },
-  drafts: {}
+  options: { includeAttachments: true },
+  drafts: {},
+  sendResult: null
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -86,13 +96,21 @@ export function toImportedFile(key: string, result: EmlParseResult): ImportedFil
     : { ...base, status: 'error', reason: result.reason }
 }
 
-function openConvert(state: AppState): AppState {
-  const selected = selectedReadyFile(state)
-  const target = selected ?? state.files.find(isReady)
-  if (!target) {
-    return state
+function openFile(state: AppState, key: string): AppState {
+  const target = state.files.find((file) => file.key === key)
+  return target && isReady(target) ? { ...state, step: 'edit', selectedKey: key } : state
+}
+
+function openListedFile(state: AppState, file: ReadyFile): AppState {
+  const exists = state.files.some((candidate) => candidate.key === file.key)
+  return {
+    ...state,
+    step: 'edit',
+    selectedKey: file.key,
+    files: exists
+      ? state.files.map((candidate) => (candidate.key === file.key ? file : candidate))
+      : [...state.files, file]
   }
-  return { ...state, step: 'convert', selectedKey: target.key }
 }
 
 function removeFile(state: AppState, key: string): AppState {
@@ -106,19 +124,6 @@ function removeFile(state: AppState, key: string): AppState {
   }
 }
 
-const DRAFT_RESETTING_OPTIONS: ReadonlyArray<keyof ConversionOptions> = [
-  'showHeader',
-  'includeAttachments'
-]
-
-function setOption(state: AppState, option: keyof ConversionOptions, value: boolean): AppState {
-  return {
-    ...state,
-    options: { ...state.options, [option]: value },
-    drafts: DRAFT_RESETTING_OPTIONS.includes(option) ? {} : state.drafts
-  }
-}
-
 function resolveFile(state: AppState, resolved: ImportedFile): AppState {
   if (!state.files.some((file) => file.key === resolved.key)) {
     return state
@@ -129,11 +134,6 @@ function resolveFile(state: AppState, resolved: ImportedFile): AppState {
   }
 }
 
-function selectFile(state: AppState, key: string): AppState {
-  const target = state.files.find((file) => file.key === key)
-  return target && isReady(target) ? { ...state, selectedKey: key } : state
-}
-
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'files-added':
@@ -142,17 +142,21 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return resolveFile(state, action.file)
     case 'file-removed':
       return removeFile(state, action.key)
-    case 'file-selected':
-      return selectFile(state, action.key)
-    case 'convert-opened':
-      return openConvert(state)
+    case 'file-opened':
+      return openFile(state, action.key)
+    case 'listed-file-opened':
+      return openListedFile(state, action.file)
     case 'step-set':
-      return { ...state, step: action.step }
+      return { ...state, step: action.step, sendResult: null }
     case 'format-set':
       return { ...state, format: action.format }
-    case 'option-set':
-      return setOption(state, action.option, action.value)
+    case 'attachments-list-set':
+      return { ...state, options: { ...state.options, includeAttachments: action.value } }
     case 'draft-changed':
       return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
+    case 'send-succeeded':
+      return { ...state, sendResult: action.result }
+    case 'send-result-cleared':
+      return { ...state, sendResult: null }
   }
 }

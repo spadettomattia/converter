@@ -2,27 +2,46 @@ import { useReducer } from 'react'
 
 import { AppHeader } from '@renderer/components/AppHeader'
 import type { Step } from '@renderer/components/Stepper'
-import { ConvertScreen } from '@renderer/screens/ConvertScreen'
-import { EditSendScreen } from '@renderer/screens/EditSendScreen'
-import { ImportScreen } from '@renderer/screens/ImportScreen'
-import { appReducer, initialState } from '@renderer/state/app-state'
+import { TooltipProvider } from '@renderer/components/ui/tooltip'
+import { ChooseScreen } from '@renderer/screens/ChooseScreen'
+import { EditScreen } from '@renderer/screens/EditScreen'
+import { SendScreen } from '@renderer/screens/SendScreen'
+import { appReducer, initialState, type AppState } from '@renderer/state/app-state'
 
 const STEPS: readonly Step[] = [
-  { id: 'import', label: 'Importa' },
-  { id: 'convert', label: 'Converti' },
-  { id: 'edit-send', label: 'Modifica e invia' }
+  { id: 'choose', label: "Scegli l'email" },
+  { id: 'edit', label: 'Controlla il testo' },
+  { id: 'send', label: 'Salva o invia' }
 ]
+
+const NO_CURRENT_STEP = ''
+
+function completedSteps(state: AppState): readonly string[] {
+  if (state.step === 'choose') {
+    return []
+  }
+  if (state.step === 'edit') {
+    return ['choose']
+  }
+  return state.sendResult ? ['choose', 'edit', 'send'] : ['choose', 'edit']
+}
 
 function App(): React.JSX.Element {
   const [state, dispatch] = useReducer(appReducer, initialState)
 
   return (
-    <div className="flex h-full flex-col">
-      <AppHeader steps={STEPS} currentStepId={state.step} />
-      {state.step === 'import' && <ImportScreen state={state} dispatch={dispatch} />}
-      {state.step === 'convert' && <ConvertScreen state={state} dispatch={dispatch} />}
-      {state.step === 'edit-send' && <EditSendScreen state={state} dispatch={dispatch} />}
-    </div>
+    <TooltipProvider>
+      <div className="flex h-full flex-col">
+        <AppHeader
+          steps={STEPS}
+          currentStepId={state.sendResult ? NO_CURRENT_STEP : state.step}
+          completedStepIds={completedSteps(state)}
+        />
+        {state.step === 'choose' && <ChooseScreen state={state} dispatch={dispatch} />}
+        {state.step === 'edit' && <EditScreen state={state} dispatch={dispatch} />}
+        {state.step === 'send' && <SendScreen state={state} dispatch={dispatch} />}
+      </div>
+    </TooltipProvider>
   )
 }
 

@@ -6,7 +6,12 @@ import {
   MAX_DOC_NODES,
   MAX_HREF_LENGTH
 } from '../../shared/limits'
-import { exportRequestSchema } from './schemas'
+import {
+  driveCreateFolderRequestSchema,
+  driveFolderListRequestSchema,
+  exportRequestSchema,
+  openListedRequestSchema
+} from './schemas'
 
 const EMAIL_ID = '5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11'
 
@@ -157,5 +162,71 @@ describe('exportRequestSchema', () => {
     cyclic.content.push(cyclic)
 
     expect(exportRequestSchema.safeParse(request(cyclic)).success).toBe(false)
+  })
+})
+
+describe('driveFolderListRequestSchema', () => {
+  it.each([
+    { section: 'mine' },
+    { section: 'shared' },
+    { parentId: 'root' },
+    { parentId: '1Known_abc-123' }
+  ])('accepts %j', (value) => {
+    expect(driveFolderListRequestSchema.parse(value)).toEqual(value)
+  })
+
+  it.each([
+    null,
+    {},
+    { section: 'other' },
+    { parentId: 'short' },
+    { parentId: '../../etc/passwd/xx' },
+    { parentId: "abc' or 'x'='x_12345" },
+    { parentId: 42 }
+  ])('rejects %j', (value) => {
+    expect(driveFolderListRequestSchema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('driveCreateFolderRequestSchema', () => {
+  it('accepts the root or a folder id and trims the name', () => {
+    expect(driveCreateFolderRequestSchema.parse({ parentId: 'root', name: '  Fatture  ' })).toEqual(
+      { parentId: 'root', name: 'Fatture' }
+    )
+    expect(
+      driveCreateFolderRequestSchema.safeParse({ parentId: '1Known_abc-123', name: 'A' }).success
+    ).toBe(true)
+  })
+
+  it('rejects a malformed parent', () => {
+    expect(driveCreateFolderRequestSchema.safeParse({ parentId: 'x y', name: 'A' }).success).toBe(
+      false
+    )
+  })
+
+  it.each([
+    ['empty', ''],
+    ['blank', '   '],
+    ['too long', 'a'.repeat(101)],
+    ['a slash', 'a/b'],
+    ['a backslash', String.fromCharCode(97, 92, 98)],
+    ['a control character', String.fromCharCode(97, 7, 98)],
+    ['a newline', String.fromCharCode(97, 10, 98)],
+    ['a C1 control character', String.fromCharCode(97, 0x85, 98)]
+  ])('rejects a name that is %s', (_label, name) => {
+    expect(driveCreateFolderRequestSchema.safeParse({ parentId: 'root', name }).success).toBe(false)
+  })
+
+  it('accepts a 100-character name with accents and emoji', () => {
+    const name = `${'è'.repeat(98)}🙂`.slice(0, 100)
+    expect(driveCreateFolderRequestSchema.safeParse({ parentId: 'root', name }).success).toBe(true)
+  })
+})
+
+describe('openListedRequestSchema', () => {
+  it('accepts a uuid and rejects anything else', () => {
+    expect(openListedRequestSchema.safeParse({ entryId: EMAIL_ID }).success).toBe(true)
+    expect(openListedRequestSchema.safeParse({ entryId: '../x' }).success).toBe(false)
+    expect(openListedRequestSchema.safeParse(null).success).toBe(false)
   })
 })

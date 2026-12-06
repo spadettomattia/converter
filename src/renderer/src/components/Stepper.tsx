@@ -1,5 +1,4 @@
-import { Check } from 'lucide-react'
-
+import { Icon } from '@renderer/components/ui/icon'
 import { cn } from '@renderer/lib/utils'
 
 export type Step = {
@@ -10,16 +9,21 @@ export type Step = {
 type StepperProps = {
   steps: readonly Step[]
   currentStepId: string
+  completedStepIds?: readonly string[]
 }
 
-export function Stepper({ steps, currentStepId }: StepperProps): React.JSX.Element {
+export function Stepper({
+  steps,
+  currentStepId,
+  completedStepIds
+}: StepperProps): React.JSX.Element {
   const currentIndex = steps.findIndex((step) => step.id === currentStepId)
 
   return (
     <ol className="flex items-center gap-2" aria-label="Avanzamento">
       {steps.map((step, index) => {
         const isCurrent = index === currentIndex
-        const isDone = index < currentIndex
+        const isDone = !isCurrent && (completedStepIds?.includes(step.id) ?? index < currentIndex)
 
         return (
           <li
@@ -31,23 +35,27 @@ export function Stepper({ steps, currentStepId }: StepperProps): React.JSX.Eleme
           >
             <span
               className={cn(
-                'flex size-6 items-center justify-center rounded-full border-hairline text-xs font-medium',
-                isCurrent && 'border-primary bg-primary text-primary-foreground',
-                isDone && 'border-success text-success',
-                !isCurrent && !isDone && 'text-muted-foreground'
+                'flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-1.5 text-sm font-medium whitespace-nowrap',
+                isCurrent
+                  ? 'bg-primary-container text-on-primary-container'
+                  : 'text-on-surface-variant'
               )}
             >
-              {isDone ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : index + 1}
-            </span>
-            <span
-              className={cn(
-                'text-sm',
-                isCurrent ? 'font-medium text-foreground' : 'text-muted-foreground'
-              )}
-            >
+              <span
+                className={cn(
+                  'flex size-7 items-center justify-center rounded-full border-2 text-[13px] font-semibold',
+                  isCurrent && 'border-primary bg-primary text-on-primary',
+                  isDone && 'border-transparent bg-success-container text-success',
+                  !isCurrent && !isDone && 'border-outline-variant'
+                )}
+              >
+                {isDone ? <Icon name="check" size={18} /> : index + 1}
+              </span>
               {step.label}
             </span>
-            {index < steps.length - 1 && <span className="mx-1 h-px w-8 bg-border" aria-hidden />}
+            {index < steps.length - 1 && (
+              <span className="h-0.5 w-7 bg-outline-variant" aria-hidden />
+            )}
           </li>
         )
       })}

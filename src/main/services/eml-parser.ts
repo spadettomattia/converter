@@ -53,7 +53,7 @@ export function validateEmlFile(input: {
   return { ok: true }
 }
 
-function flattenAddress(address: Address): ReadonlyArray<EmailAddress> {
+export function flattenAddress(address: Address): ReadonlyArray<EmailAddress> {
   const mailboxes: ReadonlyArray<Mailbox> = address.group ?? [address]
   return mailboxes.map(({ name, address: value }) => ({ name: name ?? '', address: value }))
 }
@@ -62,7 +62,7 @@ function flattenAddresses(addresses: ReadonlyArray<Address> | undefined): EmailA
   return (addresses ?? []).flatMap(flattenAddress)
 }
 
-function toIsoDate(value: string | undefined): string | null {
+export function toIsoDate(value: string | undefined): string | null {
   if (!value) {
     return null
   }

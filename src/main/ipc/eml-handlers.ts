@@ -1,10 +1,11 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { readFile, stat } from 'node:fs/promises'
+import { lstat, open } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import { IPC_CHANNELS, type EmlFailureReason, type EmlParseResult } from '../../shared/ipc'
 import { MAX_FILE_NAME_LENGTH, MAX_PARSE_REQUEST_BYTES } from '../../shared/limits'
 import type { EmailStore } from '../services/email-store'
+import { readEmlFile, type EmlReadFs, type ExpectedFile } from '../services/eml-file-reader'
 import { parseEml, validateEmlFile } from '../services/eml-parser'
 import { emlFileEntrySchema, parseRequestSchema, removeRequestSchema } from './schemas'
 import { createTrustedSenderCheck } from './trusted-sender'
@@ -76,18 +77,28 @@ export async function handleParseRequest(
   return results
 }
 
-async function processPath(path: string, store: EmailStore): Promise<EmlParseResult> {
+const emlReadFs: EmlReadFs = { lstat, open: (path) => open(path, 'r') }
+
+async function processPath(
+  path: string,
+  store: EmailStore,
+  expected?: ExpectedFile
+): Promise<EmlParseResult> {
   const name = basename(path)
-  try {
-    const { size } = await stat(path)
-    const validation = validateEmlFile({ name, size })
-    if (!validation.ok) {
-      return failure(name, size, validation.reason)
-    }
-    return await processEntry(name, new Uint8Array(await readFile(path)), store)
-  } catch {
-    return failure(name, 0, 'parse')
+  const extension = validateEmlFile({ name, size: 1 })
+  if (!extension.ok) {
+    return failure(name, 0, extension.reason)
   }
+  const read = await readEmlFile(emlReadFs, path, expected)
+  return read.ok ? processEntry(name, read.bytes, store) : failure(name, 0, read.reason)
+}
+
+export function handleListedEntry(
+  entry: ExpectedFile & { readonly path: string },
+  store: EmailStore
+): Promise<EmlParseResult> {
+  const { path, ...expected } = entry
+  return processPath(path, store, expected)
 }
 
 export async function handleSelectedPaths(

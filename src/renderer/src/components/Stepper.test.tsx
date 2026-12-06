@@ -14,7 +14,7 @@ describe('Stepper', () => {
 
     const one = screen.getByTestId('step-one')
     expect(one).toHaveAttribute('data-state', 'done')
-    expect(one.querySelector('svg')).not.toBeNull()
+    expect(within(one).getByText('check')).toBeInTheDocument()
     expect(within(one).queryByText('1')).not.toBeInTheDocument()
     expect(screen.getByTestId('step-two')).toHaveAttribute('data-state', 'done')
     expect(screen.getByTestId('step-three')).toHaveAttribute('aria-current', 'step')
@@ -26,6 +26,14 @@ describe('Stepper', () => {
     expect(within(screen.getByTestId('step-one')).getByText('1')).toBeInTheDocument()
     expect(screen.getByTestId('step-two')).toHaveAttribute('data-state', 'upcoming')
     expect(within(screen.getByTestId('step-two')).getByText('2')).toBeInTheDocument()
-    expect(screen.getByTestId('step-two').querySelector('svg')).toBeNull()
+    expect(within(screen.getByTestId('step-two')).queryByText('check')).not.toBeInTheDocument()
+  })
+
+  it('uses completedStepIds when provided', () => {
+    render(<Stepper steps={STEPS} currentStepId="two" completedStepIds={['three']} />)
+
+    expect(screen.getByTestId('step-one')).toHaveAttribute('data-state', 'upcoming')
+    expect(screen.getByTestId('step-two')).toHaveAttribute('data-state', 'current')
+    expect(screen.getByTestId('step-three')).toHaveAttribute('data-state', 'done')
   })
 })

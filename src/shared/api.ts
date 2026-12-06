@@ -1,10 +1,17 @@
 import type {
+  DriveConnectResult,
+  DriveCreateFolderRequest,
+  DriveCreateFolderResult,
+  DriveFolderListRequest,
+  DriveFolderListResult,
   DriveOpenFileRequest,
   DrivePickFolderResult,
   DriveStatus,
+  DriveUploadRequest,
   DriveUploadResult,
   EmailDraftResult,
   EmlFileEntry,
+  EmlFolderListing,
   EmlParseResult,
   ExportRequest,
   ExportResult
@@ -13,12 +20,19 @@ import type {
 export interface RendererApi {
   parseEmlFiles(files: ReadonlyArray<EmlFileEntry>): Promise<EmlParseResult[]>
   openEmlDialog(): Promise<EmlParseResult[]>
+  listEmlFolder(): Promise<EmlFolderListing>
+  chooseEmlFolder(): Promise<EmlFolderListing | null>
+  useDownloadsFolder(): Promise<EmlFolderListing>
+  openListedEml(entryId: string): Promise<EmlParseResult>
   removeEmail(emailId: string): Promise<void>
   exportDocument(request: ExportRequest): Promise<ExportResult>
   createEmailDraft(request: ExportRequest): Promise<EmailDraftResult>
   getDriveStatus(): Promise<DriveStatus>
-  uploadToDrive(request: ExportRequest): Promise<DriveUploadResult>
+  uploadToDrive(request: DriveUploadRequest): Promise<DriveUploadResult>
+  connectDrive(): Promise<DriveConnectResult>
+  listDriveFolders(request: DriveFolderListRequest): Promise<DriveFolderListResult>
   pickDriveFolder(): Promise<DrivePickFolderResult>
+  createDriveFolder(request: DriveCreateFolderRequest): Promise<DriveCreateFolderResult>
   cancelDriveAuth(): Promise<void>
   disconnectDrive(): Promise<void>
   openDriveFile(request: DriveOpenFileRequest): Promise<void>

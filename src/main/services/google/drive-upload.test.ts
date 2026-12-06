@@ -2,9 +2,14 @@ import type { Readable } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  getFolderName,
+  createFolder,
+  FolderRejectedError,
+  getFolder,
   isInvalidGrantError,
   isParentUnavailableError,
+  isPermissionDeniedError,
+  listFolders,
+  requireUploadableFolder,
   uploadToFolder,
   type DriveFilesApi
 } from './drive-upload'
@@ -13,12 +18,14 @@ function filesApi(): {
   readonly api: DriveFilesApi
   readonly get: ReturnType<typeof vi.fn>
   readonly create: ReturnType<typeof vi.fn>
+  readonly list: ReturnType<typeof vi.fn>
 } {
   const get = vi.fn(async () => ({ data: { id: 'folder-1', name: 'Archivio' } }))
+  const list = vi.fn(async () => ({ data: { files: [] as unknown[] } }))
   const create = vi.fn(async (params: { requestBody: { name: string } }) => ({
     data: { id: 'new-file-id', name: params.requestBody.name }
   }))
-  return { api: { get, create } as unknown as DriveFilesApi, get, create }
+  return { api: { get, create, list } as unknown as DriveFilesApi, get, create, list }
 }
 
 async function readAll(stream: Readable): Promise<Buffer> {
@@ -29,19 +36,129 @@ async function readAll(stream: Readable): Promise<Buffer> {
   return Buffer.concat(chunks)
 }
 
-describe('getFolderName', () => {
-  it('reads the name of the chosen folder', async () => {
+describe('getFolder', () => {
+  it('reads the folder with shared drive support', async () => {
     const { api, get } = filesApi()
 
-    expect(await getFolderName(api, 'folder-1')).toBe('Archivio')
-    expect(get).toHaveBeenCalledWith({ fileId: 'folder-1', fields: 'id, name' })
+    expect(await getFolder(api, 'folder-1')).toMatchObject({ id: 'folder-1', name: 'Archivio' })
+    expect(get).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: 'folder-1', supportsAllDrives: true })
+    )
+  })
+
+  it('asks Drive for the mime type of the folder', async () => {
+    const { api, get } = filesApi()
+
+    await getFolder(api, 'folder-1')
+
+    expect(get.mock.calls[0][0].fields).toContain('mimeType')
   })
 
   it('fails when Drive returns no name', async () => {
     const { api, get } = filesApi()
     get.mockResolvedValueOnce({ data: { id: 'folder-1' } })
 
-    await expect(getFolderName(api, 'folder-1')).rejects.toThrow()
+    await expect(getFolder(api, 'folder-1')).rejects.toThrow()
+  })
+})
+
+describe('createFolder', () => {
+  it('creates a folder with the folder mime type under the parent', async () => {
+    const { api, create } = filesApi()
+    create.mockResolvedValueOnce({ data: { id: 'new-folder-id', name: 'Fatture' } })
+
+    const folder = await createFolder(api, 'Fatture', 'root')
+
+    expect(folder).toMatchObject({ id: 'new-folder-id', name: 'Fatture' })
+    const params = create.mock.calls[0][0]
+    expect(params.requestBody).toEqual({
+      name: 'Fatture',
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: ['root']
+    })
+    expect(params.supportsAllDrives).toBe(true)
+  })
+
+  it('falls back to the requested name when Drive omits it', async () => {
+    const { api, create } = filesApi()
+    create.mockResolvedValueOnce({ data: { id: 'new-folder-id' } })
+
+    expect(await createFolder(api, 'Fatture', 'parent-123456')).toMatchObject({ name: 'Fatture' })
+  })
+
+  it('fails when Drive returns no folder id', async () => {
+    const { api, create } = filesApi()
+    create.mockResolvedValueOnce({ data: { name: 'Fatture' } })
+
+    await expect(createFolder(api, 'Fatture', 'root')).rejects.toThrow()
+  })
+})
+
+describe('listFolders', () => {
+  it('queries every accessible folder across drives when there is no parent', async () => {
+    const { api, list } = filesApi()
+
+    await listFolders(api, null)
+
+    const params = list.mock.calls[0][0]
+    expect(params.q).toBe("mimeType='application/vnd.google-apps.folder' and trashed=false")
+    expect(params).toMatchObject({
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      corpora: 'allDrives'
+    })
+    expect(params.fields).toContain('capabilities(canAddChildren)')
+    expect(params.fields).toContain('sharingUser(displayName)')
+  })
+
+  it('restricts the query to the children of a parent', async () => {
+    const { api, list } = filesApi()
+
+    await listFolders(api, 'Parent-12345')
+
+    expect(list.mock.calls[0][0].q).toBe(
+      "mimeType='application/vnd.google-apps.folder' and trashed=false and 'Parent-12345' in parents"
+    )
+    expect(list.mock.calls[0][0].corpora).toBeUndefined()
+  })
+
+  it.each(["x' or '1'='1", 'a b', "a'", '', 'a\b'])(
+    'refuses the unsafe parent id %j',
+    async (parentId) => {
+      const { api, list } = filesApi()
+
+      await expect(listFolders(api, parentId)).rejects.toThrow()
+      expect(list).not.toHaveBeenCalled()
+    }
+  )
+
+  it('accepts the root alias', async () => {
+    const { api, list } = filesApi()
+
+    await listFolders(api, 'root')
+
+    expect(list.mock.calls[0][0].q).toContain("'root' in parents")
+  })
+
+  it('follows page tokens and merges the pages', async () => {
+    const { api, list } = filesApi()
+    list
+      .mockResolvedValueOnce({ data: { files: [{ id: 'a' }], nextPageToken: 'next' } })
+      .mockResolvedValueOnce({ data: { files: [{ id: 'b' }] } })
+
+    expect(await listFolders(api, null)).toEqual([{ id: 'a' }, { id: 'b' }])
+    expect(list.mock.calls[1][0].pageToken).toBe('next')
+  })
+
+  it('stops at the cap even when more pages exist', async () => {
+    const { api, list } = filesApi()
+    const page = Array.from({ length: 100 }, (_, index) => ({ id: `f${index}` }))
+    list.mockResolvedValue({ data: { files: page, nextPageToken: 'more' } })
+
+    const folders = await listFolders(api, null)
+
+    expect(folders).toHaveLength(500)
+    expect(list).toHaveBeenCalledTimes(5)
   })
 })
 
@@ -65,6 +182,7 @@ describe('uploadToFolder', () => {
       parents: ['folder-1']
     })
     expect(params.fields).toBe('id, name')
+    expect(params.supportsAllDrives).toBe(true)
     expect(params.media.mimeType).toBe('application/pdf')
     expect(await readAll(params.media.body)).toEqual(Buffer.from(INPUT.bytes))
   })
@@ -93,16 +211,79 @@ describe('isInvalidGrantError', () => {
 })
 
 describe('isParentUnavailableError', () => {
-  it.each([403, 404])('recognises status %d on the error', (status) => {
-    expect(isParentUnavailableError({ status })).toBe(true)
-    expect(isParentUnavailableError({ response: { status } })).toBe(true)
-    expect(isParentUnavailableError({ code: String(status) })).toBe(true)
-    expect(isParentUnavailableError({ code: status })).toBe(true)
+  it('recognises status 404 on the error', () => {
+    expect(isParentUnavailableError({ status: 404 })).toBe(true)
+    expect(isParentUnavailableError({ response: { status: 404 } })).toBe(true)
+    expect(isParentUnavailableError({ code: '404' })).toBe(true)
+    expect(isParentUnavailableError({ code: 404 })).toBe(true)
   })
 
   it('ignores other statuses and non errors', () => {
+    expect(isParentUnavailableError({ status: 403 })).toBe(false)
     expect(isParentUnavailableError({ status: 500 })).toBe(false)
     expect(isParentUnavailableError(new Error('socket hang up'))).toBe(false)
     expect(isParentUnavailableError(null)).toBe(false)
   })
+})
+
+describe('isPermissionDeniedError', () => {
+  it.each(['insufficientFilePermissions', 'forbidden', 'insufficientPermissions'])(
+    'recognises a 403 with the reason %s',
+    (reason) => {
+      expect(isPermissionDeniedError({ status: 403, errors: [{ reason }] })).toBe(true)
+      expect(
+        isPermissionDeniedError({
+          response: { status: 403, data: { error: { errors: [{ reason }] } } }
+        })
+      ).toBe(true)
+    }
+  )
+
+  it.each(['rateLimitExceeded', 'userRateLimitExceeded', 'storageQuotaExceeded', 'other'])(
+    'does not treat a 403 with the reason %s as a permission problem',
+    (reason) => {
+      expect(isPermissionDeniedError({ status: 403, errors: [{ reason }] })).toBe(false)
+    }
+  )
+
+  it('does not treat a 403 without a reason as a permission problem', () => {
+    expect(isPermissionDeniedError({ status: 403 })).toBe(false)
+    expect(isPermissionDeniedError({ status: 403, errors: [] })).toBe(false)
+  })
+
+  it('ignores other statuses and non errors', () => {
+    expect(isPermissionDeniedError({ status: 404, errors: [{ reason: 'forbidden' }] })).toBe(false)
+    expect(isPermissionDeniedError(null)).toBe(false)
+  })
+})
+
+describe('requireUploadableFolder', () => {
+  const folder = {
+    id: 'folder-1',
+    name: 'Archivio',
+    mimeType: 'application/vnd.google-apps.folder',
+    capabilities: { canAddChildren: true }
+  }
+
+  it('accepts a folder that accepts children', () => {
+    expect(() => requireUploadableFolder(folder)).not.toThrow()
+  })
+
+  it('rejects something that is not a folder as unavailable', () => {
+    expect(() => requireUploadableFolder({ ...folder, mimeType: 'application/pdf' })).toThrow(
+      expect.objectContaining({ reason: 'folder-unavailable' })
+    )
+    expect(() => requireUploadableFolder({ ...folder, mimeType: undefined })).toThrow(
+      FolderRejectedError
+    )
+  })
+
+  it.each([{ canAddChildren: false }, {}, null, undefined])(
+    'rejects a folder with capabilities %j as access denied',
+    (capabilities) => {
+      expect(() => requireUploadableFolder({ ...folder, capabilities })).toThrow(
+        expect.objectContaining({ reason: 'access-denied' })
+      )
+    }
+  )
 })

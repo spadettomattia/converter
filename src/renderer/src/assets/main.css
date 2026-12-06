@@ -2,74 +2,132 @@
 @import 'tw-animate-css';
 
 :root {
-  --background: #f6f6f7;
-  --foreground: #1a1a1c;
-  --surface: #ffffff;
-  --surface-muted: #efeff1;
-  --muted-foreground: #6b6b72;
-  --border: rgb(0 0 0 / 0.14);
-  --input: rgb(0 0 0 / 0.14);
-  --accent: #eaeaed;
-  --accent-foreground: #1a1a1c;
-  --primary: #0a67d8;
-  --primary-foreground: #ffffff;
-  --secondary: #efeff1;
-  --secondary-foreground: #1a1a1c;
-  --ring: #0a67d8;
-  --success: #1a7f45;
+  --primary: #415f91;
+  --on-primary: #ffffff;
+  --primary-container: #d6e3ff;
+  --on-primary-container: #001b3e;
+  --secondary-container: #dae2f9;
+  --on-secondary-container: #3e4759;
+  --tertiary-container: #fad8fd;
+  --on-tertiary-container: #28132e;
+  --error: #ba1a1a;
+  --error-container: #ffdad6;
+  --on-error-container: #410002;
+  --success: #2e6b30;
+  --success-container: #c8f0c3;
+  --surface: #f9f9ff;
+  --surface-container-low: #f3f3fa;
+  --surface-container: #ededf4;
+  --surface-container-high: #e7e8ee;
+  --surface-container-highest: #e2e2e9;
+  --on-surface: #191c20;
+  --on-surface-variant: #44474e;
+  --outline: #74777f;
+  --outline-variant: #c4c6d0;
+  --inverse-surface: #2e3036;
+  --inverse-on-surface: #f0f0f7;
   --warning: #a35f00;
-  --danger: #c4261d;
-  --destructive: #c4261d;
-  --radius: 8px;
-  --radius-card: 12px;
+  --scrim: rgb(0 0 0 / 0.32);
+  --radius-sm-token: 12px;
+  --radius-md-token: 16px;
+  --radius-lg-token: 24px;
+  --radius-xl-token: 28px;
   --hairline: 0.5px;
+
+  --background: var(--surface);
+  --foreground: var(--on-surface);
+  --surface-muted: var(--surface-container);
+  --muted-foreground: var(--on-surface-variant);
+  --border: var(--outline-variant);
+  --input: var(--outline-variant);
+  --accent: var(--surface-container-high);
+  --accent-foreground: var(--on-surface);
+  --primary-foreground: var(--on-primary);
+  --secondary: var(--secondary-container);
+  --secondary-foreground: var(--on-secondary-container);
+  --ring: var(--primary);
+  --danger: var(--error);
+  --destructive: var(--error);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #1b1b1d;
-    --foreground: #f2f2f4;
-    --surface: #26262a;
-    --surface-muted: #2f2f34;
-    --muted-foreground: #9e9ea6;
-    --border: rgb(255 255 255 / 0.16);
-    --input: rgb(255 255 255 / 0.16);
-    --accent: #34343a;
-    --accent-foreground: #f2f2f4;
-    --primary: #4c9aff;
-    --primary-foreground: #0b1a2e;
-    --secondary: #2f2f34;
-    --secondary-foreground: #f2f2f4;
-    --ring: #4c9aff;
-    --success: #4cc27f;
+    --primary: #aac7ff;
+    --on-primary: #0a305f;
+    --primary-container: #284777;
+    --on-primary-container: #d6e3ff;
+    --secondary-container: #3e4759;
+    --on-secondary-container: #dae2f9;
+    --tertiary-container: #573e5c;
+    --on-tertiary-container: #fad8fd;
+    --error: #ffb4ab;
+    --error-container: #93000a;
+    --on-error-container: #ffdad6;
+    --success: #9ed499;
+    --success-container: #145219;
+    --surface: #111318;
+    --surface-container-low: #191c20;
+    --surface-container: #1d2024;
+    --surface-container-high: #282a2f;
+    --surface-container-highest: #33353a;
+    --on-surface: #e2e2e9;
+    --on-surface-variant: #c4c6d0;
+    --outline: #8e9099;
+    --outline-variant: #44474e;
+    --inverse-surface: #e2e2e9;
+    --inverse-on-surface: #2e3036;
     --warning: #e0a13a;
-    --danger: #ff7b72;
-    --destructive: #d9453c;
   }
 }
 
 @theme inline {
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+  --color-error: var(--error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+  --color-success: var(--success);
+  --color-success-container: var(--success-container);
+  --color-surface: var(--surface);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+  --color-warning: var(--warning);
+  --color-scrim: var(--scrim);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-destructive: var(--destructive);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius-card);
-  --font-sans: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --radius-sm: var(--radius-sm-token);
+  --radius-md: var(--radius-md-token);
+  --radius-lg: var(--radius-lg-token);
+  --radius-xl: var(--radius-xl-token);
+  --font-sans: 'Poppins', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 }
 
 @layer base {
@@ -98,8 +156,38 @@
   border-width: var(--hairline);
 }
 
+@utility state-layer {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition-property: opacity;
+    transition-duration: 150ms;
+  }
+
+  &:hover::after {
+    opacity: 0.08;
+  }
+
+  &:focus-visible::after,
+  &:active::after {
+    opacity: 0.12;
+  }
+
+  &:disabled::after,
+  &[aria-disabled='true']::after {
+    opacity: 0;
+  }
+}
+
 .tiptap {
-  color: var(--foreground);
+  color: inherit;
   line-height: 1.6;
   outline: none;
 }

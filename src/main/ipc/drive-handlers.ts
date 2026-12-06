@@ -3,6 +3,9 @@ import { z } from 'zod'
 
 import {
   IPC_CHANNELS,
+  type DriveConnectResult,
+  type DriveCreateFolderResult,
+  type DriveFolderListResult,
   type DrivePickFolderResult,
   type DriveStatus,
   type DriveUploadFailureReason,
@@ -11,6 +14,11 @@ import {
 import { DRIVE_FILE_ID_PATTERN, DRIVE_FILE_URL_PREFIX } from '../services/google/config'
 import type { DriveService } from '../services/google/drive-service'
 import type { EmailStore } from '../services/email-store'
+import {
+  driveCreateFolderRequestSchema,
+  driveFolderIdSchema,
+  driveFolderListRequestSchema
+} from './schemas'
 import {
   documentFileFor,
   produceBytes,
@@ -30,8 +38,11 @@ export type DriveHandlerDeps = {
 export type DriveHandlersConfig = TrustedSenderConfig & DriveHandlerDeps
 
 const DRIVE_FILE_VIEW_SUFFIX = '/view'
-const NOT_CONNECTED: DriveStatus = { configured: false, connected: false, folderName: null }
+const NOT_CONNECTED: DriveStatus = { configured: false, connected: false }
 const PICK_REJECTED: DrivePickFolderResult = { ok: false, reason: 'failed' }
+const CONNECT_REJECTED: DriveConnectResult = { ok: false, reason: 'failed' }
+const LIST_REJECTED: DriveFolderListResult = { ok: false, reason: 'failed' }
+const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' }
 
 const openFileSchema = z.object({ fileId: z.string().regex(DRIVE_FILE_ID_PATTERN) })
 
@@ -42,7 +53,10 @@ export async function handleDriveUpload(
   { store, service, exportBytes, logError }: DriveHandlerDeps
 ): Promise<DriveUploadResult> {
   const resolved = resolveExportRequest(payload, store)
-  if (!resolved) {
+  const folderId = driveFolderIdSchema.safeParse(
+    typeof payload === 'object' && payload !== null ? Reflect.get(payload, 'folderId') : null
+  )
+  if (!resolved || !folderId.success) {
     return fail('invalid')
   }
   if (!service.isConfigured()) {
@@ -53,7 +67,23 @@ export async function handleDriveUpload(
     return fail(produced.reason)
   }
   const { fileName, mimeType } = documentFileFor(resolved.subject, resolved.format)
-  return service.upload({ fileName, mimeType, bytes: produced.bytes })
+  return service.upload({ fileName, mimeType, bytes: produced.bytes }, folderId.data)
+}
+
+export function handleDriveListFolders(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveFolderListResult> {
+  const request = driveFolderListRequestSchema.safeParse(payload)
+  return request.success ? service.listFolders(request.data) : Promise.resolve(LIST_REJECTED)
+}
+
+export function handleDriveCreateFolder(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveCreateFolderResult> {
+  const request = driveCreateFolderRequestSchema.safeParse(payload)
+  return request.success ? service.createFolder(request.data) : Promise.resolve(CREATE_REJECTED)
 }
 
 export async function handleDriveOpenFile(
@@ -80,6 +110,15 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.driveUpload, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveUpload(payload, config) : fail('invalid')
+  )
+  ipcMain.handle(IPC_CHANNELS.driveConnect, (event) =>
+    isTrusted(event) ? service.connect() : CONNECT_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveListFolders, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveListFolders(payload, config) : LIST_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveCreateFolder, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveCreateFolder(payload, config) : CREATE_REJECTED
   )
   ipcMain.handle(IPC_CHANNELS.drivePickFolder, (event) =>
     isTrusted(event) ? service.pickFolder() : PICK_REJECTED

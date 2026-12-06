@@ -13,11 +13,13 @@ function createFilesApi(auth: OAuth2Client): DriveFilesApi {
   const { files } = drive({ version: 'v3', auth })
   return {
     get: (params) => files.get(params),
+    list: (params) => files.list(params),
     create: (params) =>
       files.create({
         requestBody: { ...params.requestBody, parents: params.requestBody.parents?.slice() },
         media: params.media,
-        fields: params.fields
+        fields: params.fields,
+        supportsAllDrives: params.supportsAllDrives
       })
   }
 }

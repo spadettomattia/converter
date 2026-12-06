@@ -1,5 +1,4 @@
 import type { Editor } from '@tiptap/react'
-import { Link as LinkIcon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { ToolbarButton } from '@renderer/components/editor/ToolbarButton'
@@ -58,13 +57,17 @@ export function LinkPopover({ editor, active }: LinkPopoverProps): React.JSX.Ele
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        <ToolbarButton label="Link" testId="toolbar-link" active={active}>
-          <LinkIcon />
-        </ToolbarButton>
+        <ToolbarButton
+          label="Collegamento"
+          description="Trasforma il testo selezionato in un link a un sito web. Seleziona prima le parole, poi premi qui."
+          icon="link"
+          testId="toolbar-link"
+          active={active}
+        />
       </PopoverTrigger>
       <PopoverContent align="start" data-testid="link-popover">
         <form className="flex flex-col gap-2" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="link-url" className="text-xs text-muted-foreground">
+          <label htmlFor="link-url" className="text-xs text-on-surface-variant">
             Indirizzo del link
           </label>
           <input
@@ -74,17 +77,17 @@ export function LinkPopover({ editor, active }: LinkPopoverProps): React.JSX.Ele
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://esempio.it"
             data-testid="link-url-input"
-            className="h-8 rounded-md border-hairline bg-surface px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-10 rounded-sm border border-outline bg-surface px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/40"
           />
           {error && (
-            <p role="alert" className="text-xs text-danger" data-testid="link-error">
+            <p role="alert" className="text-xs text-error" data-testid="link-error">
               {error}
             </p>
           )}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="outlined"
               size="sm"
               disabled={!active}
               onClick={handleRemove}

@@ -99,7 +99,7 @@ describe('startLoopbackAuthorization', () => {
     const reply = await request(`${redirectUri}/?state=state-1&code=the-code`)
 
     expect(reply.status).toBe(200)
-    expect(reply.body).toContain('Accesso completato. Puoi tornare a EML Converter.')
+    expect(reply.body).toContain('Accesso completato. Puoi tornare a Converti.')
     expect(reply.headers['content-security-policy']).toBe("default-src 'none'")
     await expect(session.result).resolves.toEqual({
       code: 'the-code',

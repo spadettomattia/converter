@@ -18,7 +18,10 @@ export function EmailEditor({
     content: initialContent,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { class: 'tiptap min-h-full', 'data-testid': 'editor-content' }
+      attributes: {
+        class: 'tiptap min-h-full px-16 py-12 text-[15.5px] leading-[1.7]',
+        'data-testid': 'editor-content'
+      }
     },
     onUpdate: ({ editor: current }) => onContentChange(current.getJSON())
   })
@@ -28,12 +31,14 @@ export function EmailEditor({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3.5">
       <EditorToolbar editor={editor} />
-      <EditorContent
-        editor={editor}
-        className="min-h-0 flex-1 overflow-y-auto rounded-md border-hairline bg-surface px-6 py-5 focus-within:ring-[3px] focus-within:ring-ring/50"
-      />
+      <div className="flex min-h-0 flex-1 justify-center overflow-y-auto rounded-lg bg-surface-container pt-5">
+        <EditorContent
+          editor={editor}
+          className="min-h-full w-full max-w-[860px] rounded-t-[6px] bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.12)] [&>.tiptap]:min-h-full"
+        />
+      </div>
     </div>
   )
 }

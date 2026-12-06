@@ -4,85 +4,27 @@ import type { DocNode } from '@shared/document'
 import type { ExportRequest } from '@shared/ipc'
 
 import { buildEditorContent } from '@renderer/lib/editor-content'
-import type { AppState, OutputFormat, ReadyFile } from '@renderer/state/app-state'
+import { DOC_UNAVAILABLE_MESSAGE, GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
+import type { AppState, ReadyFile, SendResult } from '@renderer/state/app-state'
 
-export type ActionKind = 'save' | 'email' | 'drive' | 'pick'
+export type ActionKind = 'save' | 'email'
 
-export type ActionOutcome =
-  | { readonly kind: 'saved'; readonly fileName: string }
-  | { readonly kind: 'email-draft' }
-  | { readonly kind: 'email-mailto' }
-  | { readonly kind: 'drive-uploaded'; readonly fileId: string; readonly folderName: string }
-  | { readonly kind: 'doc-unavailable' }
-  | { readonly kind: 'auth-required' }
-  | { readonly kind: 'access-denied' }
-  | { readonly kind: 'folder-unavailable' }
-  | { readonly kind: 'error' }
-
-type OutcomeRecord = {
-  readonly fileKey: string
-  readonly format: OutputFormat
-  readonly outcome: ActionOutcome
+export type ActionError = {
+  readonly kind: ActionKind
+  readonly message: string
 }
 
 export type DocumentActions = {
   readonly pending: ActionKind | null
-  readonly outcome: ActionOutcome | null
+  readonly error: ActionError | null
   readonly run: (kind: ActionKind) => Promise<void>
 }
 
 type Failure = { readonly ok: false; readonly reason: string }
+type Outcome = SendResult | ActionError | null
 
-const ERROR_OUTCOME: ActionOutcome = { kind: 'error' }
-
-function failureOutcome(failure: Failure): ActionOutcome | null {
-  switch (failure.reason) {
-    case 'cancelled':
-      return null
-    case 'doc-unavailable':
-      return { kind: 'doc-unavailable' }
-    case 'auth-required':
-      return { kind: 'auth-required' }
-    case 'folder-unavailable':
-      return { kind: 'folder-unavailable' }
-    case 'access-denied':
-      return { kind: 'access-denied' }
-    default:
-      return ERROR_OUTCOME
-  }
-}
-
-async function performDocumentAction(
-  kind: Exclude<ActionKind, 'pick'>,
-  request: ExportRequest
-): Promise<ActionOutcome | null> {
-  switch (kind) {
-    case 'save': {
-      const result = await window.api.exportDocument(request)
-      return result.ok ? { kind: 'saved', fileName: result.fileName } : failureOutcome(result)
-    }
-    case 'email': {
-      const result = await window.api.createEmailDraft(request)
-      return result.ok
-        ? { kind: result.mode === 'draft' ? 'email-draft' : 'email-mailto' }
-        : failureOutcome(result)
-    }
-    case 'drive': {
-      const result = await window.api.uploadToDrive(request)
-      return result.ok
-        ? { kind: 'drive-uploaded', fileId: result.fileId, folderName: result.folderName }
-        : failureOutcome(result)
-    }
-  }
-}
-
-async function performPick(): Promise<ActionOutcome | null> {
-  const result = await window.api.pickDriveFolder()
-  return result.ok ? null : failureOutcome(result)
-}
-
-function buildRequest(file: ReadyFile, state: AppState): ExportRequest {
-  const content = state.drafts[file.key] ?? buildEditorContent(file.document, state.options)
+export function buildExportRequest(file: ReadyFile, state: AppState): ExportRequest {
+  const content = state.drafts[file.key] ?? buildEditorContent(file.document)
   return {
     emailId: file.emailId,
     format: state.format,
@@ -91,43 +33,60 @@ function buildRequest(file: ReadyFile, state: AppState): ExportRequest {
   }
 }
 
-async function requestOutcome(
-  kind: ActionKind,
-  file: ReadyFile,
-  state: AppState
-): Promise<ActionOutcome | null> {
-  try {
-    return kind === 'pick'
-      ? await performPick()
-      : await performDocumentAction(kind, buildRequest(file, state))
-  } catch {
-    return ERROR_OUTCOME
+function failureOutcome(kind: ActionKind, failure: Failure): Outcome {
+  switch (failure.reason) {
+    case 'cancelled':
+      return null
+    case 'doc-unavailable':
+      return { kind, message: DOC_UNAVAILABLE_MESSAGE }
+    default:
+      return { kind, message: GENERIC_ERROR_MESSAGE }
   }
+}
+
+async function perform(kind: ActionKind, request: ExportRequest): Promise<Outcome> {
+  if (kind === 'save') {
+    const result = await window.api.exportDocument(request)
+    return result.ok ? { kind: 'saved', fileName: result.fileName } : failureOutcome(kind, result)
+  }
+  const result = await window.api.createEmailDraft(request)
+  return result.ok ? { kind: 'email', mode: result.mode } : failureOutcome(kind, result)
+}
+
+function isActionError(outcome: Outcome): outcome is ActionError {
+  return outcome !== null && 'message' in outcome
 }
 
 export function useDocumentActions(
   file: ReadyFile | null,
   state: AppState,
-  onSettled: (kind: ActionKind) => void
+  onSuccess: (result: SendResult) => void
 ): DocumentActions {
   const [pending, setPending] = useState<ActionKind | null>(null)
-  const [record, setRecord] = useState<OutcomeRecord | null>(null)
+  const [error, setError] = useState<ActionError | null>(null)
 
   const run = useCallback(
     async (kind: ActionKind): Promise<void> => {
       if (!file || pending !== null) {
         return
       }
-      setRecord(null)
+      setError(null)
       setPending(kind)
-      const outcome = await requestOutcome(kind, file, state)
+      let outcome: Outcome
+      try {
+        outcome = await perform(kind, buildExportRequest(file, state))
+      } catch {
+        outcome = { kind, message: GENERIC_ERROR_MESSAGE }
+      }
       setPending(null)
-      setRecord(outcome ? { fileKey: file.key, format: state.format, outcome } : null)
-      onSettled(kind)
+      if (isActionError(outcome)) {
+        setError(outcome)
+      } else if (outcome) {
+        onSuccess(outcome)
+      }
     },
-    [file, pending, state, onSettled]
+    [file, pending, state, onSuccess]
   )
 
-  const visible = record?.fileKey === file?.key && record?.format === state.format
-  return { pending, outcome: visible && record ? record.outcome : null, run }
+  return { pending, error, run }
 }

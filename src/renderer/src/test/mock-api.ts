@@ -1,15 +1,39 @@
 import type { EmailDocument } from '@shared/email'
 import type { RendererApi } from '@shared/api'
-import type { EmlParseResult } from '@shared/ipc'
+import type { DriveFolder, EmlFolderListing, EmlParseResult } from '@shared/ipc'
 
 export type MockApi = {
   [Key in keyof RendererApi]: ReturnType<typeof vi.fn<RendererApi[Key]>>
+}
+
+export const MOCK_DRIVE_FOLDER: DriveFolder = {
+  id: 'folder-id-0001',
+  name: 'Archivio',
+  ownerName: null,
+  ownedByMe: true,
+  canAddChildren: true,
+  lastUsedAt: null,
+  modifiedTime: null
+}
+
+export const EMPTY_FOLDER_LISTING: EmlFolderListing = {
+  folderLabel: 'Download',
+  isDownloads: true,
+  entries: []
 }
 
 export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
   const api: MockApi = {
     parseEmlFiles: vi.fn<RendererApi['parseEmlFiles']>().mockResolvedValue([]),
     openEmlDialog: vi.fn<RendererApi['openEmlDialog']>().mockResolvedValue([]),
+    listEmlFolder: vi.fn<RendererApi['listEmlFolder']>().mockResolvedValue(EMPTY_FOLDER_LISTING),
+    chooseEmlFolder: vi.fn<RendererApi['chooseEmlFolder']>().mockResolvedValue(null),
+    useDownloadsFolder: vi
+      .fn<RendererApi['useDownloadsFolder']>()
+      .mockResolvedValue(EMPTY_FOLDER_LISTING),
+    openListedEml: vi
+      .fn<RendererApi['openListedEml']>()
+      .mockResolvedValue({ name: '', size: 0, ok: false, reason: 'invalid' }),
     removeEmail: vi.fn<RendererApi['removeEmail']>().mockResolvedValue(undefined),
     exportDocument: vi
       .fn<RendererApi['exportDocument']>()
@@ -19,16 +43,25 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .mockResolvedValue({ ok: true, mode: 'draft' }),
     getDriveStatus: vi
       .fn<RendererApi['getDriveStatus']>()
-      .mockResolvedValue({ configured: true, connected: false, folderName: null }),
+      .mockResolvedValue({ configured: true, connected: false }),
     uploadToDrive: vi.fn<RendererApi['uploadToDrive']>().mockResolvedValue({
       ok: true,
       fileName: 'documento.pdf',
       fileId: 'file-id-0001',
-      folderName: 'EML Converter'
+      folderName: 'EML Converter',
+      folderId: 'folder-id-0001'
+    }),
+    connectDrive: vi.fn<RendererApi['connectDrive']>().mockResolvedValue({ ok: true }),
+    listDriveFolders: vi
+      .fn<RendererApi['listDriveFolders']>()
+      .mockResolvedValue({ ok: true, folders: [] }),
+    createDriveFolder: vi.fn<RendererApi['createDriveFolder']>().mockResolvedValue({
+      ok: true,
+      folder: { ...MOCK_DRIVE_FOLDER, id: 'new-folder-id', name: 'Nuova' }
     }),
     pickDriveFolder: vi
       .fn<RendererApi['pickDriveFolder']>()
-      .mockResolvedValue({ ok: true, folderName: 'Archivio' }),
+      .mockResolvedValue({ ok: true, folder: MOCK_DRIVE_FOLDER }),
     cancelDriveAuth: vi.fn<RendererApi['cancelDriveAuth']>().mockResolvedValue(undefined),
     disconnectDrive: vi.fn<RendererApi['disconnectDrive']>().mockResolvedValue(undefined),
     openDriveFile: vi.fn<RendererApi['openDriveFile']>().mockResolvedValue(undefined)

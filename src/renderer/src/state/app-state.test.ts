@@ -6,7 +6,8 @@ import {
   selectedReadyFile,
   toImportedFile,
   type AppState,
-  type ImportedFile
+  type ImportedFile,
+  type ReadyFile
 } from './app-state'
 
 const DOCUMENT: EmailDocument = {
@@ -23,7 +24,7 @@ const DOCUMENT: EmailDocument = {
 }
 
 const loading: ImportedFile = { key: 'a', name: 'a.eml', size: 10, status: 'loading' }
-const ready: ImportedFile = {
+const ready: ReadyFile = {
   key: 'b',
   name: 'b.eml',
   size: 20,
@@ -51,14 +52,15 @@ function expectUntouched(action: Parameters<typeof appReducer>[1], state: AppSta
 }
 
 describe('appReducer', () => {
-  it('starts on the import step with pdf and both options enabled', () => {
+  it('starts on the choose step with pdf and the attachments list enabled', () => {
     expect(initialState).toEqual({
-      step: 'import',
+      step: 'choose',
       files: [],
       selectedKey: null,
       format: 'pdf',
-      options: { includeAttachments: true, showHeader: true },
-      drafts: {}
+      options: { includeAttachments: true },
+      drafts: {},
+      sendResult: null
     })
   })
 
@@ -97,41 +99,58 @@ describe('appReducer', () => {
     expect(removedOther.selectedKey).toBe('b')
   })
 
-  it('selects only ready files', () => {
+  it('opens only ready files and moves to the edit step', () => {
     const state = stateWith({ files: [ready, failed, loading] })
 
-    expect(expectUntouched({ type: 'file-selected', key: 'b' }, state).selectedKey).toBe('b')
-    expect(expectUntouched({ type: 'file-selected', key: 'c' }, state)).toBe(state)
-    expect(expectUntouched({ type: 'file-selected', key: 'a' }, state)).toBe(state)
-    expect(expectUntouched({ type: 'file-selected', key: 'zzz' }, state)).toBe(state)
-  })
+    const next = expectUntouched({ type: 'file-opened', key: 'b' }, state)
 
-  it('opens the convert step selecting the first ready file when none is selected', () => {
-    const state = stateWith({ files: [failed, ready] })
-
-    const next = expectUntouched({ type: 'convert-opened' }, state)
-
-    expect(next.step).toBe('convert')
+    expect(next.step).toBe('edit')
     expect(next.selectedKey).toBe('b')
+    expect(expectUntouched({ type: 'file-opened', key: 'c' }, state)).toBe(state)
+    expect(expectUntouched({ type: 'file-opened', key: 'a' }, state)).toBe(state)
+    expect(expectUntouched({ type: 'file-opened', key: 'zzz' }, state)).toBe(state)
   })
 
-  it('keeps the current ready selection when opening convert', () => {
-    const other: ImportedFile = { ...ready, key: 'd', emailId: 'id-d' }
-    const state = stateWith({ files: [ready, other], selectedKey: 'd' })
+  it('adds a listed file and opens it', () => {
+    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
 
-    expect(appReducer(state, { type: 'convert-opened' }).selectedKey).toBe('d')
+    const next = expectUntouched({ type: 'listed-file-opened', file: listed }, initialState)
+
+    expect(next.files).toEqual([listed])
+    expect(next.selectedKey).toBe('listed-1')
+    expect(next.step).toBe('edit')
   })
 
-  it('does not leave the import step without a ready file', () => {
-    const state = stateWith({ files: [failed, loading] })
+  it('replaces an already listed file keeping its draft', () => {
+    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
+    const reopened: ReadyFile = { ...listed, emailId: 'id-new' }
+    const draft = { type: 'doc', content: [{ type: 'paragraph' }] }
+    const state = stateWith({ files: [ready, listed], drafts: { 'listed-1': draft } })
 
-    expect(expectUntouched({ type: 'convert-opened' }, state)).toBe(state)
+    const next = expectUntouched({ type: 'listed-file-opened', file: reopened }, state)
+
+    expect(next.files).toEqual([ready, reopened])
+    expect(next.drafts).toEqual({ 'listed-1': draft })
   })
 
-  it('sets the step', () => {
-    const next = expectUntouched({ type: 'step-set', step: 'edit-send' }, initialState)
+  it('sets the step and clears the send result', () => {
+    const state = stateWith({ sendResult: { kind: 'saved', fileName: 'a.pdf' } })
 
-    expect(next.step).toBe('edit-send')
+    const next = expectUntouched({ type: 'step-set', step: 'send' }, state)
+
+    expect(next.step).toBe('send')
+    expect(next.sendResult).toBeNull()
+  })
+
+  it('stores and clears the send result', () => {
+    const stored = expectUntouched(
+      { type: 'send-succeeded', result: { kind: 'email', mode: 'draft' } },
+      initialState
+    )
+    const cleared = expectUntouched({ type: 'send-result-cleared' }, stored)
+
+    expect(stored.sendResult).toEqual({ kind: 'email', mode: 'draft' })
+    expect(cleared.sendResult).toBeNull()
   })
 
   it('sets the format', () => {
@@ -140,13 +159,10 @@ describe('appReducer', () => {
     )
   })
 
-  it('updates a single option without touching the other', () => {
-    const next = expectUntouched(
-      { type: 'option-set', option: 'showHeader', value: false },
-      initialState
-    )
+  it('sets the attachments list option', () => {
+    const next = expectUntouched({ type: 'attachments-list-set', value: false }, initialState)
 
-    expect(next.options).toEqual({ includeAttachments: true, showHeader: false })
+    expect(next.options).toEqual({ includeAttachments: false })
     expect(next.options).not.toBe(initialState.options)
   })
 })
@@ -212,22 +228,10 @@ describe('drafts', () => {
     expect(next.drafts).toEqual({ other: draftB })
   })
 
-  it('clears every draft when the header option changes', () => {
-    const next = appReducer(withDrafts, { type: 'option-set', option: 'showHeader', value: false })
+  it('keeps drafts when the attachments list option changes', () => {
+    const next = appReducer(withDrafts, { type: 'attachments-list-set', value: false })
 
-    expect(next.drafts).toEqual({})
-    expect(next.options.showHeader).toBe(false)
-  })
-
-  it('clears every draft when the attachments option changes', () => {
-    const next = appReducer(withDrafts, {
-      type: 'option-set',
-      option: 'includeAttachments',
-      value: false
-    })
-
-    expect(next.drafts).toEqual({})
-    expect(next.options.includeAttachments).toBe(false)
+    expect(next.drafts).toBe(withDrafts.drafts)
   })
 
   it('keeps drafts when the format changes', () => {

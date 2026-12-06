@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 import type { DocAttrs, DocMark, DocNode } from '../../shared/document'
-import type { EmlFileEntry, ExportRequest } from '../../shared/ipc'
+import type {
+  DriveCreateFolderRequest,
+  DriveFolderListRequest,
+  EmlFileEntry,
+  ExportRequest
+} from '../../shared/ipc'
 import {
   MAX_DOC_ATTR_LENGTH,
   MAX_DOC_MARKS_PER_NODE,
@@ -13,6 +18,7 @@ import {
   MAX_TABLE_SPAN
 } from '../../shared/limits'
 import { OUTPUT_FORMATS } from '../../shared/output-format'
+import { DRIVE_FILE_ID_PATTERN } from '../services/google/config'
 import { isWithinDocLimits } from './doc-tree-limits'
 
 export const parseRequestSchema = z.array(z.unknown()).max(MAX_FILES_PER_REQUEST)
@@ -25,6 +31,8 @@ export const emlFileEntrySchema: z.ZodType<EmlFileEntry> = z.object({
 })
 
 export const removeRequestSchema = z.object({ emailId: z.uuid() })
+
+export const openListedRequestSchema = z.object({ entryId: z.uuid() })
 
 const NODE_TYPES = [
   'doc',
@@ -105,4 +113,29 @@ export const exportRequestSchema: z.ZodType<ExportRequest> = z.object({
     .pipe(docNodeSchema)
     .refine((node) => node.type === 'doc'),
   includeAttachments: z.boolean()
+})
+
+const MAX_DRIVE_FOLDER_NAME_LENGTH = 100
+const FORBIDDEN_FOLDER_NAME_CHARS = /[\p{Cc}/\\]/u
+export const DRIVE_ROOT_ID = 'root'
+
+export const driveFolderNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_DRIVE_FOLDER_NAME_LENGTH)
+  .refine((name) => !FORBIDDEN_FOLDER_NAME_CHARS.test(name))
+
+export const driveFolderIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN)
+
+const driveParentIdSchema = z.union([z.literal(DRIVE_ROOT_ID), driveFolderIdSchema])
+
+export const driveFolderListRequestSchema: z.ZodType<DriveFolderListRequest> = z.union([
+  z.object({ section: z.enum(['shared', 'mine']) }),
+  z.object({ parentId: driveParentIdSchema })
+])
+
+export const driveCreateFolderRequestSchema: z.ZodType<DriveCreateFolderRequest> = z.object({
+  parentId: driveParentIdSchema,
+  name: driveFolderNameSchema
 })

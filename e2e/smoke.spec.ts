@@ -37,7 +37,7 @@ test.afterEach(async () => {
   ])
 })
 
-test('imports an eml, edits it and saves a PDF', async () => {
+test('adds an eml, edits it and saves a PDF', async () => {
   const savePath = join(outputDir, SAVED_FILE_NAME)
   const fixtureBytes = Array.from(await readFile(FIXTURE_PATH))
   const page = await app.firstWindow()
@@ -54,20 +54,20 @@ test('imports an eml, edits it and saves a PDF', async () => {
     },
     { bytes: fixtureBytes, name: FIXTURE_NAME }
   )
-  await expect(page.locator('[data-testid^="file-row-"]')).toContainText(FIXTURE_SUBJECT)
-
-  await page.getByRole('button', { name: 'Continua' }).click()
-  await expect(page.getByRole('button', { name: 'Converti e modifica' })).toBeVisible()
-  await page.getByRole('button', { name: 'Converti e modifica' }).click()
+  const row = page.locator('[data-testid^="file-row-"]')
+  await expect(row).toContainText(FIXTURE_SUBJECT)
+  await row.getByRole('button', { name: /Converti/ }).click()
 
   await expect(page.getByTestId('editor-content')).toContainText(FIXTURE_SUBJECT)
+  await page.getByRole('button', { name: /Avanti: salva o invia/ }).click()
 
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath })
   }, savePath)
 
-  await page.getByRole('button', { name: 'Salva sul PC' }).click()
-  await expect(page.getByTestId('export-status')).toHaveText(`Salvato: ${SAVED_FILE_NAME}`)
+  await page.getByTestId('action-save').click()
+  await expect(page.getByTestId('done-view')).toContainText('Fatto! Il documento è salvato')
+  await expect(page.getByTestId('done-file-name')).toHaveText(SAVED_FILE_NAME)
 
   const saved = await readFile(savePath)
   expect(saved.subarray(0, PDF_MAGIC.length).toString('latin1')).toBe(PDF_MAGIC)

@@ -1,8 +1,18 @@
 import { app, safeStorage, shell } from 'electron'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile
+} from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { logSafeError } from './log-error'
 import { buildAuthUrl } from './services/google/auth-url'
@@ -10,13 +20,19 @@ import { googleConfigFromEnv } from './services/google/config'
 import { createDriveService, type DriveService } from './services/google/drive-service'
 import { createGoogleClient, createPkceGenerator } from './services/google/google-client'
 import { startLoopbackAuthorization } from './services/google/oauth-loopback'
-import { createFolderStore } from './services/google/folder-store'
+import { createRecentFolderStore } from './services/google/recent-folder-store'
 import { createTokenStore } from './services/google/token-store'
 import { DRAFTS_DIR_NAME, type DraftDeps } from './services/email-draft/open-draft'
+import { listEmlFiles, type EmlFolderFs } from './services/eml-folder/eml-folder-listing'
+import {
+  createEmlFolderService,
+  type EmlFolderService
+} from './services/eml-folder/eml-folder-service'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
-const FOLDER_FILE_NAME = 'drive-folder.json'
+const LEGACY_FOLDER_FILE_NAME = 'drive-folder.json'
+const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
 const STATE_BYTES = 32
 
 const logError = (label: string) => (error: unknown) => logSafeError(label, error)
@@ -44,14 +60,17 @@ export function createAppDriveService(): DriveService {
       fs: { readFile, writeFile, rm: (path) => rm(path, { force: true }) },
       logError: logError('Google token store failed')
     }),
-    folderStore: createFolderStore({
-      filePath: join(app.getPath('userData'), FOLDER_FILE_NAME),
+    recentStore: createRecentFolderStore({
+      filePath: join(app.getPath('userData'), RECENT_FOLDERS_FILE_NAME),
+      now: () => new Date(),
+      newId: randomUUID,
       fs: {
-        readFile: (path) => readFile(path, 'utf8'),
+        readFile: readHeadText,
         writeFile: (path, data) => writeFile(path, data, 'utf8'),
+        rename,
         rm: (path) => rm(path, { force: true })
       },
-      logError: logError('Drive folder store failed')
+      logError: logError('Drive recent folders failed')
     }),
     startAuthorization: (googleConfig, { pickFolder }) =>
       startLoopbackAuthorization({
@@ -65,5 +84,43 @@ export function createAppDriveService(): DriveService {
       }),
     createClient: createGoogleClient,
     logError: logError('Google Drive failed')
+  })
+}
+
+function legacyDriveFolderPath(): string {
+  return join(app.getPath('userData'), LEGACY_FOLDER_FILE_NAME)
+}
+
+export function removeLegacyDriveFolderFile(): Promise<void> {
+  return rm(legacyDriveFolderPath(), { force: true })
+}
+
+async function readHeadText(path: string, maxBytes: number): Promise<string> {
+  return Buffer.from(await readHead(path, maxBytes)).toString('utf8')
+}
+
+async function readHead(path: string, maxBytes: number): Promise<Uint8Array> {
+  const handle = await open(path, 'r')
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(maxBytes), 0, maxBytes, 0)
+    return buffer.subarray(0, bytesRead)
+  } finally {
+    await handle.close()
+  }
+}
+
+const emlFolderFs: EmlFolderFs = {
+  readdir: (path) => readdir(path, { withFileTypes: true }),
+  lstat,
+  readHead
+}
+
+export function createAppEmlFolderService(): EmlFolderService {
+  const listingDeps = { fs: emlFolderFs, join, logError: logError('Email folder listing failed') }
+  return createEmlFolderService({
+    downloadsPath: app.getPath('downloads'),
+    listFolder: (folder) => listEmlFiles(listingDeps, folder),
+    folderName: basename,
+    newId: randomUUID
   })
 }

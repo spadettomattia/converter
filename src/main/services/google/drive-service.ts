@@ -1,19 +1,34 @@
+import type {
+  DriveConnectResult,
+  DriveCreateFolderRequest,
+  DriveCreateFolderResult,
+  DriveFolder,
+  DriveFolderListRequest,
+  DriveFolderListResult
+} from '../../../shared/ipc'
 import type { GoogleConfig } from './config'
+import { presentFolders, selectSection, toDriveFolder } from './drive-folders'
 import {
-  getFolderName,
+  createFolder,
+  FolderRejectedError,
+  getFolder,
   isInvalidGrantError,
   isParentUnavailableError,
+  isPermissionDeniedError,
+  listFolders,
+  requireUploadableFolder,
   uploadToFolder,
+  type DriveFile,
   type DriveFilesApi,
   type DriveUploadInput
 } from './drive-upload'
-import type { FolderStore, SavedFolder } from './folder-store'
 import {
   AuthCancelledError,
   AuthDeniedError,
   type AuthorizationResult,
   type LoopbackSession
 } from './oauth-loopback'
+import type { RecentFolderStore } from './recent-folder-store'
 import type { TokenStore } from './token-store'
 
 export type GoogleClientPort = {
@@ -25,7 +40,7 @@ export type GoogleClientPort = {
 export type DriveServiceDeps = {
   readonly config: GoogleConfig | null
   readonly tokenStore: TokenStore
-  readonly folderStore: FolderStore
+  readonly recentStore: RecentFolderStore
   readonly startAuthorization: (
     config: GoogleConfig,
     options: { readonly pickFolder: boolean }
@@ -37,11 +52,11 @@ export type DriveServiceDeps = {
 export type PickFailure = 'cancelled' | 'access-denied' | 'failed'
 
 export type PickOutcome =
-  | { readonly ok: true; readonly folderName: string }
+  | { readonly ok: true; readonly folder: DriveFolder }
   | { readonly ok: false; readonly reason: 'not-configured' | PickFailure }
 
 export type DriveServiceFailure =
-  'not-configured' | PickFailure | 'auth-required' | 'folder-unavailable'
+  'not-configured' | 'auth-required' | 'folder-unavailable' | 'access-denied' | 'failed'
 
 export type DriveServiceOutcome =
   | {
@@ -49,63 +64,84 @@ export type DriveServiceOutcome =
       readonly fileName: string
       readonly fileId: string
       readonly folderName: string
+      readonly folderId: string
     }
   | { readonly ok: false; readonly reason: DriveServiceFailure }
 
 export type DriveServiceStatus = {
   readonly configured: boolean
   readonly connected: boolean
-  readonly folderName: string | null
 }
 
 export interface DriveService {
   readonly isConfigured: () => boolean
   readonly status: () => Promise<DriveServiceStatus>
+  readonly connect: () => Promise<DriveConnectResult>
+  readonly listFolders: (request: DriveFolderListRequest) => Promise<DriveFolderListResult>
   readonly pickFolder: () => Promise<PickOutcome>
-  readonly upload: (input: DriveUploadInput) => Promise<DriveServiceOutcome>
+  readonly createFolder: (request: DriveCreateFolderRequest) => Promise<DriveCreateFolderResult>
+  readonly upload: (input: DriveUploadInput, folderId: string) => Promise<DriveServiceOutcome>
   readonly cancelAuth: () => void
   readonly disconnect: () => Promise<void>
 }
 
-type Picked =
-  | { readonly ok: true; readonly refreshToken: string; readonly folder: SavedFolder }
+type Authorized =
+  | { readonly ok: true; readonly refreshToken: string; readonly folder: DriveFile | null }
   | { readonly ok: false; readonly reason: PickFailure }
 
-const failUpload = (reason: DriveServiceFailure): DriveServiceOutcome => ({ ok: false, reason })
+type DriveRun<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly reason: DriveServiceFailure }
 
 export function createDriveService(deps: DriveServiceDeps): DriveService {
   const pending: { busy: boolean; session: LoopbackSession | null } = {
     busy: false,
     session: null
   }
+  const inFlight = { upload: false, createFolder: false }
 
-  async function runPicker(config: GoogleConfig): Promise<Picked> {
+  async function exclusive<T>(
+    operation: keyof typeof inFlight,
+    task: () => Promise<DriveRun<T>>
+  ): Promise<DriveRun<T>> {
+    if (inFlight[operation]) {
+      return { ok: false, reason: 'failed' }
+    }
+    inFlight[operation] = true
+    try {
+      return await task()
+    } finally {
+      inFlight[operation] = false
+    }
+  }
+
+  async function runRound(config: GoogleConfig, pickFolder: boolean): Promise<Authorized> {
     const client = deps.createClient(config)
-    const session = await deps.startAuthorization(config, { pickFolder: true })
+    const session = await deps.startAuthorization(config, { pickFolder })
     pending.session = session
     const authorization = await session.result
     const refreshToken = await client.exchangeCode(authorization)
     const folderId = authorization.pickedFileId
-    if (!refreshToken || !folderId) {
+    if (!refreshToken || (pickFolder && !folderId)) {
       deps.logError(new Error('Google returned no refresh token or folder'))
       return { ok: false, reason: 'failed' }
     }
-    const folderName = await getFolderName(client.files(refreshToken), folderId)
-    return { ok: true, refreshToken, folder: { folderId, folderName } }
+    const folder =
+      pickFolder && folderId ? await getFolder(client.files(refreshToken), folderId) : null
+    return { ok: true, refreshToken, folder }
   }
 
-  async function pick(config: GoogleConfig): Promise<Picked> {
+  async function authorize(config: GoogleConfig, pickFolder: boolean): Promise<Authorized> {
     if (pending.busy) {
       return { ok: false, reason: 'failed' }
     }
     pending.busy = true
     try {
-      const picked = await runPicker(config)
-      if (picked.ok) {
-        await deps.tokenStore.save(picked.refreshToken)
-        await deps.folderStore.save(picked.folder)
+      const authorized = await runRound(config, pickFolder)
+      if (authorized.ok) {
+        await deps.tokenStore.save(authorized.refreshToken)
       }
-      return picked
+      return authorized
     } catch (error) {
       if (error instanceof AuthCancelledError) {
         return { ok: false, reason: 'cancelled' }
@@ -121,27 +157,34 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
-  async function uploadInto(
-    config: GoogleConfig,
-    refreshToken: string,
-    folder: SavedFolder,
-    input: DriveUploadInput
-  ): Promise<DriveServiceOutcome> {
+  async function failureFor(error: unknown): Promise<DriveServiceFailure> {
+    if (isInvalidGrantError(error)) {
+      await deps.tokenStore.clear()
+      return 'auth-required'
+    }
+    deps.logError(error)
+    if (error instanceof FolderRejectedError) {
+      return error.reason
+    }
+    if (isPermissionDeniedError(error)) {
+      return 'access-denied'
+    }
+    return isParentUnavailableError(error) ? 'folder-unavailable' : 'failed'
+  }
+
+  async function withDrive<T>(task: (files: DriveFilesApi) => Promise<T>): Promise<DriveRun<T>> {
+    const { config } = deps
+    if (!config) {
+      return { ok: false, reason: 'not-configured' }
+    }
+    const token = await deps.tokenStore.load()
+    if (!token) {
+      return { ok: false, reason: 'auth-required' }
+    }
     try {
-      const files = deps.createClient(config).files(refreshToken)
-      const uploaded = await uploadToFolder(files, folder.folderId, input)
-      return { ok: true, ...uploaded, folderName: folder.folderName }
+      return { ok: true, value: await task(deps.createClient(config).files(token)) }
     } catch (error) {
-      if (isInvalidGrantError(error)) {
-        await deps.tokenStore.clear()
-        return failUpload('auth-required')
-      }
-      if (isParentUnavailableError(error)) {
-        await deps.folderStore.clear()
-        return failUpload('folder-unavailable')
-      }
-      deps.logError(error)
-      return failUpload('failed')
+      return { ok: false, reason: await failureFor(error) }
     }
   }
 
@@ -149,38 +192,64 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     isConfigured: () => deps.config !== null,
     async status() {
       if (!deps.config) {
-        return { configured: false, connected: false, folderName: null }
+        return { configured: false, connected: false }
       }
-      const folder = await deps.folderStore.load()
-      return {
-        configured: true,
-        connected: (await deps.tokenStore.load()) !== null,
-        folderName: folder?.folderName ?? null
+      return { configured: true, connected: (await deps.tokenStore.load()) !== null }
+    },
+    async connect() {
+      if (!deps.config) {
+        return { ok: false, reason: 'not-configured' }
       }
+      const authorized = await authorize(deps.config, false)
+      if (!authorized.ok) {
+        return authorized
+      }
+      await deps.recentStore.clear()
+      return { ok: true }
+    },
+    async listFolders(request) {
+      const run = await withDrive(async (files) =>
+        'parentId' in request
+          ? listFolders(files, request.parentId)
+          : selectSection(await listFolders(files, null), request.section)
+      )
+      if (!run.ok) {
+        const reason = run.reason === 'access-denied' ? 'folder-unavailable' : run.reason
+        return { ok: false, reason }
+      }
+      return { ok: true, folders: presentFolders(run.value, await deps.recentStore.load()) }
     },
     async pickFolder() {
       if (!deps.config) {
         return { ok: false, reason: 'not-configured' }
       }
-      const picked = await pick(deps.config)
-      return picked.ok ? { ok: true, folderName: picked.folder.folderName } : picked
+      const picked = await authorize(deps.config, true)
+      if (!picked.ok) {
+        return picked
+      }
+      return picked.folder
+        ? { ok: true, folder: toDriveFolder(picked.folder, await deps.recentStore.load()) }
+        : { ok: false, reason: 'failed' }
     },
-    async upload(input) {
-      const { config } = deps
-      if (!config) {
-        return failUpload('not-configured')
-      }
-      const stored = {
-        token: await deps.tokenStore.load(),
-        folder: await deps.folderStore.load()
-      }
-      if (stored.token && stored.folder) {
-        return uploadInto(config, stored.token, stored.folder, input)
-      }
-      const picked = await pick(config)
-      return picked.ok
-        ? uploadInto(config, picked.refreshToken, picked.folder, input)
-        : failUpload(picked.reason)
+    async createFolder({ parentId, name }) {
+      const run = await exclusive('createFolder', () =>
+        withDrive((files) => createFolder(files, name, parentId))
+      )
+      return run.ok
+        ? { ok: true, folder: toDriveFolder(run.value, await deps.recentStore.load()) }
+        : run
+    },
+    async upload(input, folderId) {
+      const run = await exclusive('upload', () =>
+        withDrive(async (files) => {
+          const folder = await getFolder(files, folderId)
+          requireUploadableFolder(folder)
+          const uploaded = await uploadToFolder(files, folderId, input)
+          await deps.recentStore.touch(folderId)
+          return { ...uploaded, folderName: folder.name ?? '', folderId }
+        })
+      )
+      return run.ok ? { ok: true, ...run.value } : run
     },
     cancelAuth() {
       pending.session?.cancel()
@@ -191,7 +260,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
         await deps.createClient(deps.config).revoke(token).catch(deps.logError)
       }
       await deps.tokenStore.clear()
-      await deps.folderStore.clear()
+      await deps.recentStore.clear()
     }
   }
 }

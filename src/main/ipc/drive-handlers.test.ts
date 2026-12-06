@@ -19,6 +19,8 @@ import type { DriveService } from '../services/google/drive-service'
 import { createEmailStore } from '../services/email-store'
 import type { ParsedEmail } from '../services/eml-parser'
 import {
+  handleDriveCreateFolder,
+  handleDriveListFolders,
   handleDriveOpenFile,
   handleDriveUpload,
   registerDriveHandlers,
@@ -27,6 +29,16 @@ import {
 
 const RENDERER_FILE = join('C:', 'app', 'out', 'renderer', 'index.html')
 const TRUSTED_URL = 'http://localhost:5173/'
+const KNOWN_FOLDER_ID = '1KnownFolder_abc'
+const FOLDER = {
+  id: KNOWN_FOLDER_ID,
+  name: 'Archivio',
+  ownerName: null,
+  ownedByMe: true,
+  canAddChildren: true,
+  lastUsedAt: null,
+  modifiedTime: null
+}
 
 function parsedEmail(subject: string): ParsedEmail {
   return {
@@ -60,13 +72,17 @@ function setup(configured = true): Harness {
   const emailId = store.add(parsedEmail('Report: Q3'))
   const service = {
     isConfigured: vi.fn(() => configured),
-    status: vi.fn(async () => ({ configured, connected: true, folderName: 'Archivio' })),
-    pickFolder: vi.fn(async () => ({ ok: true, folderName: 'Archivio' })),
+    connect: vi.fn(async () => ({ ok: true })),
+    listFolders: vi.fn(async () => ({ ok: true, folders: [] })),
+    createFolder: vi.fn(async () => ({ ok: true, folder: FOLDER })),
+    status: vi.fn(async () => ({ configured, connected: true })),
+    pickFolder: vi.fn(async () => ({ ok: true, folder: FOLDER })),
     upload: vi.fn(async () => ({
       ok: true,
       fileName: 'Report Q3.pdf',
       fileId: 'file-1',
-      folderName: 'Archivio'
+      folderName: 'Archivio',
+      folderId: KNOWN_FOLDER_ID
     })),
     cancelAuth: vi.fn(),
     disconnect: vi.fn(async () => undefined)
@@ -90,10 +106,11 @@ function setup(configured = true): Harness {
   }
 }
 
-function payload(emailId: string, format = 'pdf'): unknown {
+function payload(emailId: string, format = 'pdf', folderId: unknown = KNOWN_FOLDER_ID): unknown {
   return {
     emailId,
     format,
+    folderId,
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     includeAttachments: false
   }
@@ -104,6 +121,22 @@ describe('handleDriveUpload', () => {
     const { deps, service } = setup()
 
     expect(await handleDriveUpload({ nope: true }, deps)).toEqual({ ok: false, reason: 'invalid' })
+    expect(service.upload).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['null', null],
+    ['too short', 'short'],
+    ['a path', '../../etc/passwd/xxxx'],
+    ['a number', 42]
+  ])('rejects a folder id that is %s', async (_label, folderId) => {
+    const { deps, emailId, service, exportBytes } = setup()
+
+    expect(await handleDriveUpload(payload(emailId, 'pdf', folderId), deps)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(exportBytes).not.toHaveBeenCalled()
     expect(service.upload).not.toHaveBeenCalled()
   })
 
@@ -127,13 +160,17 @@ describe('handleDriveUpload', () => {
       ok: true,
       fileName: 'Report Q3.pdf',
       fileId: 'file-1',
-      folderName: 'Archivio'
+      folderName: 'Archivio',
+      folderId: KNOWN_FOLDER_ID
     })
-    expect(service.upload).toHaveBeenCalledWith({
-      fileName: 'Report Q3.docx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      bytes: new Uint8Array([4, 2])
-    })
+    expect(service.upload).toHaveBeenCalledWith(
+      {
+        fileName: 'Report Q3.docx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        bytes: new Uint8Array([4, 2])
+      },
+      KNOWN_FOLDER_ID
+    )
   })
 
   it('forwards a service failure reason', async () => {
@@ -175,6 +212,57 @@ describe('handleDriveUpload', () => {
       reason: 'doc-unavailable'
     })
     expect(service.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDriveListFolders', () => {
+  it('forwards a valid request to the service', async () => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveListFolders({ parentId: KNOWN_FOLDER_ID }, deps)).toEqual({
+      ok: true,
+      folders: []
+    })
+    expect(service.listFolders).toHaveBeenCalledWith({ parentId: KNOWN_FOLDER_ID })
+  })
+
+  it.each([null, {}, { section: 'x' }, { parentId: "a' or '1'='1_xxxx" }])(
+    'rejects %j without calling the service',
+    async (payloadValue) => {
+      const { deps, service } = setup()
+
+      expect(await handleDriveListFolders(payloadValue, deps)).toEqual({
+        ok: false,
+        reason: 'failed'
+      })
+      expect(service.listFolders).not.toHaveBeenCalled()
+    }
+  )
+})
+
+describe('handleDriveCreateFolder', () => {
+  it('creates the folder with a trimmed name', async () => {
+    const { deps, service } = setup()
+
+    const result = await handleDriveCreateFolder({ parentId: 'root', name: ' Fatture ' }, deps)
+
+    expect(result).toEqual({ ok: true, folder: FOLDER })
+    expect(service.createFolder).toHaveBeenCalledWith({ parentId: 'root', name: 'Fatture' })
+  })
+
+  it.each([
+    null,
+    { parentId: 'root', name: 'a/b' },
+    { parentId: 'root', name: '' },
+    { parentId: 'nope', name: 'ok' }
+  ])('answers invalid for %j', async (payloadValue) => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveCreateFolder(payloadValue, deps)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(service.createFolder).not.toHaveBeenCalled()
   })
 })
 
@@ -250,13 +338,23 @@ describe('registerDriveHandlers', () => {
 
     expect(await handlerFor(IPC_CHANNELS.driveStatus)(evil)).toEqual({
       configured: false,
-      connected: false,
-      folderName: null
+      connected: false
     })
     expect(await handlerFor(IPC_CHANNELS.drivePickFolder)(evil)).toEqual({
       ok: false,
       reason: 'failed'
     })
+    expect(await handlerFor(IPC_CHANNELS.driveConnect)(evil)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(await handlerFor(IPC_CHANNELS.driveListFolders)(evil, { section: 'mine' })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(
+      await handlerFor(IPC_CHANNELS.driveCreateFolder)(evil, { parentId: 'root', name: 'A' })
+    ).toEqual({ ok: false, reason: 'invalid' })
     expect(await handlerFor(IPC_CHANNELS.driveUpload)(evil, payload(emailId))).toEqual({
       ok: false,
       reason: 'invalid'
@@ -267,6 +365,9 @@ describe('registerDriveHandlers', () => {
 
     expect(service.status).not.toHaveBeenCalled()
     expect(service.pickFolder).not.toHaveBeenCalled()
+    expect(service.connect).not.toHaveBeenCalled()
+    expect(service.listFolders).not.toHaveBeenCalled()
+    expect(service.createFolder).not.toHaveBeenCalled()
     expect(service.upload).not.toHaveBeenCalled()
     expect(service.cancelAuth).not.toHaveBeenCalled()
     expect(service.disconnect).not.toHaveBeenCalled()
@@ -279,13 +380,20 @@ describe('registerDriveHandlers', () => {
 
     expect(await handlerFor(IPC_CHANNELS.driveStatus)(trusted)).toEqual({
       configured: true,
-      connected: true,
-      folderName: 'Archivio'
+      connected: true
     })
     expect(await handlerFor(IPC_CHANNELS.drivePickFolder)(trusted)).toEqual({
       ok: true,
-      folderName: 'Archivio'
+      folder: FOLDER
     })
+    expect(await handlerFor(IPC_CHANNELS.driveConnect)(trusted)).toEqual({ ok: true })
+    expect(await handlerFor(IPC_CHANNELS.driveListFolders)(trusted, { section: 'mine' })).toEqual({
+      ok: true,
+      folders: []
+    })
+    expect(
+      await handlerFor(IPC_CHANNELS.driveCreateFolder)(trusted, { parentId: 'root', name: 'A' })
+    ).toMatchObject({ ok: true })
     expect(await handlerFor(IPC_CHANNELS.driveUpload)(trusted, payload(emailId))).toMatchObject({
       ok: true
     })

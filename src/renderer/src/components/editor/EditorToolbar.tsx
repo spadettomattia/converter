@@ -1,7 +1,5 @@
 import { useEditorState, type Editor } from '@tiptap/react'
-import { Bold, Italic, List, ListOrdered, Redo2, Table2, Underline, Undo2 } from 'lucide-react'
 
-import { BlockTypeSelect, type BlockType } from '@renderer/components/editor/BlockTypeSelect'
 import { LinkPopover } from '@renderer/components/editor/LinkPopover'
 import { ToolbarButton } from '@renderer/components/editor/ToolbarButton'
 
@@ -9,7 +7,6 @@ const TABLE_ROWS = 3
 const TABLE_COLUMNS = 3
 
 type ToolbarState = {
-  blockType: BlockType
   bold: boolean
   italic: boolean
   underline: boolean
@@ -20,14 +17,8 @@ type ToolbarState = {
   canRedo: boolean
 }
 
-function currentBlockType(editor: Editor): BlockType {
-  const level = [1, 2, 3].find((candidate) => editor.isActive('heading', { level: candidate }))
-  return level ? (`h${level}` as BlockType) : 'paragraph'
-}
-
 function readToolbarState(editor: Editor): ToolbarState {
   return {
-    blockType: currentBlockType(editor),
     bold: editor.isActive('bold'),
     italic: editor.isActive('italic'),
     underline: editor.isActive('underline'),
@@ -40,7 +31,7 @@ function readToolbarState(editor: Editor): ToolbarState {
 }
 
 function Separator(): React.JSX.Element {
-  return <div className="mx-1 h-5 w-[length:var(--hairline)] bg-border" aria-hidden />
+  return <div className="mx-1.5 my-1.5 w-px bg-outline-variant" aria-hidden />
 }
 
 export function EditorToolbar({ editor }: { editor: Editor }): React.JSX.Element {
@@ -53,54 +44,71 @@ export function EditorToolbar({ editor }: { editor: Editor }): React.JSX.Element
     <div
       role="toolbar"
       aria-label="Formattazione"
-      className="flex flex-wrap items-center gap-1 rounded-md border-hairline bg-surface p-1"
+      className="flex flex-wrap items-stretch gap-1 rounded-lg bg-surface-container p-2"
     >
-      <BlockTypeSelect editor={editor} value={state.blockType} />
+      <ToolbarButton
+        label="Annulla"
+        description="Torna indietro di un passaggio. Utile se hai fatto un errore."
+        icon="undo"
+        testId="toolbar-undo"
+        disabled={!state.canUndo}
+        onClick={() => editor.chain().focus().undo().run()}
+      />
+      <ToolbarButton
+        label="Ripeti"
+        description="Rimette l'ultima modifica che hai annullato."
+        icon="redo"
+        testId="toolbar-redo"
+        disabled={!state.canRedo}
+        onClick={() => editor.chain().focus().redo().run()}
+      />
       <Separator />
       <ToolbarButton
         label="Grassetto"
+        description="Rende il testo selezionato più spesso e ben visibile. Seleziona prima le parole, poi premi qui."
+        icon="format_bold"
         testId="toolbar-bold"
         active={state.bold}
         onClick={() => editor.chain().focus().toggleBold().run()}
-      >
-        <Bold />
-      </ToolbarButton>
+      />
       <ToolbarButton
         label="Corsivo"
+        description="Inclina il testo selezionato. Seleziona prima le parole, poi premi qui."
+        icon="format_italic"
         testId="toolbar-italic"
         active={state.italic}
         onClick={() => editor.chain().focus().toggleItalic().run()}
-      >
-        <Italic />
-      </ToolbarButton>
+      />
       <ToolbarButton
-        label="Sottolineato"
+        label="Sottolinea"
+        description="Mette una linea sotto il testo selezionato. Seleziona prima le parole, poi premi qui."
+        icon="format_underlined"
         testId="toolbar-underline"
         active={state.underline}
         onClick={() => editor.chain().focus().toggleUnderline().run()}
-      >
-        <Underline />
-      </ToolbarButton>
+      />
       <Separator />
       <ToolbarButton
-        label="Elenco puntato"
+        label="Elenco"
+        description="Trasforma le righe selezionate in un elenco con i pallini."
+        icon="format_list_bulleted"
         testId="toolbar-bullet-list"
         active={state.bulletList}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
-      >
-        <List />
-      </ToolbarButton>
+      />
       <ToolbarButton
-        label="Elenco numerato"
+        label="Elenco 1-2-3"
+        description="Trasforma le righe selezionate in un elenco numerato."
+        icon="format_list_numbered"
         testId="toolbar-ordered-list"
         active={state.orderedList}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
-      >
-        <ListOrdered />
-      </ToolbarButton>
+      />
       <LinkPopover editor={editor} active={state.link} />
       <ToolbarButton
-        label="Inserisci tabella"
+        label="Tabella"
+        description="Inserisce una tabella con righe e colonne dove stai scrivendo."
+        icon="table"
         testId="toolbar-table"
         onClick={() =>
           editor
@@ -109,26 +117,15 @@ export function EditorToolbar({ editor }: { editor: Editor }): React.JSX.Element
             .insertTable({ rows: TABLE_ROWS, cols: TABLE_COLUMNS, withHeaderRow: true })
             .run()
         }
-      >
-        <Table2 />
-      </ToolbarButton>
+      />
       <Separator />
       <ToolbarButton
-        label="Annulla"
-        testId="toolbar-undo"
-        disabled={!state.canUndo}
-        onClick={() => editor.chain().focus().undo().run()}
-      >
-        <Undo2 />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Ripeti"
-        testId="toolbar-redo"
-        disabled={!state.canRedo}
-        onClick={() => editor.chain().focus().redo().run()}
-      >
-        <Redo2 />
-      </ToolbarButton>
+        label="Togli stile"
+        description="Toglie grassetto, corsivo e le altre formattazioni dal testo selezionato."
+        icon="format_clear"
+        testId="toolbar-clear-format"
+        onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
+      />
     </div>
   )
 }

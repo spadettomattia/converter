@@ -1,29 +1,40 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createDriveService, type DriveServiceDeps } from './drive-service'
+import { createDriveService, type DriveService, type DriveServiceDeps } from './drive-service'
 import type { DriveFilesApi } from './drive-upload'
-import type { SavedFolder } from './folder-store'
 import {
   AuthCancelledError,
   AuthDeniedError,
   AuthFailedError,
   type LoopbackSession
 } from './oauth-loopback'
+import type { RecentFolderStore } from './recent-folder-store'
 import type { TokenStore } from './token-store'
 
 const INPUT = { fileName: 'Report.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([1]) }
-const SAVED: SavedFolder = { folderId: 'SavedFolder-123', folderName: 'Archivio' }
 const PICKED_ID = '1AbC_dEf-123456'
+const FOLDER_ID = 'Folder_abc-12345'
+const FOLDER_MIME = 'application/vnd.google-apps.folder'
+
+function driveError(status: number, reason?: string): Error {
+  return Object.assign(new Error('drive'), {
+    status,
+    ...(reason ? { errors: [{ reason }] } : {})
+  })
+}
+
+type CreateParams = { requestBody: { mimeType: string; name: string; parents: string[] } }
 
 type Harness = {
   readonly deps: DriveServiceDeps
+  readonly service: DriveService
   readonly tokenStore: TokenStore & { token: string | null }
-  readonly folderStore: {
-    folder: SavedFolder | null
-    save: ReturnType<typeof vi.fn>
-    clear: ReturnType<typeof vi.fn>
+  readonly recentStore: RecentFolderStore & { recent: Record<string, string> }
+  readonly files: {
+    get: ReturnType<typeof vi.fn>
+    create: ReturnType<typeof vi.fn>
+    list: ReturnType<typeof vi.fn>
   }
-  readonly files: { get: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> }
   readonly exchangeCode: ReturnType<typeof vi.fn>
   readonly revoke: ReturnType<typeof vi.fn>
   readonly startAuthorization: ReturnType<typeof vi.fn>
@@ -31,11 +42,9 @@ type Harness = {
   readonly logError: ReturnType<typeof vi.fn>
 }
 
-function harness(
-  options: { configured?: boolean; token?: string | null; folder?: SavedFolder | null } = {}
-): Harness {
+function harness(options: { configured?: boolean; token?: string | null } = {}): Harness {
   const tokenStore = {
-    token: options.token ?? null,
+    token: options.token === undefined ? 'refresh-0' : options.token,
     load: vi.fn(async () => tokenStore.token),
     save: vi.fn(async (token: string) => {
       tokenStore.token = token
@@ -44,19 +53,32 @@ function harness(
       tokenStore.token = null
     })
   }
-  const folderStore = {
-    folder: options.folder ?? null,
-    load: vi.fn(async () => folderStore.folder),
-    save: vi.fn(async (folder: SavedFolder) => {
-      folderStore.folder = folder
+  const recentStore = {
+    recent: {} as Record<string, string>,
+    load: vi.fn(async () => recentStore.recent),
+    touch: vi.fn(async (id: string) => {
+      recentStore.recent = { ...recentStore.recent, [id]: '2026-05-01T10:00:00.000Z' }
     }),
     clear: vi.fn(async () => {
-      folderStore.folder = null
+      recentStore.recent = {}
     })
   }
   const files = {
-    get: vi.fn(async () => ({ data: { id: PICKED_ID, name: 'Scelta' } })),
-    create: vi.fn(async () => ({ data: { id: 'file-1', name: 'Report.pdf' } }))
+    get: vi.fn(async () => ({
+      data: {
+        id: PICKED_ID,
+        name: 'Scelta',
+        ownedByMe: true,
+        mimeType: FOLDER_MIME,
+        capabilities: { canAddChildren: true }
+      }
+    })),
+    list: vi.fn(async () => ({ data: { files: [] as unknown[] } })),
+    create: vi.fn(async ({ requestBody }: CreateParams) =>
+      requestBody.mimeType === FOLDER_MIME
+        ? { data: { id: 'NewFolder-12345', name: requestBody.name, ownedByMe: true } }
+        : { data: { id: 'file-1', name: requestBody.name } }
+    )
   }
   const exchangeCode = vi.fn(async () => 'refresh-1')
   const revoke = vi.fn(async () => undefined)
@@ -75,7 +97,7 @@ function harness(
   const deps: DriveServiceDeps = {
     config: options.configured === false ? null : { clientId: 'id', clientSecret: 'secret' },
     tokenStore,
-    folderStore,
+    recentStore,
     startAuthorization,
     createClient: () => ({
       exchangeCode,
@@ -86,8 +108,9 @@ function harness(
   }
   return {
     deps,
+    service: createDriveService(deps),
     tokenStore,
-    folderStore,
+    recentStore,
     files,
     exchangeCode,
     revoke,
@@ -102,97 +125,148 @@ function rejectWith(error: Error): LoopbackSession {
 }
 
 describe('status', () => {
-  it('reports configuration, connection and the saved folder name', async () => {
-    expect(await createDriveService(harness().deps).status()).toEqual({
+  it('reports configuration and connection', async () => {
+    expect(await harness({ token: null }).service.status()).toEqual({
       configured: true,
-      connected: false,
-      folderName: null
+      connected: false
     })
-    expect(await createDriveService(harness({ token: 't', folder: SAVED }).deps).status()).toEqual({
-      configured: true,
-      connected: true,
-      folderName: 'Archivio'
-    })
-    expect(await createDriveService(harness({ configured: false }).deps).status()).toEqual({
+    expect(await harness().service.status()).toEqual({ configured: true, connected: true })
+    expect(await harness({ configured: false }).service.status()).toEqual({
       configured: false,
-      connected: false,
-      folderName: null
+      connected: false
     })
+  })
+})
+
+describe('connect', () => {
+  it('does nothing when Drive is not configured', async () => {
+    const { service, startAuthorization } = harness({ configured: false })
+
+    expect(await service.connect()).toEqual({ ok: false, reason: 'not-configured' })
+    expect(startAuthorization).not.toHaveBeenCalled()
+  })
+
+  it('authorizes without the picker and stores the token', async () => {
+    const { service, deps, startAuthorization, tokenStore, files } = harness({ token: null })
+
+    expect(await service.connect()).toEqual({ ok: true })
+    expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: false })
+    expect(tokenStore.token).toBe('refresh-1')
+    expect(files.get).not.toHaveBeenCalled()
+  })
+
+  it('forgets the recent folders after a successful connection', async () => {
+    const { service, recentStore } = harness({ token: null })
+    recentStore.recent = { [FOLDER_ID]: '2026-05-01T10:00:00.000Z' }
+
+    await service.connect()
+
+    expect(recentStore.recent).toEqual({})
+  })
+
+  it('keeps the recent folders when the connection fails', async () => {
+    const { service, startAuthorization, recentStore } = harness({ token: null })
+    recentStore.recent = { [FOLDER_ID]: '2026-05-01T10:00:00.000Z' }
+    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthCancelledError()))
+
+    await service.connect()
+
+    expect(recentStore.clear).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['cancelled', new AuthCancelledError()],
+    ['access-denied', new AuthDeniedError()]
+  ] as const)('reports %s', async (reason, error) => {
+    const { service, startAuthorization, tokenStore } = harness({ token: null })
+    startAuthorization.mockResolvedValueOnce(rejectWith(error))
+
+    expect(await service.connect()).toEqual({ ok: false, reason })
+    expect(tokenStore.token).toBeNull()
+  })
+
+  it('fails and logs on any other error', async () => {
+    const { service, startAuthorization, logError } = harness()
+    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthFailedError('State mismatch')))
+
+    expect(await service.connect()).toEqual({ ok: false, reason: 'failed' })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails when Google sends no refresh token', async () => {
+    const { service, exchangeCode, tokenStore } = harness({ token: null })
+    exchangeCode.mockResolvedValueOnce(null)
+
+    expect(await service.connect()).toEqual({ ok: false, reason: 'failed' })
+    expect(tokenStore.token).toBeNull()
   })
 })
 
 describe('pickFolder', () => {
   it('does nothing when Drive is not configured', async () => {
-    const { deps, startAuthorization } = harness({ configured: false })
+    const { service, startAuthorization } = harness({ configured: false })
 
-    expect(await createDriveService(deps).pickFolder()).toEqual({
-      ok: false,
-      reason: 'not-configured'
-    })
+    expect(await service.pickFolder()).toEqual({ ok: false, reason: 'not-configured' })
     expect(startAuthorization).not.toHaveBeenCalled()
   })
 
-  it('runs the picker round, stores the new token and the folder with its name', async () => {
-    const { deps, tokenStore, folderStore, startAuthorization, files } = harness()
+  it('runs the picker round, stores the token and returns the folder', async () => {
+    const { service, deps, tokenStore, startAuthorization, files, recentStore } = harness({
+      token: null
+    })
+    recentStore.recent = { [PICKED_ID]: '2026-04-01T00:00:00.000Z' }
 
-    const outcome = await createDriveService(deps).pickFolder()
+    const outcome = await service.pickFolder()
 
-    expect(outcome).toEqual({ ok: true, folderName: 'Scelta' })
+    expect(outcome).toEqual({
+      ok: true,
+      folder: {
+        id: PICKED_ID,
+        name: 'Scelta',
+        ownerName: null,
+        ownedByMe: true,
+        canAddChildren: true,
+        lastUsedAt: '2026-04-01T00:00:00.000Z',
+        modifiedTime: null
+      }
+    })
     expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: true })
-    expect(files.get).toHaveBeenCalledWith({ fileId: PICKED_ID, fields: 'id, name' })
+    expect(files.get).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: PICKED_ID, supportsAllDrives: true })
+    )
     expect(tokenStore.token).toBe('refresh-1')
-    expect(folderStore.folder).toEqual({ folderId: PICKED_ID, folderName: 'Scelta' })
+    expect(recentStore.clear).not.toHaveBeenCalled()
   })
 
-  it('keeps the previous folder and token when the user cancels', async () => {
-    const { deps, startAuthorization, tokenStore, folderStore } = harness({
-      token: 'old',
-      folder: SAVED
-    })
+  it('keeps the previous token when the user cancels', async () => {
+    const { service, startAuthorization, tokenStore } = harness({ token: 'old' })
     startAuthorization.mockResolvedValueOnce(rejectWith(new AuthCancelledError()))
 
-    expect(await createDriveService(deps).pickFolder()).toEqual({ ok: false, reason: 'cancelled' })
+    expect(await service.pickFolder()).toEqual({ ok: false, reason: 'cancelled' })
     expect(tokenStore.token).toBe('old')
-    expect(folderStore.folder).toEqual(SAVED)
   })
 
   it('reports an access denial', async () => {
-    const { deps, startAuthorization } = harness()
+    const { service, startAuthorization } = harness()
     startAuthorization.mockResolvedValueOnce(rejectWith(new AuthDeniedError()))
 
-    expect(await createDriveService(deps).pickFolder()).toEqual({
-      ok: false,
-      reason: 'access-denied'
-    })
+    expect(await service.pickFolder()).toEqual({ ok: false, reason: 'access-denied' })
   })
 
-  it('fails and logs when the login fails', async () => {
-    const { deps, startAuthorization, logError } = harness()
-    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthFailedError('State mismatch')))
+  it('fails when Google sends no refresh token or the folder cannot be read', async () => {
+    const first = harness({ token: null })
+    first.exchangeCode.mockResolvedValueOnce(null)
+    expect(await first.service.pickFolder()).toEqual({ ok: false, reason: 'failed' })
+    expect(first.tokenStore.token).toBeNull()
 
-    expect(await createDriveService(deps).pickFolder()).toEqual({ ok: false, reason: 'failed' })
-    expect(logError).toHaveBeenCalledTimes(1)
-  })
-
-  it('fails when Google sends no refresh token', async () => {
-    const { deps, exchangeCode, tokenStore } = harness()
-    exchangeCode.mockResolvedValueOnce(null)
-
-    expect(await createDriveService(deps).pickFolder()).toEqual({ ok: false, reason: 'failed' })
-    expect(tokenStore.token).toBeNull()
-  })
-
-  it('fails and stores nothing when the folder name cannot be read', async () => {
-    const { deps, files, tokenStore, folderStore } = harness()
-    files.get.mockRejectedValueOnce(new Error('404'))
-
-    expect(await createDriveService(deps).pickFolder()).toEqual({ ok: false, reason: 'failed' })
-    expect(tokenStore.token).toBeNull()
-    expect(folderStore.folder).toBeNull()
+    const second = harness({ token: null })
+    second.files.get.mockRejectedValueOnce(new Error('404'))
+    expect(await second.service.pickFolder()).toEqual({ ok: false, reason: 'failed' })
+    expect(second.tokenStore.token).toBeNull()
   })
 
   it('refuses a second round while one is pending and cancels the pending one on request', async () => {
-    const { deps, startAuthorization, cancel } = harness()
+    const { service, startAuthorization, cancel } = harness()
     let release: () => void = () => undefined
     startAuthorization.mockResolvedValueOnce({
       result: new Promise((_resolve, reject) => {
@@ -200,7 +274,6 @@ describe('pickFolder', () => {
       }),
       cancel
     })
-    const service = createDriveService(deps)
     const first = service.pickFolder()
     await vi.waitFor(() => expect(startAuthorization).toHaveBeenCalled())
 
@@ -212,129 +285,357 @@ describe('pickFolder', () => {
   })
 
   it('ignores cancel when nothing is pending', () => {
-    expect(() => createDriveService(harness().deps).cancelAuth()).not.toThrow()
+    expect(() => harness().service.cancelAuth()).not.toThrow()
+  })
+})
+
+describe('listFolders', () => {
+  const raw = [
+    { id: 'Top_mine_12345', name: 'Mie', ownedByMe: true, parents: ['rootid'] },
+    { id: 'Child_mine_1234', name: 'Figlia', ownedByMe: true, parents: ['Top_mine_12345'] },
+    {
+      id: 'Top_shared_123',
+      name: 'Condivisa',
+      ownedByMe: false,
+      parents: ['elsewhere'],
+      sharingUser: { displayName: 'Anna' },
+      capabilities: { canAddChildren: true }
+    }
+  ]
+
+  it('returns the top-level folders of the requested section, sorted', async () => {
+    const { service, files, recentStore } = harness()
+    files.list.mockResolvedValue({ data: { files: raw } })
+    recentStore.recent = { Top_mine_12345: '2026-05-01T10:00:00.000Z' }
+
+    const mine = await service.listFolders({ section: 'mine' })
+    const shared = await service.listFolders({ section: 'shared' })
+
+    expect(mine).toMatchObject({
+      ok: true,
+      folders: [{ id: 'Top_mine_12345', lastUsedAt: '2026-05-01T10:00:00.000Z' }]
+    })
+    expect(shared).toMatchObject({
+      ok: true,
+      folders: [{ id: 'Top_shared_123', ownerName: 'Anna', canAddChildren: true }]
+    })
+  })
+
+  it('lists the children of a parent without section filtering', async () => {
+    const { service, files } = harness()
+    files.list.mockResolvedValue({ data: { files: [raw[1]] } })
+
+    const result = await service.listFolders({ parentId: 'Top_mine_12345' })
+
+    expect(result).toMatchObject({ ok: true, folders: [{ id: 'Child_mine_1234' }] })
+    expect(files.list.mock.calls[0][0].q).toContain("'Top_mine_12345' in parents")
+  })
+
+  it('does nothing when Drive is not configured or there is no token', async () => {
+    const unconfigured = harness({ configured: false })
+    expect(await unconfigured.service.listFolders({ section: 'mine' })).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
+    const anonymous = harness({ token: null })
+    expect(await anonymous.service.listFolders({ section: 'mine' })).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(anonymous.startAuthorization).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [403, 'forbidden'],
+    [404, undefined]
+  ] as const)('reports folder-unavailable on status %d', async (status, reason) => {
+    const { service, files, logError } = harness()
+    files.list.mockRejectedValueOnce(driveError(status, reason))
+
+    expect(await service.listFolders({ parentId: 'Top_mine_12345' })).toEqual({
+      ok: false,
+      reason: 'folder-unavailable'
+    })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not call a rate limited 403 an access problem', async () => {
+    const { service, files } = harness()
+    files.list.mockRejectedValueOnce(driveError(403, 'userRateLimitExceeded'))
+
+    expect(await service.listFolders({ parentId: 'Top_mine_12345' })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+  })
+
+  it('drops a revoked token and asks to reconnect', async () => {
+    const { service, files, tokenStore } = harness()
+    files.list.mockRejectedValueOnce(new Error('invalid_grant'))
+
+    expect(await service.listFolders({ section: 'mine' })).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(tokenStore.token).toBeNull()
+  })
+
+  it('logs and fails on other errors', async () => {
+    const { service, files, logError } = harness()
+    files.list.mockRejectedValueOnce(new Error('socket hang up'))
+
+    expect(await service.listFolders({ section: 'mine' })).toEqual({ ok: false, reason: 'failed' })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createFolder', () => {
+  it('creates the folder under the parent and returns it', async () => {
+    const { service, files } = harness()
+
+    const result = await service.createFolder({ parentId: 'root', name: 'Fatture' })
+
+    expect(result).toMatchObject({
+      ok: true,
+      folder: { id: 'NewFolder-12345', name: 'Fatture', ownedByMe: true }
+    })
+    expect(files.create.mock.calls[0][0].requestBody).toEqual({
+      name: 'Fatture',
+      mimeType: FOLDER_MIME,
+      parents: ['root']
+    })
+  })
+
+  it.each([
+    [403, 'insufficientFilePermissions', 'access-denied'],
+    [403, 'insufficientPermissions', 'access-denied'],
+    [403, 'forbidden', 'access-denied'],
+    [403, 'rateLimitExceeded', 'failed'],
+    [403, 'storageQuotaExceeded', 'failed'],
+    [403, undefined, 'failed'],
+    [404, undefined, 'folder-unavailable']
+  ] as const)('maps status %d with reason %s to %s', async (status, errorReason, reason) => {
+    const { service, files, logError } = harness()
+    files.create.mockRejectedValueOnce(driveError(status, errorReason))
+
+    expect(await service.createFolder({ parentId: 'root', name: 'Fatture' })).toEqual({
+      ok: false,
+      reason
+    })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the reason from the response body too', async () => {
+    const { service, files } = harness()
+    const error = Object.assign(new Error('x'), {
+      response: { status: 403, data: { error: { errors: [{ reason: 'forbidden' }] } } }
+    })
+    files.create.mockRejectedValueOnce(error)
+
+    expect(await service.createFolder({ parentId: 'root', name: 'Fatture' })).toEqual({
+      ok: false,
+      reason: 'access-denied'
+    })
+  })
+
+  it('refuses a second creation while one is running', async () => {
+    const { service, files } = harness()
+    let release: () => void = () => undefined
+    files.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: { id: 'NewFolder-12345', name: 'A' } })
+        })
+    )
+    const first = service.createFolder({ parentId: 'root', name: 'A' })
+    await vi.waitFor(() => expect(files.create).toHaveBeenCalledTimes(1))
+
+    expect(await service.createFolder({ parentId: 'root', name: 'A' })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    release()
+    expect(await first).toMatchObject({ ok: true })
+    expect(files.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('needs a stored token and a configuration', async () => {
+    expect(
+      await harness({ token: null }).service.createFolder({ parentId: 'root', name: 'A' })
+    ).toEqual({ ok: false, reason: 'auth-required' })
+    expect(
+      await harness({ configured: false }).service.createFolder({ parentId: 'root', name: 'A' })
+    ).toEqual({ ok: false, reason: 'not-configured' })
   })
 })
 
 describe('upload', () => {
   it('does nothing when Drive is not configured', async () => {
-    const { deps, startAuthorization } = harness({ configured: false })
+    const { service, startAuthorization } = harness({ configured: false })
 
-    expect(await createDriveService(deps).upload(INPUT)).toEqual({
-      ok: false,
-      reason: 'not-configured'
-    })
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'not-configured' })
     expect(startAuthorization).not.toHaveBeenCalled()
   })
 
-  it('uploads into the saved folder without opening the browser', async () => {
-    const { deps, startAuthorization, files } = harness({ token: 'refresh-0', folder: SAVED })
+  it('uploads into the folder, reports its name and records the use', async () => {
+    const { service, files, recentStore, startAuthorization } = harness()
+    files.get.mockResolvedValueOnce({
+      data: {
+        id: FOLDER_ID,
+        name: 'Archivio',
+        mimeType: FOLDER_MIME,
+        capabilities: { canAddChildren: true }
+      }
+    })
 
-    const outcome = await createDriveService(deps).upload(INPUT)
+    const outcome = await service.upload(INPUT, FOLDER_ID)
 
     expect(outcome).toEqual({
       ok: true,
       fileName: 'Report.pdf',
       fileId: 'file-1',
-      folderName: 'Archivio'
+      folderName: 'Archivio',
+      folderId: FOLDER_ID
     })
     expect(startAuthorization).not.toHaveBeenCalled()
-    expect(files.create.mock.calls[0][0].requestBody.parents).toEqual(['SavedFolder-123'])
+    expect(files.create.mock.calls[0][0].requestBody.parents).toEqual([FOLDER_ID])
+    expect(recentStore.touch).toHaveBeenCalledWith(FOLDER_ID)
   })
 
-  it('runs the picker first when no folder is saved, then uploads into the picked one', async () => {
-    const { deps, startAuthorization, files } = harness({ token: 'refresh-0' })
+  it('asks to authenticate without opening the browser when there is no token', async () => {
+    const { service, startAuthorization } = harness({ token: null })
 
-    const outcome = await createDriveService(deps).upload(INPUT)
-
-    expect(startAuthorization).toHaveBeenCalledTimes(1)
-    expect(outcome).toMatchObject({ ok: true, folderName: 'Scelta' })
-    expect(files.create.mock.calls[0][0].requestBody.parents).toEqual([PICKED_ID])
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'auth-required' })
+    expect(startAuthorization).not.toHaveBeenCalled()
   })
 
-  it('runs the picker first when there is no token', async () => {
-    const { deps, startAuthorization } = harness({ folder: SAVED })
+  it('reports folder-unavailable when the folder is gone and does not record the use', async () => {
+    const { service, files, recentStore } = harness()
+    files.get.mockRejectedValueOnce(Object.assign(new Error('nf'), { status: 404 }))
 
-    await createDriveService(deps).upload(INPUT)
-
-    expect(startAuthorization).toHaveBeenCalledTimes(1)
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'folder-unavailable'
+    })
+    expect(recentStore.touch).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['cancelled', new AuthCancelledError()],
-    ['access-denied', new AuthDeniedError()]
-  ] as const)('returns %s when the picker round ends that way', async (reason, error) => {
-    const { deps, startAuthorization, files } = harness()
-    startAuthorization.mockResolvedValueOnce(rejectWith(error))
+  it('reports access-denied on insufficient permissions and logs', async () => {
+    const { service, files, tokenStore, logError } = harness()
+    files.create.mockRejectedValueOnce(driveError(403, 'insufficientFilePermissions'))
 
-    expect(await createDriveService(deps).upload(INPUT)).toEqual({ ok: false, reason })
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'access-denied' })
+    expect(tokenStore.token).toBe('refresh-0')
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a quota 403 as a generic failure', async () => {
+    const { service, files } = harness()
+    files.create.mockRejectedValueOnce(driveError(403, 'storageQuotaExceeded'))
+
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+  })
+
+  it('reports folder-unavailable when the target is not a folder', async () => {
+    const { service, files, recentStore } = harness()
+    files.get.mockResolvedValueOnce({
+      data: {
+        id: FOLDER_ID,
+        name: 'Doc',
+        mimeType: 'application/pdf',
+        capabilities: { canAddChildren: true }
+      }
+    })
+
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'folder-unavailable'
+    })
     expect(files.create).not.toHaveBeenCalled()
+    expect(recentStore.touch).not.toHaveBeenCalled()
   })
 
-  it.each([403, 404])(
-    'clears the folder and reports folder-unavailable on status %d',
-    async (status) => {
-      const { deps, files, folderStore, tokenStore } = harness({ token: 'good', folder: SAVED })
-      files.create.mockRejectedValueOnce(Object.assign(new Error('parent'), { status }))
-
-      expect(await createDriveService(deps).upload(INPUT)).toEqual({
-        ok: false,
-        reason: 'folder-unavailable'
+  it.each([{ canAddChildren: false }, {}, undefined])(
+    'reports access-denied when the folder does not accept children (%j)',
+    async (capabilities) => {
+      const { service, files } = harness()
+      files.get.mockResolvedValueOnce({
+        data: { id: FOLDER_ID, name: 'Sola lettura', mimeType: FOLDER_MIME, capabilities }
       })
-      expect(folderStore.folder).toBeNull()
-      expect(tokenStore.token).toBe('good')
+
+      expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+        ok: false,
+        reason: 'access-denied'
+      })
+      expect(files.create).not.toHaveBeenCalled()
     }
   )
 
-  it('drops the stored token and asks to reconnect on invalid_grant', async () => {
-    const { deps, files, tokenStore, folderStore } = harness({ token: 'revoked', folder: SAVED })
-    files.create.mockRejectedValueOnce(new Error('invalid_grant'))
+  it('refuses a second upload while one is running', async () => {
+    const { service, files } = harness()
+    let release: () => void = () => undefined
+    files.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: { id: 'file-1', name: 'Report.pdf' } })
+        })
+    )
+    const first = service.upload(INPUT, FOLDER_ID)
+    await vi.waitFor(() => expect(files.create).toHaveBeenCalledTimes(1))
 
-    expect(await createDriveService(deps).upload(INPUT)).toEqual({
-      ok: false,
-      reason: 'auth-required'
-    })
-    expect(tokenStore.token).toBeNull()
-    expect(folderStore.folder).toEqual(SAVED)
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+    release()
+    expect(await first).toMatchObject({ ok: true })
+    expect(files.create).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps token and folder and logs on any other error', async () => {
-    const { deps, files, tokenStore, folderStore, logError } = harness({
-      token: 'good',
-      folder: SAVED
-    })
+  it('accepts a new upload once the previous one failed', async () => {
+    const { service, files } = harness()
+    files.create.mockRejectedValueOnce(new Error('socket hang up'))
+    await service.upload(INPUT, FOLDER_ID)
+
+    expect(await service.upload(INPUT, FOLDER_ID)).toMatchObject({ ok: true })
+  })
+
+  it('drops the stored token and asks to reconnect on invalid_grant', async () => {
+    const { service, files, tokenStore } = harness({ token: 'revoked' })
+    files.create.mockRejectedValueOnce(new Error('invalid_grant'))
+
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'auth-required' })
+    expect(tokenStore.token).toBeNull()
+  })
+
+  it('keeps the token and logs on any other error', async () => {
+    const { service, files, tokenStore, logError } = harness()
     const boom = new Error('socket hang up')
     files.create.mockRejectedValueOnce(boom)
 
-    expect(await createDriveService(deps).upload(INPUT)).toEqual({ ok: false, reason: 'failed' })
-    expect(tokenStore.token).toBe('good')
-    expect(folderStore.folder).toEqual(SAVED)
+    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+    expect(tokenStore.token).toBe('refresh-0')
     expect(logError).toHaveBeenCalledWith(boom)
   })
 })
 
 describe('disconnect', () => {
-  it('revokes the token and forgets both token and folder', async () => {
-    const { deps, revoke, tokenStore, folderStore } = harness({ token: 'refresh-0', folder: SAVED })
+  it('revokes the token and forgets it with the recent folders', async () => {
+    const { service, revoke, tokenStore, recentStore } = harness()
+    recentStore.recent = { [FOLDER_ID]: '2026-05-01T10:00:00.000Z' }
 
-    await createDriveService(deps).disconnect()
+    await service.disconnect()
 
     expect(revoke).toHaveBeenCalledWith('refresh-0')
     expect(tokenStore.token).toBeNull()
-    expect(folderStore.folder).toBeNull()
+    expect(recentStore.recent).toEqual({})
   })
 
   it('forgets everything even when the revocation fails', async () => {
-    const { deps, revoke, tokenStore, folderStore, logError } = harness({
-      token: 'refresh-0',
-      folder: SAVED
-    })
+    const { service, revoke, tokenStore, recentStore, logError } = harness()
     revoke.mockRejectedValueOnce(new Error('offline'))
 
-    await createDriveService(deps).disconnect()
+    await service.disconnect()
 
     expect(tokenStore.token).toBeNull()
-    expect(folderStore.folder).toBeNull()
+    expect(recentStore.clear).toHaveBeenCalled()
     expect(logError).toHaveBeenCalledTimes(1)
   })
 })

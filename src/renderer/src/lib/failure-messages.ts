@@ -7,3 +7,7 @@ export const FAILURE_MESSAGES: Readonly<Record<EmlFailureReason, string>> = {
   parse: 'Impossibile leggere questa email.',
   invalid: 'File non valido.'
 }
+
+export const DOC_UNAVAILABLE_MESSAGE =
+  'Per salvare in .doc serve Microsoft Word o LibreOffice. Prova con il formato Word (.docx).'
+export const GENERIC_ERROR_MESSAGE = 'Qualcosa non ha funzionato. Riprova.'

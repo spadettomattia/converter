@@ -13,7 +13,7 @@ export function AppHeader({
   completedStepIds
 }: AppHeaderProps): React.JSX.Element {
   return (
-    <header className="flex items-center justify-between gap-6 bg-surface px-7 py-3.5">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-6 bg-surface pr-[calc(100vw_-_env(titlebar-area-width,100vw)_+_var(--spacing)*7)] pl-7 select-none [-webkit-app-region:drag]">
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 items-center justify-center rounded-[10px] bg-primary text-on-primary">
           <Icon name="mail" size={22} filled />

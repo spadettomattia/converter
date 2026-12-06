@@ -1,5 +1,5 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { app, BrowserWindow, Menu, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, session, shell } from 'electron'
 import { join } from 'node:path'
 import { autoUpdater } from 'electron-updater'
 
@@ -23,6 +23,7 @@ import { registerEmlHandlers } from './ipc/eml-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
+import { syncTitleBarWithTheme, titleBarOverlayFor } from './title-bar'
 import { guardWebContents } from './window-guards'
 import {
   cleanupOldAttachments,
@@ -72,6 +73,9 @@ function createWindow(): void {
     icon: appIcon,
     show: false,
     autoHideMenuBar: true,
+    backgroundColor: titleBarOverlayFor(nativeTheme.shouldUseDarkColors).color,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: titleBarOverlayFor(nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -83,8 +87,10 @@ function createWindow(): void {
   })
 
   mainWindow = window
+  const stopTitleBarSync = syncTitleBarWithTheme(window, nativeTheme)
 
   window.on('closed', () => {
+    stopTitleBarSync()
     if (mainWindow === window) {
       mainWindow = null
     }

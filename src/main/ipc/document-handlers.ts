@@ -1,16 +1,22 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { IPC_CHANNELS, type ExportFailureReason, type ExportResult } from '../../shared/ipc'
 import type { OutputFormat } from '../../shared/output-format'
-import type { ExportInput } from '../services/document/export-document'
 import { safeFileName } from '../services/document/file-name'
 import { FORMAT_INFO } from '../services/document/format-info'
 import { logSafeError } from '../log-error'
+import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
+import { saveAttachmentFiles } from '../services/attachments/save-attachments'
 import type { EmailStore } from '../services/email-store'
 import { electronExportBytes } from './electron-export-bytes'
-import { produceBytes, resolveExportRequest, type ExportBytes } from './export-pipeline'
+import {
+  produceBytes,
+  resolveExportRequest,
+  type ExportBytes,
+  type ResolvedExport
+} from './export-pipeline'
 import { createTrustedSenderCheck, type TrustedSenderConfig } from './trusted-sender'
 
 type SaveDialogOptions = {
@@ -24,6 +30,7 @@ export type ExportHandlerDeps = {
     options: SaveDialogOptions
   ) => Promise<{ readonly canceled: boolean; readonly filePath: string }>
   readonly writeFile: (path: string, data: Uint8Array) => Promise<void>
+  readonly writeNewFile: (path: string, data: Uint8Array) => Promise<void>
   readonly exportBytes: ExportBytes
   readonly documentsDir: string
   readonly logError: (error: unknown) => void
@@ -46,20 +53,29 @@ function dialogOptions(
 }
 
 async function generateAndSave(
-  input: ExportInput,
+  resolved: ResolvedExport,
   path: string,
   deps: ExportHandlerDeps
 ): Promise<ExportResult> {
-  const produced = await produceBytes(input, deps.exportBytes, deps.logError)
+  const produced = await produceBytes(resolved.input, deps.exportBytes, deps.logError)
   if (!produced.ok) {
     return fail(produced.reason)
   }
   try {
     await deps.writeFile(path, produced.bytes)
-    return { ok: true, fileName: basename(path) }
   } catch (error) {
     deps.logError(error)
     return fail('failed')
+  }
+  const fileName = basename(path)
+  const files = prepareAttachmentFiles(resolved.attachments, [fileName])
+  return {
+    ok: true,
+    fileName,
+    attachments: await saveAttachmentFiles(files, dirname(path), {
+      writeNewFile: deps.writeNewFile,
+      logError: deps.logError
+    })
   }
 }
 
@@ -77,7 +93,7 @@ export async function handleExportRequest(
   if (selection.canceled || selection.filePath === '') {
     return fail('cancelled')
   }
-  return generateAndSave(resolved.input, selection.filePath, deps)
+  return generateAndSave(resolved, selection.filePath, deps)
 }
 
 async function handleTrustedExport(
@@ -94,6 +110,7 @@ async function handleTrustedExport(
     showSaveDialog: (options) =>
       dialog.showSaveDialog(window, { ...options, filters: [...options.filters] }),
     writeFile,
+    writeNewFile: (path, data) => writeFile(path, data, { flag: 'wx' }),
     exportBytes: electronExportBytes,
     documentsDir: app.getPath('documents'),
     logError: (error) => logSafeError('Document export failed', error)

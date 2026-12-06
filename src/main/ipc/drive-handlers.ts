@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import {
   IPC_CHANNELS,
+  type DriveAttachmentsResult,
   type DriveConnectResult,
   type DriveCreateFolderResult,
   type DriveFolderListResult,
@@ -14,13 +15,16 @@ import {
 import { DRIVE_FILE_ID_PATTERN, DRIVE_FILE_URL_PREFIX } from '../services/google/config'
 import type { DriveService } from '../services/google/drive-service'
 import type { EmailStore } from '../services/email-store'
+import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
 import {
+  driveAttachmentsRequestSchema,
   driveCreateFolderRequestSchema,
   driveFolderIdSchema,
   driveFolderListRequestSchema
 } from './schemas'
 import {
   documentFileFor,
+  fileAttachmentsOf,
   produceBytes,
   resolveExportRequest,
   type ExportBytes
@@ -46,7 +50,12 @@ const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' 
 
 const openFileSchema = z.object({ fileId: z.string().regex(DRIVE_FILE_ID_PATTERN) })
 
-const fail = (reason: DriveUploadFailureReason): DriveUploadResult => ({ ok: false, reason })
+const fail = (
+  reason: DriveUploadFailureReason
+): { readonly ok: false; readonly reason: DriveUploadFailureReason } => ({
+  ok: false,
+  reason
+})
 
 export async function handleDriveUpload(
   payload: unknown,
@@ -67,7 +76,34 @@ export async function handleDriveUpload(
     return fail(produced.reason)
   }
   const { fileName, mimeType } = documentFileFor(resolved.subject, resolved.format)
-  return service.upload({ fileName, mimeType, bytes: produced.bytes }, folderId.data)
+  return service.upload(
+    { fileName, mimeType, bytes: produced.bytes },
+    folderId.data,
+    prepareAttachmentFiles(resolved.attachments, [])
+  )
+}
+
+export async function handleDriveUploadAttachments(
+  payload: unknown,
+  { store, service }: DriveHandlerDeps
+): Promise<DriveAttachmentsResult> {
+  const request = driveAttachmentsRequestSchema.safeParse(payload)
+  const email = request.success ? store.get(request.data.emailId) : undefined
+  if (!request.success || !email) {
+    return fail('invalid')
+  }
+  const requested = new Set(request.data.attachmentIds)
+  const available = prepareAttachmentFiles(fileAttachmentsOf(email), [])
+  if (![...requested].every((id) => available.some((file) => file.id === id))) {
+    return fail('invalid')
+  }
+  if (!service.isConfigured()) {
+    return fail('not-configured')
+  }
+  return service.uploadAttachments(
+    available.filter((file) => requested.has(file.id)),
+    request.data.folderId
+  )
 }
 
 export function handleDriveListFolders(
@@ -110,6 +146,9 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.driveUpload, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveUpload(payload, config) : fail('invalid')
+  )
+  ipcMain.handle(IPC_CHANNELS.driveUploadAttachments, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveUploadAttachments(payload, config) : fail('invalid')
   )
   ipcMain.handle(IPC_CHANNELS.driveConnect, (event) =>
     isTrusted(event) ? service.connect() : CONNECT_REJECTED

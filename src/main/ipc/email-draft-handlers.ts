@@ -39,7 +39,8 @@ export async function handleEmailDraftRequest(
       {
         subject: resolved.subject,
         document: documentFileFor(resolved.subject, resolved.format),
-        bytes: produced.bytes
+        bytes: produced.bytes,
+        attachments: resolved.attachments
       },
       draft
     )

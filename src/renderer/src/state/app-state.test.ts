@@ -134,7 +134,9 @@ describe('appReducer', () => {
   })
 
   it('sets the step and clears the send result', () => {
-    const state = stateWith({ sendResult: { kind: 'saved', fileName: 'a.pdf' } })
+    const state = stateWith({
+      sendResult: { kind: 'saved', fileName: 'a.pdf', attachments: { saved: 0, failed: [] } }
+    })
 
     const next = expectUntouched({ type: 'step-set', step: 'send' }, state)
 

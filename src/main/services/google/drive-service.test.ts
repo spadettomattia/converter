@@ -473,7 +473,10 @@ describe('upload', () => {
   it('does nothing when Drive is not configured', async () => {
     const { service, startAuthorization } = harness({ configured: false })
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'not-configured' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
     expect(startAuthorization).not.toHaveBeenCalled()
   })
 
@@ -488,14 +491,15 @@ describe('upload', () => {
       }
     })
 
-    const outcome = await service.upload(INPUT, FOLDER_ID)
+    const outcome = await service.upload(INPUT, FOLDER_ID, [])
 
     expect(outcome).toEqual({
       ok: true,
       fileName: 'Report.pdf',
       fileId: 'file-1',
       folderName: 'Archivio',
-      folderId: FOLDER_ID
+      folderId: FOLDER_ID,
+      attachments: { uploaded: 0, failed: [] }
     })
     expect(startAuthorization).not.toHaveBeenCalled()
     expect(files.create.mock.calls[0][0].requestBody.parents).toEqual([FOLDER_ID])
@@ -505,7 +509,10 @@ describe('upload', () => {
   it('asks to authenticate without opening the browser when there is no token', async () => {
     const { service, startAuthorization } = harness({ token: null })
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'auth-required' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
     expect(startAuthorization).not.toHaveBeenCalled()
   })
 
@@ -513,7 +520,7 @@ describe('upload', () => {
     const { service, files, recentStore } = harness()
     files.get.mockRejectedValueOnce(Object.assign(new Error('nf'), { status: 404 }))
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
       ok: false,
       reason: 'folder-unavailable'
     })
@@ -524,7 +531,10 @@ describe('upload', () => {
     const { service, files, tokenStore, logError } = harness()
     files.create.mockRejectedValueOnce(driveError(403, 'insufficientFilePermissions'))
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'access-denied' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
+      ok: false,
+      reason: 'access-denied'
+    })
     expect(tokenStore.token).toBe('refresh-0')
     expect(logError).toHaveBeenCalledTimes(1)
   })
@@ -533,7 +543,7 @@ describe('upload', () => {
     const { service, files } = harness()
     files.create.mockRejectedValueOnce(driveError(403, 'storageQuotaExceeded'))
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({ ok: false, reason: 'failed' })
   })
 
   it('reports folder-unavailable when the target is not a folder', async () => {
@@ -547,7 +557,7 @@ describe('upload', () => {
       }
     })
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
       ok: false,
       reason: 'folder-unavailable'
     })
@@ -563,7 +573,7 @@ describe('upload', () => {
         data: { id: FOLDER_ID, name: 'Sola lettura', mimeType: FOLDER_MIME, capabilities }
       })
 
-      expect(await service.upload(INPUT, FOLDER_ID)).toEqual({
+      expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
         ok: false,
         reason: 'access-denied'
       })
@@ -580,10 +590,10 @@ describe('upload', () => {
           release = () => resolve({ data: { id: 'file-1', name: 'Report.pdf' } })
         })
     )
-    const first = service.upload(INPUT, FOLDER_ID)
+    const first = service.upload(INPUT, FOLDER_ID, [])
     await vi.waitFor(() => expect(files.create).toHaveBeenCalledTimes(1))
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({ ok: false, reason: 'failed' })
     release()
     expect(await first).toMatchObject({ ok: true })
     expect(files.create).toHaveBeenCalledTimes(1)
@@ -592,16 +602,19 @@ describe('upload', () => {
   it('accepts a new upload once the previous one failed', async () => {
     const { service, files } = harness()
     files.create.mockRejectedValueOnce(new Error('socket hang up'))
-    await service.upload(INPUT, FOLDER_ID)
+    await service.upload(INPUT, FOLDER_ID, [])
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toMatchObject({ ok: true })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toMatchObject({ ok: true })
   })
 
   it('drops the stored token and asks to reconnect on invalid_grant', async () => {
     const { service, files, tokenStore } = harness({ token: 'revoked' })
     files.create.mockRejectedValueOnce(new Error('invalid_grant'))
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'auth-required' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
     expect(tokenStore.token).toBeNull()
   })
 
@@ -610,9 +623,199 @@ describe('upload', () => {
     const boom = new Error('socket hang up')
     files.create.mockRejectedValueOnce(boom)
 
-    expect(await service.upload(INPUT, FOLDER_ID)).toEqual({ ok: false, reason: 'failed' })
+    expect(await service.upload(INPUT, FOLDER_ID, [])).toEqual({ ok: false, reason: 'failed' })
     expect(tokenStore.token).toBe('refresh-0')
     expect(logError).toHaveBeenCalledWith(boom)
+  })
+})
+
+const ATTACHMENTS = [
+  { id: 'att-0', fileName: 'fattura.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([1]) },
+  { id: 'att-1', fileName: 'foto.png', mimeType: 'image/png', bytes: new Uint8Array([2]) },
+  { id: 'att-2', fileName: 'dati.csv', mimeType: 'text/csv', bytes: new Uint8Array([3]) }
+]
+
+function uploadableFolder(): { data: unknown } {
+  return {
+    data: {
+      id: FOLDER_ID,
+      name: 'Archivio',
+      mimeType: FOLDER_MIME,
+      capabilities: { canAddChildren: true }
+    }
+  }
+}
+
+describe('upload with attachments', () => {
+  it('uploads the document first and then each attachment into the same folder', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+
+    const outcome = await service.upload(INPUT, FOLDER_ID, ATTACHMENTS)
+
+    expect(outcome).toMatchObject({ ok: true, attachments: { uploaded: 3, failed: [] } })
+    const calls = files.create.mock.calls.map(([params]) => params)
+    expect(calls.map((params) => params.requestBody.name)).toEqual([
+      'Report.pdf',
+      'fattura.pdf',
+      'foto.png',
+      'dati.csv'
+    ])
+    expect(calls.map((params) => params.requestBody.mimeType)).toEqual([
+      'application/pdf',
+      'application/pdf',
+      'image/png',
+      'text/csv'
+    ])
+    for (const params of calls) {
+      expect(params.requestBody.parents).toEqual([FOLDER_ID])
+      expect(params.supportsAllDrives).toBe(true)
+    }
+  })
+
+  it('uploads one file at a time', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+    let running = 0
+    let peak = 0
+    files.create.mockImplementation(async ({ requestBody }: CreateParams) => {
+      running += 1
+      peak = Math.max(peak, running)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      running -= 1
+      return { data: { id: `id-${requestBody.name}`, name: requestBody.name } }
+    })
+
+    await service.upload(INPUT, FOLDER_ID, ATTACHMENTS)
+
+    expect(peak).toBe(1)
+  })
+
+  it('reports the attachments that failed without failing the upload', async () => {
+    const { service, files, logError, recentStore } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+    files.create
+      .mockResolvedValueOnce({ data: { id: 'doc', name: 'Report.pdf' } })
+      .mockResolvedValueOnce({ data: { id: 'a0', name: 'fattura.pdf' } })
+      .mockRejectedValueOnce(new Error('socket hang up'))
+      .mockResolvedValueOnce({ data: { id: 'a2', name: 'dati.csv' } })
+
+    const outcome = await service.upload(INPUT, FOLDER_ID, ATTACHMENTS)
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      fileId: 'doc',
+      attachments: { uploaded: 2, failed: [{ id: 'att-1', filename: 'foto.png' }] }
+    })
+    expect(logError).toHaveBeenCalledTimes(1)
+    expect(recentStore.touch).toHaveBeenCalledWith(FOLDER_ID)
+  })
+
+  it('does not upload attachments when the document fails', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+    files.create.mockRejectedValueOnce(new Error('socket hang up'))
+
+    expect(await service.upload(INPUT, FOLDER_ID, ATTACHMENTS)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(files.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts an attachment without a file id as failed', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+    files.create
+      .mockResolvedValueOnce({ data: { id: 'doc', name: 'Report.pdf' } })
+      .mockResolvedValueOnce({ data: {} })
+
+    const outcome = await service.upload(INPUT, FOLDER_ID, ATTACHMENTS.slice(0, 1))
+
+    expect(outcome).toMatchObject({
+      attachments: { uploaded: 0, failed: [{ id: 'att-0', filename: 'fattura.pdf' }] }
+    })
+  })
+})
+
+describe('uploadAttachments', () => {
+  it('uploads only the given files into the folder', async () => {
+    const { service, files, recentStore } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+
+    const outcome = await service.uploadAttachments(ATTACHMENTS.slice(1), FOLDER_ID)
+
+    expect(outcome).toEqual({ ok: true, uploaded: 2, failed: [] })
+    expect(files.create.mock.calls.map(([params]) => params.requestBody.name)).toEqual([
+      'foto.png',
+      'dati.csv'
+    ])
+    expect(recentStore.touch).toHaveBeenCalledWith(FOLDER_ID)
+  })
+
+  it('reports the files that fail again', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce(uploadableFolder())
+    files.create.mockRejectedValueOnce(new Error('socket hang up'))
+
+    expect(await service.uploadAttachments(ATTACHMENTS.slice(0, 2), FOLDER_ID)).toEqual({
+      ok: true,
+      uploaded: 1,
+      failed: [{ id: 'att-0', filename: 'fattura.pdf' }]
+    })
+  })
+
+  it('does nothing when Drive is not configured', async () => {
+    const { service, files } = harness({ configured: false })
+
+    expect(await service.uploadAttachments(ATTACHMENTS, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
+    expect(files.create).not.toHaveBeenCalled()
+  })
+
+  it('asks to reconnect without a token', async () => {
+    const { service } = harness({ token: null })
+
+    expect(await service.uploadAttachments(ATTACHMENTS, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+  })
+
+  it('refuses a folder that does not accept children', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce({
+      data: { id: FOLDER_ID, name: 'x', mimeType: FOLDER_MIME, capabilities: {} }
+    })
+
+    expect(await service.uploadAttachments(ATTACHMENTS, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'access-denied'
+    })
+    expect(files.create).not.toHaveBeenCalled()
+  })
+
+  it('shares the in-flight guard with the document upload', async () => {
+    const { service, files } = harness()
+    let release: () => void = () => undefined
+    files.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ data: { id: 'file-1', name: 'Report.pdf' } })
+        })
+    )
+    const first = service.upload(INPUT, FOLDER_ID, [])
+    await vi.waitFor(() => expect(files.create).toHaveBeenCalledTimes(1))
+
+    expect(await service.uploadAttachments(ATTACHMENTS, FOLDER_ID)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    release()
+    await first
+    expect(files.create).toHaveBeenCalledTimes(1)
   })
 })
 

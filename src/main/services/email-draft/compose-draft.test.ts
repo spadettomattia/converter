@@ -1,18 +1,23 @@
 import PostalMime from 'postal-mime'
 import { describe, expect, it } from 'vitest'
 
+import type { AttachmentFile } from '../attachments/attachment-files'
 import { composeDraftMessage } from './compose-draft'
 
 const PDF_BYTES = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x00, 0xff, 0x10])
 
-async function composeAndParse(subject: string): Promise<{
+async function composeAndParse(
+  subject: string,
+  attachments: ReadonlyArray<AttachmentFile> = []
+): Promise<{
   readonly raw: string
   readonly parsed: Awaited<ReturnType<typeof PostalMime.parse>>
 }> {
   const message = await composeDraftMessage({
     subject,
     document: { fileName: 'Relazione città.pdf', mimeType: 'application/pdf' },
-    bytes: PDF_BYTES
+    bytes: PDF_BYTES,
+    attachments
   })
   const raw = message.toString('utf8')
   return { raw, parsed: await PostalMime.parse(raw) }
@@ -56,5 +61,22 @@ describe('composeDraftMessage', () => {
     expect(attachment.mimeType).toBe('application/pdf')
     expect(attachment.disposition).toBe('attachment')
     expect(new Uint8Array(attachment.content as ArrayBuffer)).toEqual(PDF_BYTES)
+  })
+
+  it('attaches the original files after the document with their names and types', async () => {
+    const original = new Uint8Array([0, 1, 2, 255])
+    const { parsed } = await composeAndParse('Report', [
+      { id: 'att-0', fileName: 'Foto città.png', mimeType: 'image/png', bytes: original },
+      { id: 'att-1', fileName: 'dati.csv', mimeType: 'text/csv', bytes: new Uint8Array([97]) }
+    ])
+
+    expect(parsed.attachments.map((item) => item.filename)).toEqual([
+      'Relazione città.pdf',
+      'Foto città.png',
+      'dati.csv'
+    ])
+    expect(parsed.attachments[1].mimeType).toBe('image/png')
+    expect(new Uint8Array(parsed.attachments[1].content as ArrayBuffer)).toEqual(original)
+    expect(parsed.attachments[2].mimeType).toBe('text/csv')
   })
 })

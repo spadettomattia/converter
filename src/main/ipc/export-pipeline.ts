@@ -1,9 +1,11 @@
+import { isFileAttachment } from '../../shared/attachments'
 import type { OutputFormat } from '../../shared/output-format'
 import { DocConverterUnavailableError } from '../services/document/doc'
 import type { ExportInput } from '../services/document/export-document'
 import { safeFileName } from '../services/document/file-name'
 import { FORMAT_INFO, type DocumentFile } from '../services/document/format-info'
 import type { EmailStore } from '../services/email-store'
+import type { ParsedAttachment, ParsedEmail } from '../services/eml-parser'
 import { exportRequestSchema } from './schemas'
 
 export type ExportBytes = (input: ExportInput) => Promise<Uint8Array>
@@ -12,6 +14,7 @@ export type ResolvedExport = {
   readonly input: ExportInput
   readonly subject: string
   readonly format: OutputFormat
+  readonly attachments: ReadonlyArray<ParsedAttachment>
 }
 
 export type BytesFailureReason = 'doc-unavailable' | 'failed'
@@ -19,6 +22,10 @@ export type BytesFailureReason = 'doc-unavailable' | 'failed'
 export type BytesOutcome =
   | { readonly ok: true; readonly bytes: Uint8Array }
   | { readonly ok: false; readonly reason: BytesFailureReason }
+
+export function fileAttachmentsOf(email: ParsedEmail): ReadonlyArray<ParsedAttachment> {
+  return email.attachments.filter(({ meta }) => isFileAttachment(meta))
+}
 
 export function resolveExportRequest(payload: unknown, store: EmailStore): ResolvedExport | null {
   const request = exportRequestSchema.safeParse(payload)
@@ -30,6 +37,7 @@ export function resolveExportRequest(payload: unknown, store: EmailStore): Resol
   return {
     format,
     subject: email.document.subject,
+    attachments: includeAttachments ? fileAttachmentsOf(email) : [],
     input: {
       tree: content,
       format,

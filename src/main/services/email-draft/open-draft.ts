@@ -1,7 +1,9 @@
 import { basename, extname, join } from 'node:path'
 
 import type { EmailDraftMode } from '../../../shared/ipc'
+import { prepareAttachmentFiles, type AttachmentFile } from '../attachments/attachment-files'
 import type { DocumentFile } from '../document/format-info'
+import type { ParsedAttachment } from '../eml-parser'
 import { composeDraftMessage } from './compose-draft'
 import { mailtoUrl } from './mailto-url'
 
@@ -36,41 +38,55 @@ export type DraftInput = {
   readonly subject: string
   readonly document: DocumentFile
   readonly bytes: Uint8Array
+  readonly attachments: ReadonlyArray<ParsedAttachment>
 }
 
 async function openMailtoFallback(
   subject: string,
-  documentPath: string,
+  folder: string,
+  document: DocumentFile,
   bytes: Uint8Array,
+  files: ReadonlyArray<AttachmentFile>,
   deps: DraftDeps
 ): Promise<EmailDraftMode> {
+  const documentPath = join(folder, document.fileName)
   await deps.fs.writeFile(documentPath, bytes)
+  for (const file of files) {
+    await deps.fs.writeFile(join(folder, file.fileName), file.bytes)
+  }
   await deps.openExternal(mailtoUrl(subject))
   deps.showItemInFolder(documentPath)
   return 'mailto'
 }
 
 export async function openEmailDraft(
-  { subject, document, bytes }: DraftInput,
+  { subject, document, bytes, attachments }: DraftInput,
   deps: DraftDeps
 ): Promise<EmailDraftMode> {
   const title = subject.trim() === '' ? FALLBACK_SUBJECT : subject
   const folder = join(deps.draftsRoot, deps.newId())
-  const emlPath = join(folder, `${basename(document.fileName, extname(document.fileName))}.eml`)
+  const emlName = `${basename(document.fileName, extname(document.fileName))}.eml`
+  const emlPath = join(folder, emlName)
+  const files = prepareAttachmentFiles(attachments, [document.fileName, emlName])
 
   await deps.fs.mkdir(folder, { recursive: true })
-  await deps.fs.writeFile(emlPath, await composeDraftMessage({ subject: title, document, bytes }))
+  await deps.fs.writeFile(
+    emlPath,
+    await composeDraftMessage({ subject: title, document, bytes, attachments: files })
+  )
 
   const openError = await deps.openPath(emlPath)
   if (openError === '') {
     return 'draft'
   }
   deps.logError(new Error(`Opening the email draft failed: ${openError}`))
-  return openMailtoFallback(title, join(folder, document.fileName), bytes, deps)
+  return openMailtoFallback(title, folder, document, bytes, files, deps)
 }
 
-async function removeIfStale(name: string, deps: DraftDeps): Promise<void> {
-  const path = join(deps.draftsRoot, name)
+export type CleanupDeps = Pick<DraftDeps, 'now' | 'fs' | 'logError'>
+
+async function removeIfStale(root: string, name: string, deps: CleanupDeps): Promise<void> {
+  const path = join(root, name)
   try {
     const { mtimeMs } = await deps.fs.stat(path)
     if (deps.now() - mtimeMs > DRAFT_RETENTION_MS) {
@@ -85,15 +101,19 @@ function isMissingEntry(error: unknown): boolean {
   return (error as { readonly code?: unknown } | null)?.code === MISSING_ENTRY_CODE
 }
 
-export async function cleanupOldDrafts(deps: DraftDeps): Promise<void> {
+export async function cleanupStaleEntries(root: string, deps: CleanupDeps): Promise<void> {
   let names: string[]
   try {
-    names = await deps.fs.readdir(deps.draftsRoot)
+    names = await deps.fs.readdir(root)
   } catch (error) {
     if (!isMissingEntry(error)) {
       deps.logError(error)
     }
     return
   }
-  await Promise.all(names.map((name) => removeIfStale(name, deps)))
+  await Promise.all(names.map((name) => removeIfStale(root, name, deps)))
+}
+
+export function cleanupOldDrafts(deps: DraftDeps): Promise<void> {
+  return cleanupStaleEntries(deps.draftsRoot, deps)
 }

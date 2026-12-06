@@ -10,8 +10,10 @@ import {
   createAppDriveService,
   createAppEmlFolderService,
   createDraftDeps,
+  createOpenAttachmentDeps,
   removeLegacyDriveFolderFile
 } from './composition-root'
+import { registerAttachmentHandlers } from './ipc/attachment-handlers'
 import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerDriveHandlers } from './ipc/drive-handlers'
 import { electronExportBytes } from './ipc/electron-export-bytes'
@@ -22,6 +24,10 @@ import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
 import { guardWebContents } from './window-guards'
+import {
+  cleanupOldAttachments,
+  removeAttachmentsRoot
+} from './services/attachments/open-attachment'
 import { cleanupOldDrafts } from './services/email-draft/open-draft'
 import { createEmailStore } from './services/email-store'
 import { IPC_CHANNELS } from '../shared/ipc'
@@ -123,6 +129,13 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
+  const attachmentDeps = createOpenAttachmentDeps()
+  registerAttachmentHandlers({
+    store,
+    open: attachmentDeps,
+    rendererDevUrl,
+    rendererFilePath
+  })
   registerUpdateHandlers({ service: updateService, rendererDevUrl, rendererFilePath })
   registerDriveHandlers({
     store,
@@ -138,6 +151,9 @@ app.whenReady().then(() => {
       logSafeError('Draft cleanup failed', error)
     )
   void cleanupDrafts()
+  void cleanupOldAttachments(attachmentDeps).catch((error: unknown) =>
+    logSafeError('Attachment cleanup failed', error)
+  )
   void runBestEffort(removeLegacyDriveFolderFile, LEGACY_CLEANUP_TIMEOUT_MS)
 
   let quitCleanupStarted = false
@@ -148,7 +164,11 @@ app.whenReady().then(() => {
     quitCleanupStarted = true
     updateService.stop()
     event.preventDefault()
-    void runBestEffort(cleanupDrafts, QUIT_CLEANUP_TIMEOUT_MS).finally(() => app.quit())
+    void runBestEffort(
+      () =>
+        Promise.all([cleanupDrafts(), removeAttachmentsRoot(attachmentDeps)]).then(() => undefined),
+      QUIT_CLEANUP_TIMEOUT_MS
+    ).finally(() => app.quit())
   })
 
   createWindow()

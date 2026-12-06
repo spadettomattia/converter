@@ -8,6 +8,7 @@ type BannerProps = Omit<React.ComponentProps<'div'>, 'children'> & {
   variant?: 'error' | 'info'
   icon?: string
   actionLabel?: string
+  actionDisabled?: boolean
   onAction?: () => void
   children: React.ReactNode
 }
@@ -18,6 +19,7 @@ function Banner({
   variant = 'error',
   icon,
   actionLabel,
+  actionDisabled,
   onAction,
   className,
   children,
@@ -40,7 +42,13 @@ function Banner({
       <Icon name={icon ?? DEFAULT_ICONS[variant]} size={24} filled />
       <div className="min-w-0 flex-1 leading-normal">{children}</div>
       {actionLabel && (
-        <Button variant="text" size="sm" className="text-current" onClick={onAction}>
+        <Button
+          variant="text"
+          size="sm"
+          className="text-current"
+          disabled={actionDisabled}
+          onClick={onAction}
+        >
           {actionLabel}
         </Button>
       )}

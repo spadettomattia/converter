@@ -17,6 +17,8 @@ export const IPC_CHANNELS = {
   driveCancelAuth: 'drive:cancel-auth',
   driveDisconnect: 'drive:disconnect',
   driveOpenFile: 'drive:open-file',
+  driveUploadAttachments: 'drive:upload-attachments',
+  openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
   useDownloadsFolder: 'eml:use-downloads',
@@ -66,8 +68,13 @@ export type ExportRequest = {
 
 export type ExportFailureReason = 'cancelled' | 'invalid' | 'doc-unavailable' | 'failed'
 
+export type SavedAttachments = {
+  readonly saved: number
+  readonly failed: ReadonlyArray<string>
+}
+
 export type ExportResult =
-  | { readonly ok: true; readonly fileName: string }
+  | { readonly ok: true; readonly fileName: string; readonly attachments: SavedAttachments }
   | { readonly ok: false; readonly reason: ExportFailureReason }
 
 export type EmailDraftMode = 'draft' | 'mailto'
@@ -140,6 +147,16 @@ export type DriveCreateFolderResult =
 
 export type DriveUploadRequest = ExportRequest & { readonly folderId: string }
 
+export type DriveAttachmentFailure = {
+  readonly id: string
+  readonly filename: string
+}
+
+export type DriveAttachmentsOutcome = {
+  readonly uploaded: number
+  readonly failed: ReadonlyArray<DriveAttachmentFailure>
+}
+
 export type DriveUploadResult =
   | {
       readonly ok: true
@@ -147,8 +164,28 @@ export type DriveUploadResult =
       readonly fileId: string
       readonly folderName: string
       readonly folderId: string
+      readonly attachments: DriveAttachmentsOutcome
     }
   | { readonly ok: false; readonly reason: DriveUploadFailureReason }
+
+export type DriveAttachmentsRequest = {
+  readonly emailId: string
+  readonly folderId: string
+  readonly attachmentIds: ReadonlyArray<string>
+}
+
+export type DriveAttachmentsResult =
+  | ({ readonly ok: true } & DriveAttachmentsOutcome)
+  | { readonly ok: false; readonly reason: DriveUploadFailureReason }
+
+export type OpenAttachmentRequest = {
+  readonly emailId: string
+  readonly attachmentId: string
+}
+
+export type OpenAttachmentResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'blocked' | 'not-found' | 'failed' }
 
 export type DriveOpenFileRequest = {
   readonly fileId: string

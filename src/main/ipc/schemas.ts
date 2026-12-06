@@ -2,12 +2,16 @@ import { z } from 'zod'
 
 import type { DocAttrs, DocMark, DocNode } from '../../shared/document'
 import type {
+  DriveAttachmentsRequest,
   DriveCreateFolderRequest,
   DriveFolderListRequest,
   EmlFileEntry,
-  ExportRequest
+  ExportRequest,
+  OpenAttachmentRequest
 } from '../../shared/ipc'
 import {
+  MAX_ATTACHMENT_ID_LENGTH,
+  MAX_ATTACHMENT_IDS_PER_REQUEST,
   MAX_DOC_ATTR_LENGTH,
   MAX_DOC_MARKS_PER_NODE,
   MAX_DOC_TEXT_LENGTH,
@@ -138,4 +142,17 @@ export const driveFolderListRequestSchema: z.ZodType<DriveFolderListRequest> = z
 export const driveCreateFolderRequestSchema: z.ZodType<DriveCreateFolderRequest> = z.object({
   parentId: driveParentIdSchema,
   name: driveFolderNameSchema
+})
+
+const attachmentIdSchema = z.string().min(1).max(MAX_ATTACHMENT_ID_LENGTH)
+
+export const driveAttachmentsRequestSchema: z.ZodType<DriveAttachmentsRequest> = z.object({
+  emailId: z.uuid(),
+  folderId: driveFolderIdSchema,
+  attachmentIds: z.array(attachmentIdSchema).min(1).max(MAX_ATTACHMENT_IDS_PER_REQUEST)
+})
+
+export const openAttachmentRequestSchema: z.ZodType<OpenAttachmentRequest> = z.object({
+  emailId: z.uuid(),
+  attachmentId: attachmentIdSchema
 })

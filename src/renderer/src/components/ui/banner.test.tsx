@@ -36,4 +36,19 @@ describe('Banner', () => {
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
+
+  it('disables the action while it is busy', async () => {
+    const user = userEvent.setup()
+    const onAction = vi.fn()
+    render(
+      <Banner actionLabel="Riprova" actionDisabled onAction={onAction}>
+        Errore
+      </Banner>
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Riprova' }))
+
+    expect(screen.getByRole('button', { name: 'Riprova' })).toBeDisabled()
+    expect(onAction).not.toHaveBeenCalled()
+  })
 })

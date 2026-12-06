@@ -1,4 +1,6 @@
 import type {
+  DriveAttachmentsRequest,
+  DriveAttachmentsResult,
   DriveConnectResult,
   DriveCreateFolderRequest,
   DriveCreateFolderResult,
@@ -14,7 +16,9 @@ import type {
   EmlFolderListing,
   EmlParseResult,
   ExportRequest,
-  ExportResult
+  ExportResult,
+  OpenAttachmentRequest,
+  OpenAttachmentResult
 } from './ipc'
 import type { UpdateReadyInfo, UpdateState } from './update'
 
@@ -37,6 +41,8 @@ export interface RendererApi {
   cancelDriveAuth(): Promise<void>
   disconnectDrive(): Promise<void>
   openDriveFile(request: DriveOpenFileRequest): Promise<void>
+  uploadAttachmentsToDrive(request: DriveAttachmentsRequest): Promise<DriveAttachmentsResult>
+  openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void

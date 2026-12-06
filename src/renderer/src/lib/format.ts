@@ -1,3 +1,4 @@
+import { isFileAttachment } from '@shared/attachments'
 import type { AttachmentMeta, EmailAddress } from '@shared/email'
 
 const shortDateFormat = new Intl.DateTimeFormat('it-IT', {
@@ -25,16 +26,30 @@ export function formatDateTime(iso: string | null): string | null {
   return iso ? dateTimeFormat.format(new Date(iso)) : null
 }
 
-export function countListedAttachments(attachments: ReadonlyArray<AttachmentMeta>): number {
-  return attachments.filter((attachment) => !attachment.inline && !attachment.embedded).length
+export function countFileAttachments(attachments: ReadonlyArray<AttachmentMeta>): number {
+  return attachments.filter(isFileAttachment).length
 }
 
 export function describeAttachmentCount(attachments: ReadonlyArray<AttachmentMeta>): string {
-  const count = countListedAttachments(attachments)
-  if (count === 0) {
-    return 'nessun allegato'
-  }
+  const count = countFileAttachments(attachments)
+  return count === 0 ? 'nessun allegato' : formatAttachmentCount(count)
+}
+
+export function formatAttachmentCount(count: number): string {
   return count === 1 ? '1 allegato' : `${count} allegati`
+}
+
+const ELLIPSIS = '…'
+const TAIL_LENGTH = 10
+
+export function truncateMiddle(text: string, maxLength: number): string {
+  const characters = Array.from(text)
+  if (characters.length <= maxLength) {
+    return text
+  }
+  const tail = Math.min(TAIL_LENGTH, Math.floor((maxLength - 1) / 2))
+  const head = maxLength - tail - 1
+  return `${characters.slice(0, head).join('')}${ELLIPSIS}${characters.slice(-tail).join('')}`
 }
 
 export function formatAddress({ name, address }: EmailAddress): string {

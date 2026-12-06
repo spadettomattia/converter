@@ -23,6 +23,7 @@ import {
   handleDriveListFolders,
   handleDriveOpenFile,
   handleDriveUpload,
+  handleDriveUploadAttachments,
   registerDriveHandlers,
   type DriveHandlerDeps
 } from './drive-handlers'
@@ -40,7 +41,16 @@ const FOLDER = {
   modifiedTime: null
 }
 
-function parsedEmail(subject: string): ParsedEmail {
+const EMPTY_ATTACHMENTS = { uploaded: 0, failed: [] }
+
+function fileAttachment(id: string, filename: string, byte: number, inline = false): never {
+  return {
+    meta: { id, filename, mimeType: 'application/pdf', size: 1, inline, embedded: false },
+    content: new Uint8Array([byte])
+  } as never
+}
+
+function parsedEmail(subject: string, attachments: ParsedEmail['attachments'] = []): ParsedEmail {
   return {
     document: {
       subject,
@@ -54,7 +64,7 @@ function parsedEmail(subject: string): ParsedEmail {
       attachedImages: [],
       hasBlockedRemoteImages: false
     },
-    attachments: []
+    attachments
   }
 }
 
@@ -69,7 +79,13 @@ type Harness = {
 
 function setup(configured = true): Harness {
   const store = createEmailStore()
-  const emailId = store.add(parsedEmail('Report: Q3'))
+  const emailId = store.add(
+    parsedEmail('Report: Q3', [
+      fileAttachment('att-0', 'fattura.pdf', 1),
+      fileAttachment('att-1', 'logo.pdf', 2, true),
+      fileAttachment('att-2', 'fattura.PDF', 3)
+    ])
+  )
   const service = {
     isConfigured: vi.fn(() => configured),
     connect: vi.fn(async () => ({ ok: true })),
@@ -82,8 +98,10 @@ function setup(configured = true): Harness {
       fileName: 'Report Q3.pdf',
       fileId: 'file-1',
       folderName: 'Archivio',
-      folderId: KNOWN_FOLDER_ID
+      folderId: KNOWN_FOLDER_ID,
+      attachments: { uploaded: 0, failed: [] }
     })),
+    uploadAttachments: vi.fn(async () => ({ ok: true, uploaded: 1, failed: [] })),
     cancelAuth: vi.fn(),
     disconnect: vi.fn(async () => undefined)
   }
@@ -161,7 +179,8 @@ describe('handleDriveUpload', () => {
       fileName: 'Report Q3.pdf',
       fileId: 'file-1',
       folderName: 'Archivio',
-      folderId: KNOWN_FOLDER_ID
+      folderId: KNOWN_FOLDER_ID,
+      attachments: EMPTY_ATTACHMENTS
     })
     expect(service.upload).toHaveBeenCalledWith(
       {
@@ -169,8 +188,45 @@ describe('handleDriveUpload', () => {
         mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         bytes: new Uint8Array([4, 2])
       },
-      KNOWN_FOLDER_ID
+      KNOWN_FOLDER_ID,
+      []
     )
+  })
+
+  it('passes the original file attachments with their names when the switch is on', async () => {
+    const { deps, emailId, service } = setup()
+
+    await handleDriveUpload({ ...(payload(emailId) as object), includeAttachments: true }, deps)
+
+    expect(service.upload.mock.calls[0][2]).toEqual([
+      {
+        id: 'att-0',
+        fileName: 'fattura.pdf',
+        mimeType: 'application/pdf',
+        bytes: new Uint8Array([1])
+      },
+      {
+        id: 'att-2',
+        fileName: 'fattura (1).PDF',
+        mimeType: 'application/pdf',
+        bytes: new Uint8Array([3])
+      }
+    ])
+  })
+
+  it('forwards the attachment outcome of the service', async () => {
+    const { deps, emailId, service } = setup()
+    const attachments = { uploaded: 1, failed: [{ id: 'att-2', filename: 'fattura (1).PDF' }] }
+    service.upload.mockResolvedValueOnce({
+      ok: true,
+      fileName: 'a.pdf',
+      fileId: 'f',
+      folderName: 'x',
+      folderId: KNOWN_FOLDER_ID,
+      attachments
+    })
+
+    expect(await handleDriveUpload(payload(emailId), deps)).toMatchObject({ attachments })
   })
 
   it('forwards a service failure reason', async () => {
@@ -212,6 +268,103 @@ describe('handleDriveUpload', () => {
       reason: 'doc-unavailable'
     })
     expect(service.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDriveUploadAttachments', () => {
+  function retry(
+    emailId: string,
+    attachmentIds: unknown,
+    folderId: unknown = KNOWN_FOLDER_ID
+  ): unknown {
+    return { emailId, folderId, attachmentIds }
+  }
+
+  it('uploads only the requested file attachments with their stable names', async () => {
+    const { deps, emailId, service } = setup()
+
+    const result = await handleDriveUploadAttachments(retry(emailId, ['att-2']), deps)
+
+    expect(result).toEqual({ ok: true, uploaded: 1, failed: [] })
+    expect(service.uploadAttachments).toHaveBeenCalledWith(
+      [
+        {
+          id: 'att-2',
+          fileName: 'fattura (1).PDF',
+          mimeType: 'application/pdf',
+          bytes: new Uint8Array([3])
+        }
+      ],
+      KNOWN_FOLDER_ID
+    )
+  })
+
+  it('ignores duplicated ids', async () => {
+    const { deps, emailId, service } = setup()
+
+    await handleDriveUploadAttachments(retry(emailId, ['att-0', 'att-0']), deps)
+
+    expect(service.uploadAttachments.mock.calls[0][0]).toHaveLength(1)
+  })
+
+  it.each([
+    ['an unknown attachment id', ['att-9']],
+    ['an inline attachment id', ['att-1']],
+    ['a mix of valid and foreign ids', ['att-0', 'att-9']],
+    ['no ids', []],
+    ['a non array', 'att-0']
+  ])('rejects %s', async (_label, ids) => {
+    const { deps, emailId, service } = setup()
+
+    expect(await handleDriveUploadAttachments(retry(emailId, ids), deps)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(service.uploadAttachments).not.toHaveBeenCalled()
+  })
+
+  it('rejects an email id that does not exist', async () => {
+    const { deps, service } = setup()
+
+    expect(
+      await handleDriveUploadAttachments(
+        retry('5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11', ['att-0']),
+        deps
+      )
+    ).toEqual({ ok: false, reason: 'invalid' })
+    expect(service.uploadAttachments).not.toHaveBeenCalled()
+  })
+
+  it.each([null, 'short', '../../etc/passwd/xxxx', 42])(
+    'rejects the folder id %j',
+    async (folderId) => {
+      const { deps, emailId, service } = setup()
+
+      expect(await handleDriveUploadAttachments(retry(emailId, ['att-0'], folderId), deps)).toEqual(
+        { ok: false, reason: 'invalid' }
+      )
+      expect(service.uploadAttachments).not.toHaveBeenCalled()
+    }
+  )
+
+  it('answers not-configured without calling the service', async () => {
+    const { deps, emailId, service } = setup(false)
+
+    expect(await handleDriveUploadAttachments(retry(emailId, ['att-0']), deps)).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
+    expect(service.uploadAttachments).not.toHaveBeenCalled()
+  })
+
+  it('forwards a service failure reason', async () => {
+    const { deps, emailId, service } = setup()
+    service.uploadAttachments.mockResolvedValueOnce({ ok: false, reason: 'failed' })
+
+    expect(await handleDriveUploadAttachments(retry(emailId, ['att-0']), deps)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
   })
 })
 
@@ -359,6 +512,13 @@ describe('registerDriveHandlers', () => {
       ok: false,
       reason: 'invalid'
     })
+    expect(
+      await handlerFor(IPC_CHANNELS.driveUploadAttachments)(evil, {
+        emailId,
+        folderId: KNOWN_FOLDER_ID,
+        attachmentIds: ['att-0']
+      })
+    ).toEqual({ ok: false, reason: 'invalid' })
     await handlerFor(IPC_CHANNELS.driveCancelAuth)(evil)
     await handlerFor(IPC_CHANNELS.driveDisconnect)(evil)
     await handlerFor(IPC_CHANNELS.driveOpenFile)(evil, { fileId: '1AbC_dEf-123456' })
@@ -369,6 +529,7 @@ describe('registerDriveHandlers', () => {
     expect(service.listFolders).not.toHaveBeenCalled()
     expect(service.createFolder).not.toHaveBeenCalled()
     expect(service.upload).not.toHaveBeenCalled()
+    expect(service.uploadAttachments).not.toHaveBeenCalled()
     expect(service.cancelAuth).not.toHaveBeenCalled()
     expect(service.disconnect).not.toHaveBeenCalled()
     expect(openExternal).not.toHaveBeenCalled()
@@ -397,6 +558,13 @@ describe('registerDriveHandlers', () => {
     expect(await handlerFor(IPC_CHANNELS.driveUpload)(trusted, payload(emailId))).toMatchObject({
       ok: true
     })
+    expect(
+      await handlerFor(IPC_CHANNELS.driveUploadAttachments)(trusted, {
+        emailId,
+        folderId: KNOWN_FOLDER_ID,
+        attachmentIds: ['att-0']
+      })
+    ).toEqual({ ok: true, uploaded: 1, failed: [] })
     await handlerFor(IPC_CHANNELS.driveCancelAuth)(trusted)
     await handlerFor(IPC_CHANNELS.driveDisconnect)(trusted)
     await handlerFor(IPC_CHANNELS.driveOpenFile)(trusted, { fileId: '1AbC_dEf-123456' })

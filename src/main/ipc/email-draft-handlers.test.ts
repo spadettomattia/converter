@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import PostalMime from 'postal-mime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electronMock = vi.hoisted(() => ({
@@ -27,7 +28,7 @@ import {
 const ROOT = join('C:', 'Temp', 'eml-converter-drafts')
 const RENDERER_FILE = join('C:', 'app', 'out', 'renderer', 'index.html')
 
-function parsedEmail(subject: string): ParsedEmail {
+function parsedEmail(subject: string, attachments: ParsedEmail['attachments']): ParsedEmail {
   return {
     document: {
       subject,
@@ -41,11 +42,14 @@ function parsedEmail(subject: string): ParsedEmail {
       attachedImages: [],
       hasBlockedRemoteImages: false
     },
-    attachments: []
+    attachments
   }
 }
 
-function setup(subject = 'Report: Q3'): {
+function setup(
+  subject = 'Report: Q3',
+  attachments: ParsedEmail['attachments'] = []
+): {
   readonly emailId: string
   readonly deps: EmailDraftHandlerDeps
   readonly exportBytes: ReturnType<typeof vi.fn>
@@ -54,7 +58,7 @@ function setup(subject = 'Report: Q3'): {
   readonly logError: ReturnType<typeof vi.fn>
 } {
   const store = createEmailStore()
-  const emailId = store.add(parsedEmail(subject))
+  const emailId = store.add(parsedEmail(subject, attachments))
   const exportBytes = vi.fn(async () => new Uint8Array([7, 7]))
   const openPath = vi.fn(async () => '')
   const openExternal = vi.fn(async () => undefined)
@@ -85,12 +89,12 @@ function setup(subject = 'Report: Q3'): {
   }
 }
 
-function payload(emailId: string, format = 'pdf'): unknown {
+function payload(emailId: string, format = 'pdf', includeAttachments = false): unknown {
   return {
     emailId,
     format,
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
-    includeAttachments: false
+    includeAttachments
   }
 }
 
@@ -134,6 +138,43 @@ describe('handleEmailDraftRequest', () => {
 
     expect(result).toEqual({ ok: true, mode: 'mailto' })
     expect(openExternal).toHaveBeenCalledWith(`mailto:?subject=${encodeURIComponent('Report: Q3')}`)
+  })
+
+  it('attaches the file attachments only when the switch is on', async () => {
+    const attachments: ParsedEmail['attachments'] = [
+      {
+        meta: {
+          id: 'att-0',
+          filename: 'fattura.pdf',
+          mimeType: 'application/pdf',
+          size: 2,
+          inline: false,
+          embedded: false
+        },
+        content: new Uint8Array([4, 5])
+      },
+      {
+        meta: {
+          id: 'att-1',
+          filename: 'logo.png',
+          mimeType: 'image/png',
+          size: 2,
+          inline: true,
+          embedded: false
+        },
+        content: new Uint8Array([6])
+      }
+    ]
+    const names = async (include: boolean): Promise<string[]> => {
+      const { deps, emailId } = setup('Report: Q3', attachments)
+      await handleEmailDraftRequest(payload(emailId, 'pdf', include), deps)
+      const written = vi.mocked(deps.draft.fs.writeFile).mock.calls[0][1]
+      const parsed = await PostalMime.parse(Buffer.from(written))
+      return parsed.attachments.map((item) => item.filename ?? '')
+    }
+
+    expect(await names(true)).toEqual(['Report Q3.pdf', 'fattura.pdf'])
+    expect(await names(false)).toEqual(['Report Q3.pdf'])
   })
 
   it('maps the unavailable converter to doc-unavailable', async () => {

@@ -1,7 +1,13 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { EmailDocument } from '@shared/email'
-import type { EmailDraftMode, EmlFailureReason, EmlParseResult } from '@shared/ipc'
+import type {
+  DriveAttachmentsOutcome,
+  EmailDraftMode,
+  EmlFailureReason,
+  EmlParseResult,
+  SavedAttachments
+} from '@shared/ipc'
 import type { OutputFormat } from '@shared/output-format'
 
 export type StepId = 'choose' | 'edit' | 'send'
@@ -12,13 +18,19 @@ export type ConversionOptions = {
 }
 
 export type SendResult =
-  | { readonly kind: 'saved'; readonly fileName: string }
+  | {
+      readonly kind: 'saved'
+      readonly fileName: string
+      readonly attachments: SavedAttachments
+    }
   | { readonly kind: 'email'; readonly mode: EmailDraftMode }
   | {
       readonly kind: 'drive'
       readonly fileName: string
       readonly fileId: string
       readonly folderName: string
+      readonly folderId: string
+      readonly attachments: DriveAttachmentsOutcome
     }
 
 export type ImportedFile =

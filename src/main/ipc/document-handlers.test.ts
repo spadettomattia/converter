@@ -57,7 +57,7 @@ function parsedEmail(subject = 'Report: Q3'): ParsedEmail {
           inline: false,
           embedded: false
         },
-        content: new Uint8Array()
+        content: new Uint8Array([1])
       },
       {
         meta: {
@@ -79,7 +79,7 @@ function parsedEmail(subject = 'Report: Q3'): ParsedEmail {
           inline: false,
           embedded: true
         },
-        content: new Uint8Array()
+        content: new Uint8Array([3])
       }
     ]
   }
@@ -90,6 +90,7 @@ function setup(subject?: string): {
   readonly deps: ExportHandlerDeps
   readonly showSaveDialog: ReturnType<typeof vi.fn>
   readonly writeFile: ReturnType<typeof vi.fn>
+  readonly writeNewFile: ReturnType<typeof vi.fn>
   readonly exportBytes: ReturnType<typeof vi.fn>
   readonly logError: ReturnType<typeof vi.fn>
 } {
@@ -100,17 +101,19 @@ function setup(subject?: string): {
     filePath: join('D:', 'out', 'scelto.pdf')
   }))
   const writeFile = vi.fn(async () => undefined)
+  const writeNewFile = vi.fn(async () => undefined)
   const exportBytes = vi.fn(async () => new Uint8Array([9, 9]))
   const logError = vi.fn()
   const deps: ExportHandlerDeps = {
     store,
     showSaveDialog,
     writeFile,
+    writeNewFile,
     exportBytes,
     documentsDir: DOCUMENTS,
     logError
   }
-  return { emailId, deps, showSaveDialog, writeFile, exportBytes, logError }
+  return { emailId, deps, showSaveDialog, writeFile, writeNewFile, exportBytes, logError }
 }
 
 function payload(emailId: string, overrides: Partial<ExportRequest> = {}): unknown {
@@ -157,7 +160,11 @@ describe('handleExportRequest', () => {
 
     const result = await handleExportRequest(payload(emailId), deps)
 
-    expect(result).toEqual({ ok: true, fileName: 'scelto.pdf' })
+    expect(result).toEqual({
+      ok: true,
+      fileName: 'scelto.pdf',
+      attachments: { saved: 0, failed: [] }
+    })
     expect(writeFile).toHaveBeenCalledWith(join('D:', 'out', 'scelto.pdf'), new Uint8Array([9, 9]))
   })
 
@@ -206,6 +213,78 @@ describe('handleExportRequest', () => {
     expect(captured[0]).not.toContain('logo.png')
     expect(captured[0]).not.toContain('photo.jpg')
     expect(captured[1]).not.toContain('Allegati')
+  })
+
+  it('does not write any attachment when the switch is off', async () => {
+    const { deps, emailId, writeNewFile } = setup()
+
+    const result = await handleExportRequest(payload(emailId, { includeAttachments: false }), deps)
+
+    expect(writeNewFile).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ ok: true, attachments: { saved: 0, failed: [] } })
+  })
+
+  it('writes the file attachments next to the document, embedded photos included', async () => {
+    const { deps, emailId, writeFile, writeNewFile } = setup()
+
+    const result = await handleExportRequest(payload(emailId, { includeAttachments: true }), deps)
+
+    expect(result).toEqual({
+      ok: true,
+      fileName: 'scelto.pdf',
+      attachments: { saved: 2, failed: [] }
+    })
+    expect(writeFile).toHaveBeenCalledTimes(1)
+    expect(writeNewFile.mock.calls).toEqual([
+      [join('D:', 'out', 'report.xlsx'), new Uint8Array([1])],
+      [join('D:', 'out', 'photo.jpg'), new Uint8Array([3])]
+    ])
+  })
+
+  it('writes the document before the attachments', async () => {
+    const { deps, emailId, writeFile, writeNewFile } = setup()
+
+    await handleExportRequest(payload(emailId, { includeAttachments: true }), deps)
+
+    expect(writeFile.mock.invocationCallOrder[0]).toBeLessThan(
+      writeNewFile.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('keeps the document saved when an attachment cannot be written', async () => {
+    const { deps, emailId, writeNewFile, logError } = setup()
+    writeNewFile.mockRejectedValueOnce(new Error('EACCES'))
+
+    const result = await handleExportRequest(payload(emailId, { includeAttachments: true }), deps)
+
+    expect(result).toEqual({
+      ok: true,
+      fileName: 'scelto.pdf',
+      attachments: { saved: 1, failed: ['report.xlsx'] }
+    })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not write attachments when the document cannot be written', async () => {
+    const { deps, emailId, writeFile, writeNewFile } = setup()
+    writeFile.mockRejectedValueOnce(new Error('EACCES'))
+
+    const result = await handleExportRequest(payload(emailId, { includeAttachments: true }), deps)
+
+    expect(result).toEqual({ ok: false, reason: 'failed' })
+    expect(writeNewFile).not.toHaveBeenCalled()
+  })
+
+  it('renames an attachment that has the same name as the saved document', async () => {
+    const { deps, emailId, showSaveDialog, writeNewFile } = setup()
+    showSaveDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePath: join('D:', 'out', 'REPORT.XLSX')
+    })
+
+    await handleExportRequest(payload(emailId, { includeAttachments: true }), deps)
+
+    expect(writeNewFile.mock.calls[0][0]).toBe(join('D:', 'out', 'report (1).xlsx'))
   })
 
   it('maps the unavailable converter to doc-unavailable', async () => {

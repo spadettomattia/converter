@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import PostalMime from 'postal-mime'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ParsedAttachment } from '../eml-parser'
 import { cleanupOldDrafts, DRAFT_RETENTION_MS, openEmailDraft, type DraftDeps } from './open-draft'
 
 const ROOT = join('C:', 'Temp', 'eml-converter-drafts')
@@ -51,7 +52,7 @@ describe('openEmailDraft', () => {
     const { deps, files, openPath } = harness()
 
     const mode = await openEmailDraft(
-      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES },
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: [] },
       deps
     )
 
@@ -65,7 +66,10 @@ describe('openEmailDraft', () => {
   it('uses the fallback subject when the email has none', async () => {
     const { deps, files } = harness()
 
-    await openEmailDraft({ subject: '   ', document: DOCUMENT, bytes: BYTES }, deps)
+    await openEmailDraft(
+      { subject: '   ', document: DOCUMENT, bytes: BYTES, attachments: [] },
+      deps
+    )
 
     const parsed = await PostalMime.parse(Buffer.from(files.get(EML_PATH) as Uint8Array))
     expect(parsed.subject).toBe('Documento')
@@ -75,7 +79,7 @@ describe('openEmailDraft', () => {
     const { deps, files, openExternal, showItemInFolder } = harness('No application is associated')
 
     const mode = await openEmailDraft(
-      { subject: 'Costi & ricavi? #1 è ok', document: DOCUMENT, bytes: BYTES },
+      { subject: 'Costi & ricavi? #1 è ok', document: DOCUMENT, bytes: BYTES, attachments: [] },
       deps
     )
 
@@ -90,9 +94,92 @@ describe('openEmailDraft', () => {
   it('does not write the document next to the draft when the draft opens', async () => {
     const { deps, files } = harness()
 
-    await openEmailDraft({ subject: 'Report Q3', document: DOCUMENT, bytes: BYTES }, deps)
+    await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: [] },
+      deps
+    )
 
     expect(files.has(DOCUMENT_PATH)).toBe(false)
+  })
+})
+
+function parsedAttachment(id: string, filename: string, byte: number): ParsedAttachment {
+  return {
+    meta: {
+      id,
+      filename,
+      mimeType: 'application/pdf',
+      size: 1,
+      inline: false,
+      embedded: false
+    },
+    content: new Uint8Array([byte])
+  }
+}
+
+describe('openEmailDraft with attachments', () => {
+  const ATTACHMENTS = [parsedAttachment('a', 'fattura.pdf', 11), parsedAttachment('b', 'x.pdf', 22)]
+
+  it('attaches the original files to the draft', async () => {
+    const { deps, files } = harness()
+
+    await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: ATTACHMENTS },
+      deps
+    )
+
+    const parsed = await PostalMime.parse(Buffer.from(files.get(EML_PATH) as Uint8Array))
+    expect(parsed.attachments.map((item) => item.filename)).toEqual([
+      'Report Q3.pdf',
+      'fattura.pdf',
+      'x.pdf'
+    ])
+    expect(new Uint8Array(parsed.attachments[1].content as ArrayBuffer)).toEqual(
+      new Uint8Array([11])
+    )
+  })
+
+  it('does not write the attachments next to the draft when it opens', async () => {
+    const { deps, files } = harness()
+
+    await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: ATTACHMENTS },
+      deps
+    )
+
+    expect(files.has(join(ROOT, 'draft-1', 'fattura.pdf'))).toBe(false)
+  })
+
+  it('writes the document and the attachments in the shown folder for the mailto fallback', async () => {
+    const { deps, files, showItemInFolder } = harness('No application is associated')
+
+    const mode = await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: ATTACHMENTS },
+      deps
+    )
+
+    expect(mode).toBe('mailto')
+    expect(files.get(DOCUMENT_PATH)).toEqual(BYTES)
+    expect(files.get(join(ROOT, 'draft-1', 'fattura.pdf'))).toEqual(new Uint8Array([11]))
+    expect(files.get(join(ROOT, 'draft-1', 'x.pdf'))).toEqual(new Uint8Array([22]))
+    expect(showItemInFolder).toHaveBeenCalledWith(DOCUMENT_PATH)
+  })
+
+  it('never lets an attachment replace the document or the draft file', async () => {
+    const { deps, files } = harness('No application is associated')
+    const clashing = [
+      parsedAttachment('a', 'Report Q3.pdf', 11),
+      parsedAttachment('b', 'Report Q3.eml', 22)
+    ]
+
+    await openEmailDraft(
+      { subject: 'Report Q3', document: DOCUMENT, bytes: BYTES, attachments: clashing },
+      deps
+    )
+
+    expect(files.get(DOCUMENT_PATH)).toEqual(BYTES)
+    expect(files.get(join(ROOT, 'draft-1', 'Report Q3 (1).pdf'))).toEqual(new Uint8Array([11]))
+    expect(files.get(join(ROOT, 'draft-1', 'Report Q3 (1).eml'))).toEqual(new Uint8Array([22]))
   })
 })
 

@@ -7,6 +7,7 @@ import {
   DriveFolderDialog,
   type DriveUploadSuccess
 } from '@renderer/components/drive/DriveFolderDialog'
+import { AttachmentsSection } from '@renderer/components/AttachmentsSection'
 import { DoneView } from '@renderer/components/DoneView'
 import { ScreenFooter } from '@renderer/components/ScreenFooter'
 import { ActionCard } from '@renderer/components/ui/action-card'
@@ -14,10 +15,10 @@ import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { SegmentedButton } from '@renderer/components/ui/segmented-button'
-import { Switch } from '@renderer/components/ui/switch'
 import { buildExportRequest, useDocumentActions } from '@renderer/hooks/use-document-actions'
+import { useDriveAttachmentsRetry } from '@renderer/hooks/use-drive-attachments-retry'
 import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
-import { countListedAttachments, describeAttachmentCount } from '@renderer/lib/format'
+import { describeAttachmentCount } from '@renderer/lib/format'
 import { documentFileName, FORMAT_OPTIONS } from '@renderer/lib/output-formats'
 import {
   selectedReadyFile,
@@ -42,12 +43,6 @@ const MINI_LINES = [
   'h-[7px] w-[90%]',
   'h-[7px] w-[40%]'
 ] as const
-
-function describeAttachmentsSwitch(count: number): string {
-  return count === 1
-    ? "Nome e dimensione del file allegato all'email"
-    : `Nomi e dimensioni dei ${count} file allegati all'email`
-}
 
 type PreviewCardProps = {
   fileName: string
@@ -90,7 +85,6 @@ type ChoicesProps = {
   file: ReadyFile
   state: AppState
   dispatch: Dispatch<AppAction>
-  attachmentCount: number
   onOpenDrive: (request: ExportRequest) => void
   onSuccess: (result: SendResult) => void
 }
@@ -99,7 +93,6 @@ function Choices({
   file,
   state,
   dispatch,
-  attachmentCount,
   onOpenDrive,
   onSuccess
 }: ChoicesProps): React.JSX.Element {
@@ -117,23 +110,13 @@ function Choices({
         value={state.format}
         onValueChange={(format) => dispatch({ type: 'format-set', format: format as OutputFormat })}
       />
-      {attachmentCount > 0 ? (
-        <div className="mt-[18px] mb-[26px] flex items-center gap-4 text-[15px]">
-          <Switch
-            id="attachments-list"
-            checked={state.options.includeAttachments}
-            onCheckedChange={(value) => dispatch({ type: 'attachments-list-set', value })}
-          />
-          <label htmlFor="attachments-list" className="cursor-pointer">
-            Aggiungi in fondo l&apos;elenco degli allegati
-            <small className="block text-[13px] text-on-surface-variant">
-              {describeAttachmentsSwitch(attachmentCount)}
-            </small>
-          </label>
-        </div>
-      ) : (
-        <div className="h-[26px]" />
-      )}
+      <AttachmentsSection
+        emailId={file.emailId}
+        attachments={file.document.attachments}
+        attachedImages={file.document.attachedImages}
+        included={state.options.includeAttachments}
+        onIncludedChange={(value) => dispatch({ type: 'attachments-list-set', value })}
+      />
       <p className="mb-2.5 text-sm font-semibold text-on-surface-variant">2. Scegli cosa farne</p>
       {actions.error && (
         <Banner
@@ -188,7 +171,6 @@ export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Elem
   const file = selectedReadyFile(state)
   const [driveRequest, setDriveRequest] = useState<ExportRequest | null>(null)
   const documentName = documentFileName(file?.document.subject ?? '', state.format)
-  const attachmentCount = file ? countListedAttachments(file.document.attachments) : 0
   const { sendResult } = state
 
   const handleSuccess = useCallback(
@@ -202,9 +184,17 @@ export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Elem
       kind: 'drive',
       fileName: result.fileName,
       fileId: result.fileId,
-      folderName: result.folderName
+      folderName: result.folderName,
+      folderId: result.folderId,
+      attachments: result.attachments
     })
   }
+
+  const driveRetry = useDriveAttachmentsRetry(
+    file?.emailId ?? null,
+    sendResult?.kind === 'drive' ? sendResult : null,
+    handleSuccess
+  )
 
   const goTo = (step: 'choose' | 'edit'): void => dispatch({ type: 'step-set', step })
 
@@ -215,6 +205,7 @@ export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Elem
           result={sendResult}
           documentName={documentName}
           format={state.format}
+          driveRetry={driveRetry}
           onOpenDriveFile={(fileId) => void window.api.openDriveFile({ fileId })}
           onBackToSend={() => dispatch({ type: 'send-result-cleared' })}
           onConvertAnother={() => goTo('choose')}
@@ -240,7 +231,6 @@ export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Elem
               file={file}
               state={state}
               dispatch={dispatch}
-              attachmentCount={attachmentCount}
               onOpenDrive={setDriveRequest}
               onSuccess={handleSuccess}
             />

@@ -22,6 +22,10 @@ import { createGoogleClient, createPkceGenerator } from './services/google/googl
 import { startLoopbackAuthorization } from './services/google/oauth-loopback'
 import { createRecentFolderStore } from './services/google/recent-folder-store'
 import { createTokenStore } from './services/google/token-store'
+import {
+  ATTACHMENTS_DIR_NAME,
+  type OpenAttachmentDeps
+} from './services/attachments/open-attachment'
 import { DRAFTS_DIR_NAME, type DraftDeps } from './services/email-draft/open-draft'
 import { listEmlFiles, type EmlFolderFs } from './services/eml-folder/eml-folder-listing'
 import {
@@ -47,6 +51,17 @@ export function createDraftDeps(): DraftDeps {
     openExternal: (url) => shell.openExternal(url),
     showItemInFolder: (path) => shell.showItemInFolder(path),
     logError: logError('Email draft failed')
+  }
+}
+
+export function createOpenAttachmentDeps(): OpenAttachmentDeps {
+  return {
+    attachmentsRoot: join(app.getPath('temp'), ATTACHMENTS_DIR_NAME),
+    newId: randomUUID,
+    now: Date.now,
+    fs: { mkdir, writeFile, readdir, stat, rm },
+    openPath: (path) => shell.openPath(path),
+    logError: logError('Opening an attachment failed')
   }
 }
 

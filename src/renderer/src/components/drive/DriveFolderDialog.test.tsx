@@ -455,7 +455,8 @@ describe('DriveFolderDialog upload failures', () => {
       fileName: 'a.pdf',
       fileId: 'f',
       folderName: 'x',
-      folderId: 'clients'
+      folderId: 'clients',
+      attachments: { uploaded: 0, failed: [] }
     })
     fireEvent.click(within(banner).getByRole('button', { name: 'Riprova' }))
     await waitFor(() => expect(onUploaded).toHaveBeenCalled())

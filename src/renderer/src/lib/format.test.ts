@@ -1,9 +1,11 @@
 import type { AttachmentMeta } from '@shared/email'
 
 import {
+  countFileAttachments,
   describeAttachmentCount,
   formatAddress,
   formatAddresses,
+  formatAttachmentCount,
   formatDateTime,
   formatFileCount,
   formatKilobytes,
@@ -14,7 +16,8 @@ import {
   formatShortDate,
   hashIndex,
   initialsOf,
-  isRecent
+  isRecent,
+  truncateMiddle
 } from './format'
 
 const attachment = (inline: boolean): AttachmentMeta => ({
@@ -35,12 +38,10 @@ describe('format helpers', () => {
     expect(formatDateTime(null)).toBeNull()
   })
 
-  it('describes the number of listed attachments', () => {
+  it('describes the number of file attachments, embedded photos included', () => {
     expect(describeAttachmentCount([])).toBe('nessun allegato')
     expect(describeAttachmentCount([attachment(true)])).toBe('nessun allegato')
-    expect(describeAttachmentCount([{ ...attachment(false), embedded: true }])).toBe(
-      'nessun allegato'
-    )
+    expect(describeAttachmentCount([{ ...attachment(false), embedded: true }])).toBe('1 allegato')
     expect(describeAttachmentCount([attachment(false)])).toBe('1 allegato')
     expect(describeAttachmentCount([attachment(false), attachment(false)])).toBe('2 allegati')
   })
@@ -114,5 +115,43 @@ describe('list helpers', () => {
     expect(formatKilobytes(10)).toBe('1 KB')
     expect(formatKilobytes(184 * 1024)).toBe('184 KB')
     expect(formatKilobytes(2.5 * 1024 * 1024)).toBe('2,5 MB')
+  })
+})
+
+describe('countFileAttachments', () => {
+  it('counts embedded photos but not cid inline images', () => {
+    const embedded: AttachmentMeta = { ...attachment(false), embedded: true }
+
+    expect(countFileAttachments([attachment(false), embedded, attachment(true)])).toBe(2)
+    expect(countFileAttachments([])).toBe(0)
+  })
+})
+
+describe('formatAttachmentCount', () => {
+  it('uses the singular and the plural', () => {
+    expect(formatAttachmentCount(1)).toBe('1 allegato')
+    expect(formatAttachmentCount(3)).toBe('3 allegati')
+  })
+})
+
+describe('truncateMiddle', () => {
+  it('keeps a short name untouched', () => {
+    expect(truncateMiddle('fattura.pdf', 20)).toBe('fattura.pdf')
+  })
+
+  it('cuts the middle and keeps the end with the extension', () => {
+    const result = truncateMiddle('estratto-conto-trimestrale-2026-finale.pdf', 24)
+
+    expect(result).toHaveLength(24)
+    expect(result).toContain('…')
+    expect(result.startsWith('estratto-cont')).toBe(true)
+    expect(result.endsWith('finale.pdf')).toBe(true)
+  })
+
+  it('does not split an emoji', () => {
+    const result = truncateMiddle('😀'.repeat(30) + '.pdf', 12)
+
+    expect(Array.from(result)).toHaveLength(12)
+    expect(result.endsWith('.pdf')).toBe(true)
   })
 })

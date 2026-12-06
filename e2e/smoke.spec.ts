@@ -12,6 +12,7 @@ const FIXTURE_NAME = 'multipart-inline-attachment.eml'
 const FIXTURE_SUBJECT = 'Report mensile'
 const PDF_MAGIC = '%PDF'
 const SAVED_FILE_NAME = 'smoke-output.pdf'
+const ATTACHMENT_FILE_NAME = 'report.pdf'
 
 let app: ElectronApplication
 let userDataDir: string
@@ -71,4 +72,8 @@ test('adds an eml, edits it and saves a PDF', async () => {
 
   const saved = await readFile(savePath)
   expect(saved.subarray(0, PDF_MAGIC.length).toString('latin1')).toBe(PDF_MAGIC)
+
+  await expect(page.getByTestId('done-attachments')).toContainText('Salvato insieme a 1 allegato')
+  const attachment = await readFile(join(outputDir, ATTACHMENT_FILE_NAME))
+  expect(attachment.length).toBeGreaterThan(0)
 })

@@ -23,6 +23,9 @@ const api: RendererApi = {
   cancelDriveAuth: () => ipcRenderer.invoke(IPC_CHANNELS.driveCancelAuth),
   disconnectDrive: () => ipcRenderer.invoke(IPC_CHANNELS.driveDisconnect),
   openDriveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveOpenFile, request),
+  uploadAttachmentsToDrive: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.driveUploadAttachments, request),
+  openAttachment: (request) => ipcRenderer.invoke(IPC_CHANNELS.openAttachment, request),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
   onUpdateReady: (listener) => {

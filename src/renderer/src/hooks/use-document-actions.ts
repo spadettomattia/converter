@@ -47,7 +47,9 @@ function failureOutcome(kind: ActionKind, failure: Failure): Outcome {
 async function perform(kind: ActionKind, request: ExportRequest): Promise<Outcome> {
   if (kind === 'save') {
     const result = await window.api.exportDocument(request)
-    return result.ok ? { kind: 'saved', fileName: result.fileName } : failureOutcome(kind, result)
+    return result.ok
+      ? { kind: 'saved', fileName: result.fileName, attachments: result.attachments }
+      : failureOutcome(kind, result)
   }
   const result = await window.api.createEmailDraft(request)
   return result.ok ? { kind: 'email', mode: result.mode } : failureOutcome(kind, result)

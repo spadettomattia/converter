@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { JSONContent } from '@tiptap/core'
 
-import type { EmailDraftResult, ExportResult } from '@shared/ipc'
+import type { DriveAttachmentsResult, EmailDraftResult, ExportResult } from '@shared/ipc'
 
 import { SendScreen } from '@renderer/screens/SendScreen'
 import { installMockApi, type MockApi } from '@renderer/test/mock-api'
@@ -78,10 +78,14 @@ describe('SendScreen layout', () => {
 
   it('shows the attachments switch with the count and updates the option', () => {
     const { dispatch, getState } = renderScreen(SendScreen, sendState())
-    const toggle = screen.getByRole('switch', { name: /Aggiungi in fondo l'elenco degli allegati/ })
+    const toggle = screen.getByRole('switch', { name: /Includi i file allegati all'email \(1\)/ })
 
     expect(toggle).toBeChecked()
-    expect(screen.getByText("Nome e dimensione del file allegato all'email")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Vengono salvati, allegati all'email o caricati su Drive insieme al documento."
+      )
+    ).toBeInTheDocument()
     fireEvent.click(toggle)
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'attachments-list-set', value: false })
@@ -89,7 +93,7 @@ describe('SendScreen layout', () => {
     expect(getState().drafts).toEqual({})
   })
 
-  it('counts several attachments and ignores inline and embedded ones', () => {
+  it('counts every file attachment, embedded photos included, and ignores inline images', () => {
     const attachment = (id: string, inline: boolean, embedded: boolean): never =>
       ({
         id,
@@ -114,12 +118,45 @@ describe('SendScreen layout', () => {
       )
     )
 
-    expect(screen.getByText("Nomi e dimensioni dei 2 file allegati all'email")).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /\(3\)/ })).toBeInTheDocument()
+    expect(screen.getByTestId('attachment-row-d')).toBeInTheDocument()
+    expect(screen.queryByTestId('attachment-row-c')).not.toBeInTheDocument()
   })
 
-  it('hides the attachments switch when there is nothing to list', () => {
+  it('shows a thumbnail for an attached photo and dims the rows when the switch is off', () => {
+    renderScreen(
+      SendScreen,
+      sendState(
+        { options: { includeAttachments: false } },
+        {
+          attachments: [
+            {
+              id: 'att-5',
+              filename: 'foto.png',
+              mimeType: 'image/png',
+              size: 10,
+              inline: false,
+              embedded: true
+            }
+          ],
+          attachedImages: [{ id: 'att-5', filename: 'foto.png', src: 'data:image/png;base64,AAAA' }]
+        }
+      )
+    )
+
+    expect(screen.getByTestId('attachment-thumb-att-5')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,AAAA'
+    )
+    expect(screen.getByTestId('attachment-row-att-5')).toHaveAttribute('data-dimmed', 'true')
+  })
+
+  it('says there are no attachments and hides the switch when there is nothing to send', () => {
     renderScreen(SendScreen, sendState({}, { attachments: [] }))
 
+    expect(screen.getByTestId('attachments-empty')).toHaveTextContent(
+      'Questa email non ha allegati'
+    )
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
@@ -176,7 +213,11 @@ describe('save to disk', () => {
   })
 
   it('shows the done view with the saved file name', async () => {
-    api.exportDocument.mockResolvedValue({ ok: true, fileName: 'Report mensile.pdf' })
+    api.exportDocument.mockResolvedValue({
+      ok: true,
+      fileName: 'Report mensile.pdf',
+      attachments: { saved: 0, failed: [] }
+    })
     renderScreen(SendScreen, sendState())
 
     await click('action-save')
@@ -248,7 +289,9 @@ describe('save to disk', () => {
     await click('action-save')
     expect(api.exportDocument).toHaveBeenCalledTimes(1)
 
-    await act(async () => pending.resolve({ ok: true, fileName: 'a.pdf' }))
+    await act(async () =>
+      pending.resolve({ ok: true, fileName: 'a.pdf', attachments: { saved: 0, failed: [] } })
+    )
     expect(screen.getByTestId('done-view')).toBeInTheDocument()
   })
 })
@@ -327,7 +370,14 @@ describe('done view', () => {
     renderScreen(
       SendScreen,
       sendState({
-        sendResult: { kind: 'drive', fileName: 'a.pdf', fileId: 'file-9', folderName: 'Fatture' }
+        sendResult: {
+          kind: 'drive',
+          fileName: 'a.pdf',
+          fileId: 'file-9',
+          folderName: 'Fatture',
+          folderId: 'folder-id-0001',
+          attachments: { uploaded: 0, failed: [] }
+        }
       })
     )
 
@@ -342,10 +392,202 @@ describe('done view', () => {
   it('shows a generic icon for word documents', () => {
     renderScreen(
       SendScreen,
-      sendState({ format: 'docx', sendResult: { kind: 'saved', fileName: 'a.docx' } })
+      sendState({
+        format: 'docx',
+        sendResult: { kind: 'saved', fileName: 'a.docx', attachments: { saved: 0, failed: [] } }
+      })
     )
 
     expect(screen.getByTestId('done-view')).toHaveTextContent('description')
+  })
+})
+
+describe('done view attachments', () => {
+  let api: MockApi
+
+  beforeEach(() => {
+    api = installMockApi()
+  })
+
+  function savedState(saved: number, failed: string[] = []): ReturnType<typeof sendState> {
+    return sendState({
+      sendResult: { kind: 'saved', fileName: 'a.pdf', attachments: { saved, failed } }
+    })
+  }
+
+  function driveState(
+    uploaded: number,
+    failed: ReadonlyArray<{ id: string; filename: string }> = []
+  ): ReturnType<typeof sendState> {
+    return sendState({
+      sendResult: {
+        kind: 'drive',
+        fileName: 'a.pdf',
+        fileId: 'file-9',
+        folderName: 'Fatture',
+        folderId: 'folder-id-0001',
+        attachments: { uploaded, failed }
+      }
+    })
+  }
+
+  it('reports how many attachments were saved with the document', async () => {
+    api.exportDocument.mockResolvedValue({
+      ok: true,
+      fileName: 'a.pdf',
+      attachments: { saved: 2, failed: [] }
+    })
+    renderScreen(SendScreen, sendState())
+
+    await click('action-save')
+
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent('Salvato insieme a 2 allegati')
+    expect(screen.queryByTestId('done-attachments-error')).not.toBeInTheDocument()
+  })
+
+  it('uses the singular for one attachment', () => {
+    renderScreen(SendScreen, savedState(1))
+
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent('Salvato insieme a 1 allegato')
+    expect(screen.getByTestId('done-attachments')).not.toHaveTextContent('1 allegati')
+  })
+
+  it('says nothing about attachments when none were saved', () => {
+    renderScreen(SendScreen, savedState(0))
+
+    expect(screen.queryByTestId('done-attachments')).not.toBeInTheDocument()
+  })
+
+  it('lists the attachments that could not be saved without offering a retry', () => {
+    renderScreen(SendScreen, savedState(1, ['a.pdf', 'b.pdf']))
+
+    const banner = screen.getByTestId('done-attachments-error')
+
+    expect(banner).toHaveTextContent('Non sono stati salvati: a.pdf, b.pdf')
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('reports how many attachments were uploaded to Drive', () => {
+    renderScreen(SendScreen, driveState(3))
+
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent(
+      'Caricato su Drive con 3 allegati'
+    )
+  })
+
+  it('lists the attachments that failed on Drive and retries only those', async () => {
+    const failed = [
+      { id: 'att-1', filename: 'foto.png' },
+      { id: 'att-2', filename: 'dati.csv' }
+    ]
+    api.uploadAttachmentsToDrive.mockResolvedValue({ ok: true, uploaded: 2, failed: [] })
+    renderScreen(SendScreen, driveState(1, failed))
+    const banner = screen.getByTestId('done-attachments-error')
+
+    expect(banner).toHaveTextContent('Non sono stati caricati: foto.png, dati.csv')
+    await act(async () => {
+      fireEvent.click(within(banner).getByRole('button', { name: 'Riprova' }))
+    })
+
+    expect(api.uploadAttachmentsToDrive).toHaveBeenCalledWith({
+      emailId: 'id-a',
+      folderId: 'folder-id-0001',
+      attachmentIds: ['att-1', 'att-2']
+    })
+    expect(screen.queryByTestId('done-attachments-error')).not.toBeInTheDocument()
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent(
+      'Caricato su Drive con 3 allegati'
+    )
+  })
+
+  it('keeps only the attachments that failed again', async () => {
+    api.uploadAttachmentsToDrive.mockResolvedValue({
+      ok: true,
+      uploaded: 1,
+      failed: [{ id: 'att-2', filename: 'dati.csv' }]
+    })
+    renderScreen(
+      SendScreen,
+      driveState(0, [
+        { id: 'att-1', filename: 'foto.png' },
+        { id: 'att-2', filename: 'dati.csv' }
+      ])
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+
+    expect(screen.getByTestId('done-attachments-error')).toHaveTextContent('dati.csv')
+    expect(screen.getByTestId('done-attachments-error')).not.toHaveTextContent('foto.png')
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent('con 1 allegato')
+  })
+
+  it('disables the retry while it is running', async () => {
+    const pending = deferred<DriveAttachmentsResult>()
+    api.uploadAttachmentsToDrive.mockReturnValue(pending.promise)
+    renderScreen(SendScreen, driveState(0, [{ id: 'att-1', filename: 'foto.png' }]))
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+
+    expect(screen.getByRole('button', { name: /Riprova|Caricamento/ })).toBeDisabled()
+    await act(async () => pending.resolve({ ok: true, uploaded: 1, failed: [] }))
+  })
+
+  it.each<DriveAttachmentsResult>([
+    { ok: false, reason: 'failed' },
+    { ok: false, reason: 'access-denied' },
+    { ok: false, reason: 'auth-required' }
+  ])('shows an error and keeps the list when the retry returns %o', async (result) => {
+    api.uploadAttachmentsToDrive.mockResolvedValue(result)
+    renderScreen(SendScreen, driveState(0, [{ id: 'att-1', filename: 'foto.png' }]))
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+
+    expect(screen.getByTestId('done-attachments-error')).toHaveTextContent('foto.png')
+    expect(screen.getByTestId('done-retry-error')).toBeInTheDocument()
+  })
+
+  it('shows an error when the retry call rejects', async () => {
+    api.uploadAttachmentsToDrive.mockRejectedValue(new Error('ipc down'))
+    renderScreen(SendScreen, driveState(0, [{ id: 'att-1', filename: 'foto.png' }]))
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    })
+
+    expect(screen.getByTestId('done-retry-error')).toBeInTheDocument()
+  })
+})
+
+describe('Drive dialog upload with attachments', () => {
+  it('carries the attachment outcome into the done view', async () => {
+    const api = installMockApi()
+    api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
+    api.uploadToDrive.mockResolvedValue({
+      ok: true,
+      fileName: 'Report mensile.pdf',
+      fileId: 'file-1',
+      folderName: 'Fatture',
+      folderId: 'folder-id-0001',
+      attachments: { uploaded: 1, failed: [{ id: 'att-0', filename: 'report.xlsx' }] }
+    })
+    renderScreen(SendScreen, sendState())
+
+    await click('action-drive')
+    fireEvent.click(await screen.findByTestId('segment-mine'))
+    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
+    await click('drive-save')
+
+    await waitFor(() => expect(screen.getByTestId('done-view')).toBeInTheDocument())
+    expect(screen.getByTestId('done-attachments')).toHaveTextContent(
+      'Caricato su Drive con 1 allegato'
+    )
+    expect(screen.getByTestId('done-attachments-error')).toHaveTextContent('report.xlsx')
   })
 })
 

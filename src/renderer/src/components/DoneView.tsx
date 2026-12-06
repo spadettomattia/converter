@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react'
 
+import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import type { DriveAttachmentsRetry } from '@renderer/hooks/use-drive-attachments-retry'
+import { formatAttachmentCount } from '@renderer/lib/format'
 import type { OutputFormat, SendResult } from '@renderer/state/app-state'
 
 type DoneViewProps = {
   result: SendResult
   documentName: string
   format: OutputFormat
+  driveRetry: DriveAttachmentsRetry
   onOpenDriveFile: (fileId: string) => void
   onBackToSend: () => void
   onConvertAnother: () => void
@@ -49,10 +53,83 @@ function copyFor(result: SendResult): Copy {
   }
 }
 
+type AttachmentsReport = {
+  readonly summary: string | null
+  readonly failedNames: ReadonlyArray<string>
+  readonly failedLabel: string
+}
+
+function reportFor(result: SendResult): AttachmentsReport | null {
+  switch (result.kind) {
+    case 'saved':
+      return {
+        summary:
+          result.attachments.saved > 0
+            ? `Salvato insieme a ${formatAttachmentCount(result.attachments.saved)}`
+            : null,
+        failedNames: result.attachments.failed,
+        failedLabel: 'Non sono stati salvati'
+      }
+    case 'drive':
+      return {
+        summary:
+          result.attachments.uploaded > 0
+            ? `Caricato su Drive con ${formatAttachmentCount(result.attachments.uploaded)}`
+            : null,
+        failedNames: result.attachments.failed.map(({ filename }) => filename),
+        failedLabel: 'Non sono stati caricati'
+      }
+    case 'email':
+      return null
+  }
+}
+
+type AttachmentsNoticeProps = {
+  result: SendResult
+  driveRetry: DriveAttachmentsRetry
+}
+
+function AttachmentsNotice({
+  result,
+  driveRetry
+}: AttachmentsNoticeProps): React.JSX.Element | null {
+  const report = reportFor(result)
+  if (!report) {
+    return null
+  }
+  const canRetry = result.kind === 'drive' && report.failedNames.length > 0
+  return (
+    <>
+      {report.summary && (
+        <p className="text-[15px] text-on-surface-variant" data-testid="done-attachments">
+          {report.summary}
+        </p>
+      )}
+      {report.failedNames.length > 0 && (
+        <Banner
+          className="w-[560px] text-left"
+          data-testid="done-attachments-error"
+          actionLabel={canRetry ? (driveRetry.pending ? 'Caricamento…' : 'Riprova') : undefined}
+          actionDisabled={driveRetry.pending}
+          onAction={() => void driveRetry.retry()}
+        >
+          {report.failedLabel}: {report.failedNames.join(', ')}.
+        </Banner>
+      )}
+      {driveRetry.error && (
+        <Banner className="w-[560px] text-left" data-testid="done-retry-error">
+          {driveRetry.error}
+        </Banner>
+      )}
+    </>
+  )
+}
+
 export function DoneView({
   result,
   documentName,
   format,
+  driveRetry,
   onOpenDriveFile,
   onBackToSend,
   onConvertAnother
@@ -72,6 +149,7 @@ export function DoneView({
         {title}
       </h2>
       <p className="text-base text-on-surface-variant">{lead}</p>
+      <AttachmentsNotice result={result} driveRetry={driveRetry} />
       <div className="mt-2.5 flex w-[560px] items-center gap-4 rounded-lg bg-surface-container-low px-5 py-4 text-left">
         <Icon
           name={format === 'pdf' ? 'picture_as_pdf' : 'description'}

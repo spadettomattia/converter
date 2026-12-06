@@ -35,9 +35,11 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .fn<RendererApi['openListedEml']>()
       .mockResolvedValue({ name: '', size: 0, ok: false, reason: 'invalid' }),
     removeEmail: vi.fn<RendererApi['removeEmail']>().mockResolvedValue(undefined),
-    exportDocument: vi
-      .fn<RendererApi['exportDocument']>()
-      .mockResolvedValue({ ok: true, fileName: 'documento.pdf' }),
+    exportDocument: vi.fn<RendererApi['exportDocument']>().mockResolvedValue({
+      ok: true,
+      fileName: 'documento.pdf',
+      attachments: { saved: 0, failed: [] }
+    }),
     createEmailDraft: vi
       .fn<RendererApi['createEmailDraft']>()
       .mockResolvedValue({ ok: true, mode: 'draft' }),
@@ -49,7 +51,8 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       fileName: 'documento.pdf',
       fileId: 'file-id-0001',
       folderName: 'EML Converter',
-      folderId: 'folder-id-0001'
+      folderId: 'folder-id-0001',
+      attachments: { uploaded: 0, failed: [] }
     }),
     connectDrive: vi.fn<RendererApi['connectDrive']>().mockResolvedValue({ ok: true }),
     listDriveFolders: vi
@@ -65,6 +68,10 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     cancelDriveAuth: vi.fn<RendererApi['cancelDriveAuth']>().mockResolvedValue(undefined),
     disconnectDrive: vi.fn<RendererApi['disconnectDrive']>().mockResolvedValue(undefined),
     openDriveFile: vi.fn<RendererApi['openDriveFile']>().mockResolvedValue(undefined),
+    uploadAttachmentsToDrive: vi
+      .fn<RendererApi['uploadAttachmentsToDrive']>()
+      .mockResolvedValue({ ok: true, uploaded: 0, failed: [] }),
+    openAttachment: vi.fn<RendererApi['openAttachment']>().mockResolvedValue({ ok: true }),
     getUpdateState: vi
       .fn<RendererApi['getUpdateState']>()
       .mockResolvedValue({ readyVersion: null }),

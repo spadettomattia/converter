@@ -1,4 +1,5 @@
 import type {
+  DriveAttachmentsOutcome,
   DriveConnectResult,
   DriveCreateFolderRequest,
   DriveCreateFolderResult,
@@ -58,6 +59,8 @@ export type PickOutcome =
 export type DriveServiceFailure =
   'not-configured' | 'auth-required' | 'folder-unavailable' | 'access-denied' | 'failed'
 
+export type DriveAttachmentInput = DriveUploadInput & { readonly id: string }
+
 export type DriveServiceOutcome =
   | {
       readonly ok: true
@@ -65,7 +68,12 @@ export type DriveServiceOutcome =
       readonly fileId: string
       readonly folderName: string
       readonly folderId: string
+      readonly attachments: DriveAttachmentsOutcome
     }
+  | { readonly ok: false; readonly reason: DriveServiceFailure }
+
+export type DriveAttachmentsServiceOutcome =
+  | ({ readonly ok: true } & DriveAttachmentsOutcome)
   | { readonly ok: false; readonly reason: DriveServiceFailure }
 
 export type DriveServiceStatus = {
@@ -80,7 +88,15 @@ export interface DriveService {
   readonly listFolders: (request: DriveFolderListRequest) => Promise<DriveFolderListResult>
   readonly pickFolder: () => Promise<PickOutcome>
   readonly createFolder: (request: DriveCreateFolderRequest) => Promise<DriveCreateFolderResult>
-  readonly upload: (input: DriveUploadInput, folderId: string) => Promise<DriveServiceOutcome>
+  readonly upload: (
+    input: DriveUploadInput,
+    folderId: string,
+    attachments: ReadonlyArray<DriveAttachmentInput>
+  ) => Promise<DriveServiceOutcome>
+  readonly uploadAttachments: (
+    attachments: ReadonlyArray<DriveAttachmentInput>,
+    folderId: string
+  ) => Promise<DriveAttachmentsServiceOutcome>
   readonly cancelAuth: () => void
   readonly disconnect: () => Promise<void>
 }
@@ -188,6 +204,25 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
+  async function uploadEach(
+    files: DriveFilesApi,
+    folderId: string,
+    attachments: ReadonlyArray<DriveAttachmentInput>
+  ): Promise<DriveAttachmentsOutcome> {
+    let uploaded = 0
+    const failed: Array<{ readonly id: string; readonly filename: string }> = []
+    for (const { id, ...input } of attachments) {
+      try {
+        await uploadToFolder(files, folderId, input)
+        uploaded += 1
+      } catch (error) {
+        deps.logError(error)
+        failed.push({ id, filename: input.fileName })
+      }
+    }
+    return { uploaded, failed }
+  }
+
   return {
     isConfigured: () => deps.config !== null,
     async status() {
@@ -239,14 +274,30 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
         ? { ok: true, folder: toDriveFolder(run.value, await deps.recentStore.load()) }
         : run
     },
-    async upload(input, folderId) {
+    async upload(input, folderId, attachments) {
       const run = await exclusive('upload', () =>
         withDrive(async (files) => {
           const folder = await getFolder(files, folderId)
           requireUploadableFolder(folder)
           const uploaded = await uploadToFolder(files, folderId, input)
           await deps.recentStore.touch(folderId)
-          return { ...uploaded, folderName: folder.name ?? '', folderId }
+          return {
+            ...uploaded,
+            folderName: folder.name ?? '',
+            folderId,
+            attachments: await uploadEach(files, folderId, attachments)
+          }
+        })
+      )
+      return run.ok ? { ok: true, ...run.value } : run
+    },
+    async uploadAttachments(attachments, folderId) {
+      const run = await exclusive('upload', () =>
+        withDrive(async (files) => {
+          requireUploadableFolder(await getFolder(files, folderId))
+          const outcome = await uploadEach(files, folderId, attachments)
+          await deps.recentStore.touch(folderId)
+          return outcome
         })
       )
       return run.ok ? { ok: true, ...run.value } : run

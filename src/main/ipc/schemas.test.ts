@@ -7,9 +7,11 @@ import {
   MAX_HREF_LENGTH
 } from '../../shared/limits'
 import {
+  driveAttachmentsRequestSchema,
   driveCreateFolderRequestSchema,
   driveFolderListRequestSchema,
   exportRequestSchema,
+  openAttachmentRequestSchema,
   openListedRequestSchema
 } from './schemas'
 
@@ -228,5 +230,49 @@ describe('openListedRequestSchema', () => {
     expect(openListedRequestSchema.safeParse({ entryId: EMAIL_ID }).success).toBe(true)
     expect(openListedRequestSchema.safeParse({ entryId: '../x' }).success).toBe(false)
     expect(openListedRequestSchema.safeParse(null).success).toBe(false)
+  })
+})
+
+describe('driveAttachmentsRequestSchema', () => {
+  const valid = { emailId: EMAIL_ID, folderId: 'Folder_abc-12345', attachmentIds: ['att-0'] }
+
+  it('accepts a valid request', () => {
+    expect(driveAttachmentsRequestSchema.safeParse(valid).success).toBe(true)
+  })
+
+  it.each([
+    ['a missing email id', { ...valid, emailId: undefined }],
+    ['an email id that is not a uuid', { ...valid, emailId: 'x' }],
+    ['a short folder id', { ...valid, folderId: 'short' }],
+    ['a folder id with a path', { ...valid, folderId: '../../etc/passwd/xxxx' }],
+    ['no attachment ids', { ...valid, attachmentIds: [] }],
+    [
+      'too many attachment ids',
+      { ...valid, attachmentIds: Array.from({ length: 201 }, () => 'a') }
+    ],
+    ['a non string id', { ...valid, attachmentIds: [4] }],
+    ['an empty id', { ...valid, attachmentIds: [''] }],
+    ['an id that is too long', { ...valid, attachmentIds: ['a'.repeat(65)] }],
+    ['null', null]
+  ])('rejects %s', (_label, value) => {
+    expect(driveAttachmentsRequestSchema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('openAttachmentRequestSchema', () => {
+  it('accepts an email id with an attachment id', () => {
+    expect(
+      openAttachmentRequestSchema.safeParse({ emailId: EMAIL_ID, attachmentId: 'att-0' }).success
+    ).toBe(true)
+  })
+
+  it.each([
+    { emailId: 'x', attachmentId: 'att-0' },
+    { emailId: EMAIL_ID, attachmentId: '' },
+    { emailId: EMAIL_ID, attachmentId: 'a'.repeat(65) },
+    { emailId: EMAIL_ID },
+    null
+  ])('rejects %j', (value) => {
+    expect(openAttachmentRequestSchema.safeParse(value).success).toBe(false)
   })
 })

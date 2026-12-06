@@ -14,7 +14,8 @@ const attachment = (inline: boolean): AttachmentMeta => ({
   filename: 'f',
   mimeType: 'text/plain',
   size: 1,
-  inline
+  inline,
+  embedded: false
 })
 
 describe('format helpers', () => {

@@ -9,6 +9,13 @@ export interface AttachmentMeta {
   readonly mimeType: string
   readonly size: number
   readonly inline: boolean
+  readonly embedded: boolean
+}
+
+export interface AttachedImage {
+  readonly id: string
+  readonly filename: string
+  readonly src: string
 }
 
 export interface EmailDocument {
@@ -20,5 +27,6 @@ export interface EmailDocument {
   readonly html: string
   readonly text: string
   readonly attachments: ReadonlyArray<AttachmentMeta>
+  readonly attachedImages: ReadonlyArray<AttachedImage>
   readonly hasBlockedRemoteImages: boolean
 }

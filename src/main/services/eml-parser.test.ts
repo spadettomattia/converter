@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import PostalMime from 'postal-mime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { MAX_DOC_ATTR_LENGTH } from '../../shared/limits'
 import { EmlParseError, MAX_EML_SIZE_BYTES, parseEml, validateEmlFile } from './eml-parser'
 
 function fixture(name: string): Uint8Array {
@@ -230,7 +231,14 @@ describe('parseEml attachment edge cases', () => {
     )
 
     expect(document.attachments).toEqual([
-      { id: 'att-0', filename: 'a.png', mimeType: 'image/png', size: 8, inline: false }
+      {
+        id: 'att-0',
+        filename: 'a.png',
+        mimeType: 'image/png',
+        size: 8,
+        inline: false,
+        embedded: true
+      }
     ])
   })
 
@@ -242,7 +250,14 @@ describe('parseEml attachment edge cases', () => {
     )
 
     expect(document.attachments).toEqual([
-      { id: 'att-0', filename: '', mimeType: 'application/octet-stream', size: 3, inline: false }
+      {
+        id: 'att-0',
+        filename: '',
+        mimeType: 'application/octet-stream',
+        size: 3,
+        inline: false,
+        embedded: false
+      }
     ])
   })
 
@@ -254,6 +269,97 @@ describe('parseEml attachment edge cases', () => {
     )
 
     expect(document.html).toBe('<p>x</p>')
+  })
+})
+
+describe('parseEml referenced images regardless of disposition', () => {
+  const baseHeaders =
+    'From: a@example.com\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="B"\n\n'
+  const htmlPart = 'Content-Type: text/html\n\n<p>x</p><img src="cid:pic@example.com">\n'
+
+  it('inlines an attachment disposition image that the html references', async () => {
+    const { document } = await parseEml(
+      inline(
+        `${baseHeaders}--B\n${htmlPart}--B\nContent-Type: image/png; name="a.png"\nContent-ID: <pic@example.com>\nContent-Disposition: attachment; filename="a.png"\nContent-Transfer-Encoding: base64\n\niVBORw0KGgo=\n--B--\n`
+      )
+    )
+
+    expect(document.html).toContain('src="data:image/png;base64,iVBORw0KGgo="')
+    expect(document.attachments[0].inline).toBe(true)
+  })
+
+  it('inlines an image without a disposition header that the html references', async () => {
+    const { document } = await parseEml(
+      inline(
+        `${baseHeaders}--B\n${htmlPart}--B\nContent-Type: image/png\nContent-ID: <pic@example.com>\nContent-Transfer-Encoding: base64\n\niVBORw0KGgo=\n--B--\n`
+      )
+    )
+
+    expect(document.html).toContain('src="data:image/png;base64,iVBORw0KGgo="')
+    expect(document.attachments[0].inline).toBe(true)
+  })
+
+  it('does not inline an attachment without a content id', async () => {
+    const { document } = await parseEml(
+      inline(
+        `${baseHeaders}--B\n${htmlPart}--B\nContent-Type: image/png\nContent-Disposition: attachment; filename="a.png"\nContent-Transfer-Encoding: base64\n\niVBORw0KGgo=\n--B--\n`
+      )
+    )
+
+    expect(document.attachments[0].inline).toBe(false)
+  })
+})
+
+describe('parseEml attached photos', () => {
+  const baseHeaders =
+    'From: a@example.com\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="B"\n\n'
+  const body = '--B\nContent-Type: text/html\n\n<p>x</p>\n'
+  const photo = (mime: string, name: string, data = 'iVBORw0KGgo='): string =>
+    `--B\nContent-Type: ${mime}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data}\n`
+
+  it.each([
+    ['image/png', 'image/png'],
+    ['image/jpeg', 'image/jpeg'],
+    ['image/jpg', 'image/jpeg'],
+    ['image/gif', 'image/gif'],
+    ['image/bmp', 'image/bmp']
+  ])('embeds a %s attachment as %s data url', async (mime, expected) => {
+    const { document } = await parseEml(
+      inline(`${baseHeaders}${body}${photo(mime, 'p.img')}--B--\n`)
+    )
+
+    expect(document.attachedImages).toEqual([
+      { id: 'att-0', filename: 'p.img', src: `data:${expected};base64,iVBORw0KGgo=` }
+    ])
+    expect(document.attachments[0]).toMatchObject({ inline: false, embedded: true })
+  })
+
+  it('does not embed unsupported images or other files', async () => {
+    const { document } = await parseEml(
+      inline(
+        `${baseHeaders}${body}${photo('image/webp', 'a.webp')}${photo('image/svg+xml', 'b.svg')}${photo('application/pdf', 'c.pdf')}--B--\n`
+      )
+    )
+
+    expect(document.attachedImages).toEqual([])
+    expect(document.attachments.map((a) => a.embedded)).toEqual([false, false, false])
+  })
+
+  it('does not embed an inline image again', async () => {
+    const { document } = await parseEml(fixture('multipart-inline-attachment.eml'))
+
+    expect(document.attachments.map((a) => a.embedded)).toEqual([false, false])
+    expect(document.attachedImages).toEqual([])
+  })
+
+  it('skips an image whose data url exceeds the attribute limit', async () => {
+    const huge = Buffer.alloc(Math.ceil((MAX_DOC_ATTR_LENGTH * 3) / 4) + 16, 1).toString('base64')
+    const { document } = await parseEml(
+      inline(`${baseHeaders}${body}${photo('image/png', 'big.png', huge)}--B--\n`)
+    )
+
+    expect(document.attachedImages).toEqual([])
+    expect(document.attachments[0].embedded).toBe(false)
   })
 })
 

@@ -53,10 +53,19 @@ export function makeDocument(overrides: Partial<EmailDocument> = {}): EmailDocum
         filename: 'report.xlsx',
         mimeType: 'application/vnd.ms-excel',
         size: 10,
-        inline: false
+        inline: false,
+        embedded: false
       },
-      { id: 'att-1', filename: 'logo.png', mimeType: 'image/png', size: 10, inline: true }
+      {
+        id: 'att-1',
+        filename: 'logo.png',
+        mimeType: 'image/png',
+        size: 10,
+        inline: true,
+        embedded: false
+      }
     ],
+    attachedImages: [],
     hasBlockedRemoteImages: false,
     ...overrides
   }

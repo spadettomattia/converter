@@ -44,6 +44,7 @@ function parsedEmail(subject = 'Report: Q3'): ParsedEmail {
       html: '',
       text: '',
       attachments: [],
+      attachedImages: [],
       hasBlockedRemoteImages: false
     },
     attachments: [
@@ -53,12 +54,31 @@ function parsedEmail(subject = 'Report: Q3'): ParsedEmail {
           filename: 'report.xlsx',
           mimeType: 'x',
           size: 1024 * 1024,
-          inline: false
+          inline: false,
+          embedded: false
         },
         content: new Uint8Array()
       },
       {
-        meta: { id: 'a1', filename: 'logo.png', mimeType: 'image/png', size: 5, inline: true },
+        meta: {
+          id: 'a1',
+          filename: 'logo.png',
+          mimeType: 'image/png',
+          size: 5,
+          inline: true,
+          embedded: false
+        },
+        content: new Uint8Array()
+      },
+      {
+        meta: {
+          id: 'a2',
+          filename: 'photo.jpg',
+          mimeType: 'image/jpeg',
+          size: 5,
+          inline: false,
+          embedded: true
+        },
         content: new Uint8Array()
       }
     ]
@@ -160,7 +180,7 @@ describe('handleExportRequest', () => {
     expect(showSaveDialog.mock.calls[0][0].defaultPath).toBe(join(DOCUMENTS, 'documento.doc'))
   })
 
-  it('adds the attachments section only when requested, excluding inline ones', async () => {
+  it('adds the attachments section only when requested, excluding inline and embedded ones', async () => {
     const captured: string[] = []
     const run = async (includeAttachments: boolean): Promise<void> => {
       const { deps, emailId } = setup()
@@ -184,6 +204,7 @@ describe('handleExportRequest', () => {
 
     expect(captured[0]).toContain('report.xlsx (1,0 MB)')
     expect(captured[0]).not.toContain('logo.png')
+    expect(captured[0]).not.toContain('photo.jpg')
     expect(captured[1]).not.toContain('Allegati')
   })
 

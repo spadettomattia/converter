@@ -106,11 +106,16 @@ function removeFile(state: AppState, key: string): AppState {
   }
 }
 
+const DRAFT_RESETTING_OPTIONS: ReadonlyArray<keyof ConversionOptions> = [
+  'showHeader',
+  'includeAttachments'
+]
+
 function setOption(state: AppState, option: keyof ConversionOptions, value: boolean): AppState {
   return {
     ...state,
     options: { ...state.options, [option]: value },
-    drafts: option === 'showHeader' ? {} : state.drafts
+    drafts: DRAFT_RESETTING_OPTIONS.includes(option) ? {} : state.drafts
   }
 }
 

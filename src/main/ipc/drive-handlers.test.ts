@@ -39,6 +39,7 @@ function parsedEmail(subject: string): ParsedEmail {
       html: '',
       text: '',
       attachments: [],
+      attachedImages: [],
       hasBlockedRemoteImages: false
     },
     attachments: []

@@ -7,10 +7,12 @@ import { formatAddress, formatAddresses, formatDateTime } from '@renderer/lib/fo
 
 const EMPTY_SUBJECT_LABEL = '(senza oggetto)'
 const META_SEPARATOR = ' · '
+const ATTACHED_IMAGES_TITLE = 'Foto allegate'
 const TEXT_LINE_BREAKS = /\r?\n/
 
 export type EditorContentOptions = {
   readonly showHeader: boolean
+  readonly includeAttachments: boolean
 }
 
 function paragraph(text: string): JSONContent {
@@ -48,11 +50,33 @@ function buildBodyNodes(document: EmailDocument): ReadonlyArray<JSONContent> {
     .map(paragraph)
 }
 
+function buildAttachedImageNodes(document: EmailDocument): ReadonlyArray<JSONContent> {
+  if (document.attachedImages.length === 0) {
+    return []
+  }
+  const heading: JSONContent = {
+    type: 'heading',
+    attrs: { level: 2 },
+    content: [{ type: 'text', text: ATTACHED_IMAGES_TITLE }]
+  }
+  const images = document.attachedImages.flatMap(
+    ({ src, filename }): ReadonlyArray<JSONContent> => [
+      { type: 'image', attrs: { src, alt: filename } },
+      paragraph(filename)
+    ]
+  )
+  return [heading, ...images]
+}
+
 export function buildEditorContent(
   document: EmailDocument,
-  { showHeader }: EditorContentOptions
+  { showHeader, includeAttachments }: EditorContentOptions
 ): JSONContent {
   const body = buildBodyNodes(document)
-  const nodes = [...(showHeader ? buildHeaderNodes(document) : []), ...body]
+  const nodes = [
+    ...(showHeader ? buildHeaderNodes(document) : []),
+    ...body,
+    ...(includeAttachments ? buildAttachedImageNodes(document) : [])
+  ]
   return { type: 'doc', content: nodes.length > 0 ? nodes : [paragraph('')] }
 }

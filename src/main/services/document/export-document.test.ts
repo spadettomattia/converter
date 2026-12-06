@@ -10,7 +10,8 @@ const attachment: AttachmentMeta = {
   filename: 'x.pdf',
   mimeType: 'application/pdf',
   size: 10,
-  inline: false
+  inline: false,
+  embedded: false
 }
 
 function deps(): ExportDeps & {

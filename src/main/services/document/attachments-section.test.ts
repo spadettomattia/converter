@@ -3,12 +3,18 @@ import { describe, expect, it } from 'vitest'
 import type { AttachmentMeta } from '../../../shared/email'
 import { appendAttachmentsSection } from './attachments-section'
 
-const meta = (filename: string, inline: boolean, size = 2 * 1024 * 1024): AttachmentMeta => ({
+const meta = (
+  filename: string,
+  inline: boolean,
+  size = 2 * 1024 * 1024,
+  embedded = false
+): AttachmentMeta => ({
   id: filename,
   filename,
   mimeType: 'application/pdf',
   size,
-  inline
+  inline,
+  embedded
 })
 
 const baseTree = { type: 'doc', content: [{ type: 'paragraph' }] }
@@ -32,6 +38,25 @@ describe('appendAttachmentsSection', () => {
 
   it('returns the same tree when there are only inline attachments', () => {
     expect(appendAttachmentsSection(baseTree, [meta('logo.png', true)])).toBe(baseTree)
+  })
+
+  it('skips embedded photos and keeps the other attachments', () => {
+    const tree = appendAttachmentsSection(baseTree, [
+      meta('photo.jpg', false, 1024, true),
+      meta('report.xlsx', false)
+    ])
+
+    expect(JSON.stringify(tree)).toContain('report.xlsx')
+    expect(JSON.stringify(tree)).not.toContain('photo.jpg')
+  })
+
+  it('returns the same tree when every attachment is inline or embedded', () => {
+    expect(
+      appendAttachmentsSection(baseTree, [
+        meta('logo.png', true),
+        meta('photo.jpg', false, 1, true)
+      ])
+    ).toBe(baseTree)
   })
 
   it('does not mutate the input tree', () => {

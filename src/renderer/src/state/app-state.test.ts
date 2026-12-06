@@ -18,6 +18,7 @@ const DOCUMENT: EmailDocument = {
   html: '<p>x</p>',
   text: 'x',
   attachments: [],
+  attachedImages: [],
   hasBlockedRemoteImages: false
 }
 
@@ -218,15 +219,20 @@ describe('drafts', () => {
     expect(next.options.showHeader).toBe(false)
   })
 
-  it('keeps drafts when other options or the format change', () => {
-    const attachments = appReducer(withDrafts, {
+  it('clears every draft when the attachments option changes', () => {
+    const next = appReducer(withDrafts, {
       type: 'option-set',
       option: 'includeAttachments',
       value: false
     })
+
+    expect(next.drafts).toEqual({})
+    expect(next.options.includeAttachments).toBe(false)
+  })
+
+  it('keeps drafts when the format changes', () => {
     const format = appReducer(withDrafts, { type: 'format-set', format: 'docx' })
 
-    expect(attachments.drafts).toBe(withDrafts.drafts)
     expect(format.drafts).toBe(withDrafts.drafts)
   })
 })

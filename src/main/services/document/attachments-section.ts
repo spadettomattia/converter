@@ -18,7 +18,7 @@ export function appendAttachmentsSection(
   tree: DocNode,
   attachments: ReadonlyArray<AttachmentMeta>
 ): DocNode {
-  const visible = attachments.filter((attachment) => !attachment.inline)
+  const visible = attachments.filter((attachment) => !attachment.inline && !attachment.embedded)
   if (visible.length === 0) {
     return tree
   }

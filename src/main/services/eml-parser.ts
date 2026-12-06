@@ -1,13 +1,20 @@
 import PostalMime, { type Address, type Attachment, type Email, type Mailbox } from 'postal-mime'
 
-import type { AttachmentMeta, EmailAddress, EmailDocument } from '../../shared/email'
-import { MAX_EML_SIZE_BYTES } from '../../shared/limits'
+import type { AttachedImage, AttachmentMeta, EmailAddress, EmailDocument } from '../../shared/email'
+import { MAX_DOC_ATTR_LENGTH, MAX_EML_SIZE_BYTES } from '../../shared/limits'
 import { sanitizeEmailHtml } from './sanitize'
 
 export { MAX_EML_SIZE_BYTES }
 
 const EML_EXTENSION = /\.eml$/i
 const PARSE_ERROR_MESSAGE = 'Unable to parse the EML file'
+const ATTACHED_IMAGE_MIME_TYPES: Readonly<Record<string, string>> = {
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/jpg': 'image/jpeg',
+  'image/gif': 'image/gif',
+  'image/bmp': 'image/bmp'
+}
 
 export interface ParsedAttachment {
   readonly meta: AttachmentMeta
@@ -109,6 +116,10 @@ function referencedContentIds(html: string): ReadonlySet<string> {
   return new Set([...matches].map((match) => normalizeContentId(match[1])))
 }
 
+function toDataUrl(mimeType: string, content: Uint8Array): string {
+  return `data:${mimeType};base64,${Buffer.from(content).toString('base64')}`
+}
+
 function describeAttachments(
   attachments: ReadonlyArray<Attachment>,
   referenced: ReadonlySet<string>
@@ -116,18 +127,41 @@ function describeAttachments(
   return attachments.map((attachment, index) => {
     const content = toBytes(attachment.content)
     const contentId = attachment.contentId ? normalizeContentId(attachment.contentId) : ''
-    const inline = attachment.disposition === 'inline' && referenced.has(contentId)
+    const inline = contentId !== '' && referenced.has(contentId)
     return {
       meta: {
         id: `att-${index}`,
         filename: attachment.filename ?? '',
         mimeType: attachment.mimeType,
         size: content.byteLength,
-        inline
+        inline,
+        embedded: false
       },
       content
     }
   })
+}
+
+function embedAttachedImages(parsed: ReadonlyArray<ParsedAttachment>): {
+  readonly attachments: ReadonlyArray<ParsedAttachment>
+  readonly images: ReadonlyArray<AttachedImage>
+} {
+  const candidates = parsed.map(({ meta, content }) => {
+    const mimeType = ATTACHED_IMAGE_MIME_TYPES[meta.mimeType.toLowerCase()]
+    if (meta.inline || mimeType === undefined) {
+      return null
+    }
+    const src = toDataUrl(mimeType, content)
+    return src.length > MAX_DOC_ATTR_LENGTH ? null : { id: meta.id, filename: meta.filename, src }
+  })
+  return {
+    attachments: parsed.map((attachment, index) =>
+      candidates[index] === null
+        ? attachment
+        : { ...attachment, meta: { ...attachment.meta, embedded: true } }
+    ),
+    images: candidates.filter((image): image is AttachedImage => image !== null)
+  }
 }
 
 function buildInlineImageMap(
@@ -139,8 +173,7 @@ function buildInlineImageMap(
     if (!meta.inline || !contentId || !meta.mimeType.startsWith('image/')) {
       return []
     }
-    const base64 = Buffer.from(content).toString('base64')
-    return [[normalizeContentId(contentId), `data:${meta.mimeType};base64,${base64}`] as const]
+    return [[normalizeContentId(contentId), toDataUrl(meta.mimeType, content)] as const]
   })
   return new Map(entries)
 }
@@ -170,8 +203,9 @@ export async function parseEml(source: Uint8Array | ArrayBuffer): Promise<Parsed
     throw new EmlParseError(error)
   }
 
-  const parsed = describeAttachments(email.attachments, referencedContentIds(email.html ?? ''))
-  const body = buildBody(email, parsed)
+  const described = describeAttachments(email.attachments, referencedContentIds(email.html ?? ''))
+  const body = buildBody(email, described)
+  const { attachments: parsed, images } = embedAttachedImages(described)
 
   return {
     document: {
@@ -183,6 +217,7 @@ export async function parseEml(source: Uint8Array | ArrayBuffer): Promise<Parsed
       html: body.html,
       text: body.text,
       attachments: parsed.map((attachment) => attachment.meta),
+      attachedImages: images,
       hasBlockedRemoteImages: body.hasBlockedRemoteImages
     },
     attachments: parsed

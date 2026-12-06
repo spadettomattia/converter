@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { MAX_DOC_DEPTH, MAX_DOC_NODES, MAX_HREF_LENGTH } from '../../shared/limits'
+import {
+  MAX_DOC_ATTR_LENGTH,
+  MAX_DOC_DEPTH,
+  MAX_DOC_NODES,
+  MAX_HREF_LENGTH
+} from '../../shared/limits'
 import { exportRequestSchema } from './schemas'
 
 const EMAIL_ID = '5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11'
@@ -64,6 +69,27 @@ describe('exportRequestSchema', () => {
     expect(MAX_HREF_LENGTH).toBe(8192)
     expect(atLimit.success).toBe(true)
     expect(overLimit.success).toBe(false)
+  })
+
+  it('accepts an image with a data url at the attribute limit and keeps src and alt', () => {
+    const prefix = 'data:image/jpeg;base64,'
+    const src = prefix + 'A'.repeat(MAX_DOC_ATTR_LENGTH - prefix.length)
+
+    const parsed = exportRequestSchema.safeParse(
+      request(doc({ type: 'image', attrs: { src, alt: 'foto.jpg' } }))
+    )
+
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    expect(parsed.data.content.content?.[0].attrs).toEqual({ src, alt: 'foto.jpg' })
+  })
+
+  it('rejects an image whose data url is over the attribute limit', () => {
+    const src = 'data:image/jpeg;base64,' + 'A'.repeat(MAX_DOC_ATTR_LENGTH)
+
+    const parsed = exportRequestSchema.safeParse(request(doc({ type: 'image', attrs: { src } })))
+
+    expect(parsed.success).toBe(false)
   })
 
   it('rejects an unknown node type', () => {

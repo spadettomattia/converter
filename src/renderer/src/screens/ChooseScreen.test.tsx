@@ -13,8 +13,17 @@ import {
 } from '@renderer/test/mock-api'
 import { renderScreen } from '@renderer/test/screen-harness'
 
-const NOW = Date.now()
+const NOW = new Date(2026, 11, 6, 12, 0).getTime()
 const HOUR = 3_600_000
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function entry(overrides: Partial<EmlFolderEntry> & { id: string }): EmlFolderEntry {
   return {

@@ -1,6 +1,6 @@
-import type { DrivePermission, DriveSharing } from '@shared/ipc'
+import type { DriveItemAccess, DrivePermission, DriveSharing } from '@shared/ipc'
 
-import { accessSentence, describeAccess } from './folder-access'
+import { accessSentence, describeAccess, itemAccessText } from './folder-access'
 
 function person(
   id: string,
@@ -67,6 +67,36 @@ describe('accessSentence', () => {
   it('falls back when the owner is unknown', () => {
     expect(accessSentence({ owner: null, people: [], link: false }, false)).toBe(
       'Condivisa con te da un altro utente'
+    )
+  })
+})
+
+describe('itemAccessText', () => {
+  const access = (people: ReadonlyArray<string>, anyoneWithLink = false): DriveItemAccess => ({
+    people,
+    anyoneWithLink,
+    canShare: true,
+    canTrash: true
+  })
+
+  it('says only you see an item nobody else can open', () => {
+    expect(itemAccessText(access([]), true)).toBe('Solo tu')
+  })
+
+  it('lists who else sees your item, with the link last', () => {
+    expect(itemAccessText(access(['Mario Rossi', 'Anna'], true), true)).toBe(
+      'Anche Mario Rossi, Anna e chiunque abbia il link'
+    )
+  })
+
+  it('shortens long lists', () => {
+    expect(itemAccessText(access(['A', 'B', 'C', 'D']), true)).toBe('Anche A, B e altri 2')
+  })
+
+  it('names the owner of an item shared with you first', () => {
+    expect(itemAccessText(access(['Studio Bianchi']), false)).toBe('Di Studio Bianchi')
+    expect(itemAccessText(access(['Studio Bianchi', 'Mario']), false)).toBe(
+      'Di Studio Bianchi, anche Mario'
     )
   })
 })

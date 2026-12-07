@@ -22,6 +22,7 @@ export const IPC_CHANNELS = {
   driveChangeSharing: 'drive:change-sharing',
   driveHistory: 'drive:history',
   driveCloudStatus: 'drive:cloud-status',
+  driveTrash: 'drive:trash',
   openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
@@ -104,6 +105,13 @@ export type DriveUploadFailureReason =
   | 'doc-unavailable'
   | 'failed'
 
+export type DriveItemAccess = {
+  readonly people: ReadonlyArray<string>
+  readonly anyoneWithLink: boolean
+  readonly canShare: boolean
+  readonly canTrash: boolean
+}
+
 export type DriveFolder = {
   readonly id: string
   readonly name: string
@@ -112,6 +120,7 @@ export type DriveFolder = {
   readonly canAddChildren: boolean
   readonly lastUsedAt: string | null
   readonly modifiedTime: string | null
+  readonly access: DriveItemAccess
 }
 
 export type DriveFileItem = {
@@ -121,7 +130,20 @@ export type DriveFileItem = {
   readonly modifiedTime: string | null
   readonly ownedByMe: boolean
   readonly shared: boolean
+  readonly access: DriveItemAccess
 }
+
+export type DriveTrashRequest = {
+  readonly fileId: string
+}
+
+export type DriveTrashResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly reason:
+        'invalid' | 'not-configured' | 'auth-required' | 'access-denied' | 'not-found' | 'failed'
+    }
 
 export type DriveConnectResult =
   | { readonly ok: true }

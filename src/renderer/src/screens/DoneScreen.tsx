@@ -131,8 +131,8 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
       </div>
       {sharing && (
         <ShareDialog
-          folderId={uploaded.folderId}
-          folderName={uploaded.folderName}
+          itemId={uploaded.folderId}
+          itemName={uploaded.folderName}
           onClose={() => setSharing(false)}
           onChanged={() => setAccessKey((key) => key + 1)}
         />

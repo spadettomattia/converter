@@ -1,4 +1,4 @@
-import type { DriveSharing } from '@shared/ipc'
+import type { DriveItemAccess, DriveSharing } from '@shared/ipc'
 
 import { personName } from '@renderer/lib/drive-sharing'
 import { joinNames } from '@renderer/lib/share-people'
@@ -34,4 +34,31 @@ export function accessSentence(access: FolderAccess, ownedByMe: boolean): string
     return others ? `La vedono ${others}` : 'Condivisa con te da un altro utente'
   }
   return others ? `Di ${access.owner}, la vedono anche ${others}` : `Di ${access.owner}`
+}
+
+const MAX_LISTED_PEOPLE = 3
+const LINK_NAME = 'chiunque abbia il link'
+
+function shortList(people: ReadonlyArray<string>, link: boolean): string {
+  const visible =
+    people.length > MAX_LISTED_PEOPLE
+      ? [
+          ...people.slice(0, MAX_LISTED_PEOPLE - 1),
+          `altri ${people.length - MAX_LISTED_PEOPLE + 1}`
+        ]
+      : people
+  return joinNames(link ? [...visible, LINK_NAME] : visible)
+}
+
+export function itemAccessText(access: DriveItemAccess, ownedByMe: boolean): string {
+  if (ownedByMe) {
+    const others = shortList(access.people, access.anyoneWithLink)
+    return others ? `Anche ${others}` : 'Solo tu'
+  }
+  const [owner, ...rest] = access.people
+  const others = shortList(rest, access.anyoneWithLink)
+  if (!owner) {
+    return others ? `Anche ${others}` : 'Condiviso con te'
+  }
+  return others ? `Di ${owner}, anche ${others}` : `Di ${owner}`
 }

@@ -1,5 +1,6 @@
 import type { DriveFileItem, DriveFolder } from '../../../shared/ipc'
 import { DRIVE_FOLDER_MIME_TYPE } from './config'
+import { accessOf } from './drive-access'
 import type { DriveFile } from './drive-upload'
 
 export type FolderSection = 'shared' | 'mine'
@@ -16,7 +17,8 @@ export function toDriveFolder(file: DriveFile, recent: RecentFolders): DriveFold
     ownedByMe: file.ownedByMe ?? false,
     canAddChildren: file.capabilities?.canAddChildren ?? false,
     lastUsedAt: recent[id] ?? null,
-    modifiedTime: file.modifiedTime ?? null
+    modifiedTime: file.modifiedTime ?? null,
+    access: accessOf(file)
   }
 }
 
@@ -60,7 +62,8 @@ export function toDriveFileItem(file: DriveFile): DriveFileItem {
     mimeType: file.mimeType ?? '',
     modifiedTime: file.modifiedTime ?? null,
     ownedByMe: file.ownedByMe ?? false,
-    shared: file.shared ?? false
+    shared: file.shared ?? false,
+    access: accessOf(file)
   }
 }
 

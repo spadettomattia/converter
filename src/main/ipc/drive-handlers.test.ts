@@ -25,6 +25,7 @@ import {
   handleDriveListFolders,
   handleDriveSharing,
   handleDriveOpenFile,
+  handleDriveTrash,
   handleDriveUpload,
   handleDriveUploadAttachments,
   registerDriveHandlers,
@@ -41,7 +42,8 @@ const FOLDER = {
   ownedByMe: true,
   canAddChildren: true,
   lastUsedAt: null,
-  modifiedTime: null
+  modifiedTime: null,
+  access: { people: [], anyoneWithLink: false, canShare: true, canTrash: true }
 }
 
 const EMPTY_ATTACHMENTS = { uploaded: 0, failed: [] }
@@ -110,6 +112,7 @@ function setup(configured = true): Harness {
     changeSharing: vi.fn(async () => ({ ok: true, sharing: SHARING })),
     history: vi.fn(async () => ({ ok: true, history: HISTORY })),
     cloudStatus: vi.fn(async () => ({ ok: true, statuses: [] })),
+    trash: vi.fn(async () => ({ ok: true })),
     cancelAuth: vi.fn(),
     disconnect: vi.fn(async () => undefined)
   }
@@ -171,6 +174,25 @@ describe('handleDriveSharing', () => {
     })
     expect(service.readSharing).not.toHaveBeenCalled()
   })
+})
+
+describe('handleDriveTrash', () => {
+  it('moves a valid file id to the trash', async () => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveTrash({ fileId: SHARE_FILE_ID }, deps)).toEqual({ ok: true })
+    expect(service.trash).toHaveBeenCalledWith({ fileId: SHARE_FILE_ID })
+  })
+
+  it.each([null, {}, { fileId: '../x' }, { fileId: 42 }])(
+    'rejects %j without calling Drive',
+    async (payloadValue) => {
+      const { deps, service } = setup()
+
+      expect(await handleDriveTrash(payloadValue, deps)).toEqual({ ok: false, reason: 'invalid' })
+      expect(service.trash).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('handleDriveCloudStatus', () => {
@@ -648,7 +670,12 @@ describe('registerDriveHandlers', () => {
     expect(
       await handlerFor(IPC_CHANNELS.driveCloudStatus)(evil, { fileIds: [SHARE_FILE_ID] })
     ).toEqual({ ok: false, reason: 'failed' })
+    expect(await handlerFor(IPC_CHANNELS.driveTrash)(evil, { fileId: SHARE_FILE_ID })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
 
+    expect(service.trash).not.toHaveBeenCalled()
     expect(service.history).not.toHaveBeenCalled()
     expect(service.cloudStatus).not.toHaveBeenCalled()
     expect(service.readSharing).not.toHaveBeenCalled()
@@ -715,7 +742,11 @@ describe('registerDriveHandlers', () => {
     expect(
       await handlerFor(IPC_CHANNELS.driveCloudStatus)(trusted, { fileIds: [SHARE_FILE_ID] })
     ).toEqual({ ok: true, statuses: [] })
+    expect(await handlerFor(IPC_CHANNELS.driveTrash)(trusted, { fileId: SHARE_FILE_ID })).toEqual({
+      ok: true
+    })
 
+    expect(service.trash).toHaveBeenCalledWith({ fileId: SHARE_FILE_ID })
     expect(service.cancelAuth).toHaveBeenCalledTimes(1)
     expect(service.disconnect).toHaveBeenCalledTimes(1)
     expect(openExternal).toHaveBeenCalledTimes(1)

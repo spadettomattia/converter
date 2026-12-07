@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 
 import type { DriveFileItem } from '@shared/ipc'
 
-import { installMockApi, MOCK_DRIVE_FOLDER } from '@renderer/test/mock-api'
+import { installMockApi, MOCK_ACCESS, MOCK_DRIVE_FOLDER } from '@renderer/test/mock-api'
 
 import { useDriveExplorer } from './use-drive-explorer'
 
@@ -13,7 +13,8 @@ const FILE: DriveFileItem = {
   mimeType: 'application/pdf',
   modifiedTime: null,
   ownedByMe: true,
-  shared: false
+  shared: false,
+  access: MOCK_ACCESS
 }
 
 describe('useDriveExplorer', () => {

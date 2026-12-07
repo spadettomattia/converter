@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { presentFolders, selectSection, sortFolders, toDriveFolder } from './drive-folders'
+import {
+  presentFolders,
+  selectSection,
+  sortFolders,
+  toDriveFileItem,
+  toDriveFolder
+} from './drive-folders'
 import type { DriveFile } from './drive-upload'
 
 const file = (overrides: Partial<DriveFile> & { id: string }): DriveFile => ({
@@ -19,7 +25,31 @@ describe('toDriveFolder', () => {
       ownedByMe: false,
       canAddChildren: false,
       lastUsedAt: null,
-      modifiedTime: null
+      modifiedTime: null,
+      access: { people: [], anyoneWithLink: false, canShare: false, canTrash: false }
+    })
+  })
+
+  it('describes who can see the folder and what I can do with it', () => {
+    const folder = toDriveFolder(
+      {
+        id: 'a',
+        name: 'A',
+        ownedByMe: true,
+        permissions: [
+          { id: 'me', type: 'user', role: 'owner', displayName: 'Io' },
+          { id: 'p1', type: 'user', role: 'reader', displayName: 'Anna' },
+          { id: 'anyoneWithLink', type: 'anyone', role: 'reader' }
+        ],
+        capabilities: { canAddChildren: true, canShare: true, canTrash: true }
+      },
+      {}
+    )
+    expect(folder.access).toEqual({
+      people: ['Anna'],
+      anyoneWithLink: true,
+      canShare: true,
+      canTrash: true
     })
   })
 
@@ -87,5 +117,29 @@ describe('presentFolders', () => {
   it('drops entries without an id and sorts', () => {
     const result = presentFolders([{ name: 'no id' }, file({ id: 'b' }), file({ id: 'a' })], {})
     expect(result.map((folder) => folder.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('toDriveFileItem', () => {
+  it('maps the file with who can see it', () => {
+    expect(
+      toDriveFileItem({
+        id: 'd',
+        name: 'Verbale.pdf',
+        mimeType: 'application/pdf',
+        ownedByMe: false,
+        shared: true,
+        owners: [{ displayName: 'Bruno' }],
+        capabilities: { canShare: false, canTrash: false }
+      })
+    ).toEqual({
+      id: 'd',
+      name: 'Verbale.pdf',
+      mimeType: 'application/pdf',
+      modifiedTime: null,
+      ownedByMe: false,
+      shared: true,
+      access: { people: ['Bruno'], anyoneWithLink: false, canShare: false, canTrash: false }
+    })
   })
 })

@@ -1,9 +1,22 @@
 import type { EmailDocument } from '@shared/email'
 import type { RendererApi } from '@shared/api'
-import type { DriveFolder, DriveSharing, EmlFolderListing, EmlParseResult } from '@shared/ipc'
+import type {
+  DriveFolder,
+  DriveItemAccess,
+  DriveSharing,
+  EmlFolderListing,
+  EmlParseResult
+} from '@shared/ipc'
 
 export type MockApi = {
   [Key in keyof RendererApi]: ReturnType<typeof vi.fn<RendererApi[Key]>>
+}
+
+export const MOCK_ACCESS: DriveItemAccess = {
+  people: [],
+  anyoneWithLink: false,
+  canShare: true,
+  canTrash: true
 }
 
 export const MOCK_DRIVE_FOLDER: DriveFolder = {
@@ -13,7 +26,8 @@ export const MOCK_DRIVE_FOLDER: DriveFolder = {
   ownedByMe: true,
   canAddChildren: true,
   lastUsedAt: null,
-  modifiedTime: null
+  modifiedTime: null,
+  access: MOCK_ACCESS
 }
 
 export const MOCK_FILE_SHARING: DriveSharing = {
@@ -92,6 +106,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     getDriveSharing: vi
       .fn<RendererApi['getDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
+    trashDriveItem: vi.fn<RendererApi['trashDriveItem']>().mockResolvedValue({ ok: true }),
     changeDriveSharing: vi
       .fn<RendererApi['changeDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),

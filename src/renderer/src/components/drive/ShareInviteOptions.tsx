@@ -8,7 +8,8 @@ import { failureSentence, inviteSentence, MAX_MESSAGE_LENGTH } from '@renderer/l
 
 type ShareInviteOptionsProps = {
   invite: ShareInviteControl
-  folderName: string
+  itemName: string
+  isFolder: boolean
 }
 
 function MessageField({ invite }: { invite: ShareInviteControl }): React.JSX.Element {
@@ -34,7 +35,8 @@ function MessageField({ invite }: { invite: ShareInviteControl }): React.JSX.Ele
 
 export function ShareInviteOptions({
   invite,
-  folderName
+  itemName,
+  isFolder
 }: ShareInviteOptionsProps): React.JSX.Element {
   const notifyId = useId()
   return (
@@ -62,7 +64,9 @@ export function ShareInviteOptions({
         </label>
       </div>
       {invite.notify && <MessageField invite={invite} />}
-      <Banner variant="info">{inviteSentence(invite.emails, folderName, invite.role)}</Banner>
+      <Banner variant="info">
+        {inviteSentence(invite.emails, itemName, invite.role, isFolder)}
+      </Banner>
       {invite.failed.length > 0 && <Banner>{failureSentence(invite.failed)}</Banner>}
     </div>
   )

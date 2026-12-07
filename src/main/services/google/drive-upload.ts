@@ -1,12 +1,13 @@
 import { Readable } from 'node:stream'
 
 import { DRIVE_FOLDER_MIME_TYPE } from './config'
+import type { DriveApiPermission } from './drive-sharing'
 
 const INVALID_GRANT = 'invalid_grant'
-const FOLDER_FIELDS =
-  'id, name, mimeType, parents, ownedByMe, owners(displayName), sharingUser(displayName), capabilities(canAddChildren), modifiedTime'
+const ACCESS_FIELDS =
+  'shared, permissions(id,type,role,displayName,emailAddress,domain,deleted), capabilities(canAddChildren,canShare,canTrash)'
+const FOLDER_FIELDS = `id, name, mimeType, parents, ownedByMe, owners(displayName), sharingUser(displayName), ${ACCESS_FIELDS}, modifiedTime`
 const LIST_FIELDS = `nextPageToken, files(${FOLDER_FIELDS})`
-const CHILDREN_FIELDS = `nextPageToken, files(${FOLDER_FIELDS}, shared)`
 const FILE_FIELDS = 'id, name'
 const FOLDER_QUERY = `mimeType='${DRIVE_FOLDER_MIME_TYPE}' and trashed=false`
 const LIST_PAGE_SIZE = 100
@@ -31,7 +32,9 @@ export type DriveFile = {
   readonly capabilities?: {
     readonly canAddChildren?: boolean | null
     readonly canShare?: boolean | null
+    readonly canTrash?: boolean | null
   } | null
+  readonly permissions?: ReadonlyArray<DriveApiPermission> | null
   readonly modifiedTime?: string | null
   readonly shared?: boolean | null
 }
@@ -68,6 +71,11 @@ export type DriveFilesApi = {
     readonly fields: string
     readonly supportsAllDrives: boolean
   }) => Promise<{ readonly data: DriveFile }>
+  readonly update: (params: {
+    readonly fileId: string
+    readonly requestBody: { readonly trashed: boolean }
+    readonly supportsAllDrives: boolean
+  }) => Promise<unknown>
 }
 
 export type DriveUploadInput = {
@@ -128,6 +136,10 @@ export async function createFolder(
   return { ...data, name: data.name ?? name }
 }
 
+export async function trashFile(files: DriveFilesApi, fileId: string): Promise<void> {
+  await files.update({ fileId, requestBody: { trashed: true }, supportsAllDrives: true })
+}
+
 function requireSafeParent(parentId: string): void {
   if (!SAFE_PARENT_ID.test(parentId)) {
     throw new Error('Invalid Drive parent folder id')
@@ -171,7 +183,7 @@ export async function listChildren(
   requireSafeParent(parentId)
   return listAll(files, {
     q: `'${parentId}' in parents and trashed=false`,
-    fields: CHILDREN_FIELDS,
+    fields: LIST_FIELDS,
     supportsAllDrives: true,
     includeItemsFromAllDrives: true
   })

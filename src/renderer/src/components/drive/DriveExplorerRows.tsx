@@ -1,11 +1,16 @@
-import type { DriveFileItem, DriveFolder } from '@shared/ipc'
+import type { ReactNode } from 'react'
 
+import type { DriveFileItem, DriveFolder, DriveItemAccess } from '@shared/ipc'
+
+import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import type { ExplorerItem } from '@renderer/hooks/use-drive-explorer'
+import { itemAccessText } from '@renderer/lib/folder-access'
 import { formatRelativeDay } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
 const ROW_CLASS =
-  'state-layer grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_180px_40px] items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
+  'state-layer grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_170px_32px] items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
 
 const FILE_ICONS: ReadonlyArray<{
   readonly match: RegExp
@@ -20,6 +25,11 @@ const FILE_ICONS: ReadonlyArray<{
 const DEFAULT_FILE_ICON = {
   icon: 'draft',
   tone: 'bg-surface-container-highest text-on-surface-variant'
+}
+
+type ItemActions = {
+  onShare?: (item: ExplorerItem) => void
+  onTrash?: (item: ExplorerItem) => void
 }
 
 function dayText(prefix: string, iso: string | null): string {
@@ -46,25 +56,93 @@ function Tile({
   )
 }
 
-type FolderRowProps = {
+function AccessLine({
+  access,
+  ownedByMe,
+  readOnly = false
+}: {
+  access: DriveItemAccess
+  ownedByMe: boolean
+  readOnly?: boolean
+}): React.JSX.Element {
+  const text = itemAccessText(access, ownedByMe)
+  return (
+    <span className="flex min-w-0 items-center gap-1 text-[13px] text-on-surface-variant">
+      <Icon name={readOnly ? 'lock' : 'group'} size={16} className="shrink-0" />
+      <span className="truncate">{readOnly ? `${text} · solo lettura` : text}</span>
+    </span>
+  )
+}
+
+function RowActions({
+  item,
+  access,
+  onShare,
+  onTrash
+}: ItemActions & { item: ExplorerItem; access: DriveItemAccess }): React.JSX.Element | null {
+  if (!onShare && !onTrash) {
+    return null
+  }
+  const share = onShare && access.canShare ? onShare : null
+  const trash = onTrash && access.canTrash ? onTrash : null
+  return (
+    <span className="flex w-[88px] shrink-0 items-center justify-end gap-0.5 pr-1">
+      {share && (
+        <Button
+          variant="text"
+          size="icon"
+          aria-label={`Condividi «${item.name}»`}
+          title="Condividi"
+          className="text-on-surface-variant"
+          onClick={() => share(item)}
+        >
+          <Icon name="person_add" size={22} />
+        </Button>
+      )}
+      {trash && (
+        <Button
+          variant="text"
+          size="icon"
+          aria-label={`Sposta «${item.name}» nel cestino`}
+          title="Sposta nel cestino"
+          className="text-on-surface-variant"
+          onClick={() => trash(item)}
+        >
+          <Icon name="delete" size={22} />
+        </Button>
+      )}
+    </span>
+  )
+}
+
+function RowShell({
+  children,
+  actions,
+  highlighted = false
+}: {
+  children: ReactNode
+  actions: ReactNode
+  highlighted?: boolean
+}): React.JSX.Element {
+  return (
+    <li className={cn('flex items-center rounded-md', highlighted && 'bg-success-container')}>
+      {children}
+      {actions}
+    </li>
+  )
+}
+
+type FolderRowProps = ItemActions & {
   folder: DriveFolder
-  showOwner?: boolean
   onOpen: (folder: DriveFolder) => void
 }
 
-export function FolderRow({
-  folder,
-  showOwner = false,
-  onOpen
-}: FolderRowProps): React.JSX.Element {
+export function FolderRow({ folder, onOpen, ...actions }: FolderRowProps): React.JSX.Element {
   const readOnly = !folder.canAddChildren
-  const details = [
-    showOwner && folder.ownerName ? `di ${folder.ownerName}` : '',
-    readOnly ? 'solo lettura' : ''
-  ].filter(Boolean)
+  const item = { id: folder.id, name: folder.name, isFolder: true }
 
   return (
-    <li>
+    <RowShell actions={<RowActions item={item} access={folder.access} {...actions} />}>
       <button
         type="button"
         data-testid={`explorer-folder-${folder.id}`}
@@ -80,12 +158,7 @@ export function FolderRow({
           />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-[15px] font-medium">{folder.name}</span>
-            {details.length > 0 && (
-              <span className="flex min-w-0 items-center gap-1 text-[13px] text-on-surface-variant">
-                {readOnly && <Icon name="lock" size={16} />}
-                <span className="truncate">{details.join(' · ')}</span>
-              </span>
-            )}
+            <AccessLine access={folder.access} ownedByMe={folder.ownedByMe} readOnly={readOnly} />
           </span>
         </span>
         <span className="text-[13px] text-on-surface-variant">
@@ -96,42 +169,56 @@ export function FolderRow({
         </span>
         <Icon name="chevron_right" size={24} className="text-on-surface-variant" />
       </button>
-    </li>
+    </RowShell>
   )
 }
 
-type FileRowProps = {
+type FileRowProps = ItemActions & {
   file: DriveFileItem
   highlighted?: boolean
   onOpen: (file: DriveFileItem) => void
 }
 
-export function FileRow({ file, highlighted = false, onOpen }: FileRowProps): React.JSX.Element {
+export function FileRow({
+  file,
+  highlighted = false,
+  onOpen,
+  ...actions
+}: FileRowProps): React.JSX.Element {
   const kind = FILE_ICONS.find(({ match }) => match.test(file.mimeType)) ?? DEFAULT_FILE_ICON
   const who = file.ownedByMe ? 'Messo da te' : 'Modificato'
+  const item = { id: file.id, name: file.name, isFolder: false }
 
   return (
-    <li>
+    <RowShell
+      highlighted={highlighted}
+      actions={<RowActions item={item} access={file.access} {...actions} />}
+    >
       <button
         type="button"
         data-testid={`explorer-file-${file.id}`}
-        className={cn(ROW_CLASS, highlighted && 'bg-success-container')}
+        className={ROW_CLASS}
         onClick={() => onOpen(file)}
       >
         <span className="flex min-w-0 items-center gap-3">
           <Tile icon={kind.icon} tone={kind.tone} />
-          <span className="truncate text-[15px]">{file.name}</span>
-          {highlighted && (
-            <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-semibold text-on-primary">
-              Nuovo
+          <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-[15px]">{file.name}</span>
+              {highlighted && (
+                <span className="shrink-0 rounded-full bg-success px-2.5 py-0.5 text-xs font-semibold text-on-primary">
+                  Nuovo
+                </span>
+              )}
             </span>
-          )}
+            <AccessLine access={file.access} ownedByMe={file.ownedByMe} />
+          </span>
         </span>
         <span className="text-[13px] text-on-surface-variant">
           {dayText(who, file.modifiedTime)}
         </span>
         <Icon name="open_in_new" size={22} className="text-on-surface-variant" />
       </button>
-    </li>
+    </RowShell>
   )
 }

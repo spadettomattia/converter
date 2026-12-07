@@ -65,12 +65,7 @@ function setup(result: DriveSharingResult = folderSharing()): Setup {
   const onClose = vi.fn()
   const onChanged = vi.fn()
   render(
-    <ShareDialog
-      folderId={FOLDER_ID}
-      folderName="Condominio"
-      onClose={onClose}
-      onChanged={onChanged}
-    />
+    <ShareDialog itemId={FOLDER_ID} itemName="Condominio" onClose={onClose} onChanged={onChanged} />
   )
   return { api, onClose, onChanged }
 }

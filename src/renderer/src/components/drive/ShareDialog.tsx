@@ -10,8 +10,8 @@ import { useShareInvite, type ShareInviteControl } from '@renderer/hooks/use-sha
 import { submitLabel } from '@renderer/lib/share-invite'
 
 type ShareDialogProps = {
-  folderId: string
-  folderName: string
+  itemId: string
+  itemName: string
   onClose: () => void
   onChanged?: () => void
 }
@@ -62,15 +62,16 @@ function DialogActions({
 }
 
 export function ShareDialog({
-  folderId,
-  folderName,
+  itemId,
+  itemName,
   onClose,
   onChanged
 }: ShareDialogProps): React.JSX.Element {
-  const { sharing, loading, pending, error, change } = useDriveSharing(folderId)
+  const { sharing, loading, pending, error, change } = useDriveSharing(itemId)
   const invite = useShareInvite(change, onChanged)
   const inviting = invite.emails.length > 0
   const canShare = sharing?.canShare === true
+  const isFolder = sharing?.isFolder !== false
 
   async function applyEdit(edit: SharingEdit): Promise<void> {
     if (await change(edit)) {
@@ -81,7 +82,7 @@ export function ShareDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        title={`Condividi «${folderName}»`}
+        title={`Condividi «${itemName}»`}
         icon="person_add"
         className="w-[640px]"
         data-testid="share-dialog"
@@ -92,12 +93,14 @@ export function ShareDialog({
           {loading && <Loading />}
           {sharing && !canShare && (
             <p className="text-sm text-on-surface-variant">
-              Non puoi cambiare chi ha accesso a questa cartella: chiedilo a chi la gestisce.
+              {isFolder
+                ? 'Non puoi cambiare chi ha accesso a questa cartella: chiedilo a chi la gestisce.'
+                : 'Non puoi cambiare chi ha accesso a questo file: chiedilo a chi lo gestisce.'}
             </p>
           )}
           {sharing && canShare && <ShareEmailField invite={invite} />}
           {sharing && canShare && inviting && (
-            <ShareInviteOptions invite={invite} folderName={folderName} />
+            <ShareInviteOptions invite={invite} itemName={itemName} isFolder={isFolder} />
           )}
           {sharing && canShare && !inviting && (
             <ShareAccessList

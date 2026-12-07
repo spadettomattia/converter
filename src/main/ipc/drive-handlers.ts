@@ -12,6 +12,7 @@ import {
   type DrivePickFolderResult,
   type DriveSharingResult,
   type DriveStatus,
+  type DriveTrashResult,
   type DriveUploadFailureReason,
   type DriveUploadResult
 } from '../../shared/ipc'
@@ -30,7 +31,8 @@ import {
   driveFolderIdSchema,
   driveFolderListRequestSchema,
   driveSharingChangeSchema,
-  driveSharingRequestSchema
+  driveSharingRequestSchema,
+  driveTrashRequestSchema
 } from './schemas'
 import {
   documentFileFor,
@@ -60,6 +62,7 @@ const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' 
 const SHARING_REJECTED: DriveSharingResult = { ok: false, reason: 'invalid' }
 const HISTORY_REJECTED: DriveHistoryResult = { ok: false, reason: 'failed' }
 const STATUS_REJECTED: DriveCloudStatusResult = { ok: false, reason: 'failed' }
+const TRASH_REJECTED: DriveTrashResult = { ok: false, reason: 'invalid' }
 
 const openFileSchema = z.object({
   fileId: z.string().regex(DRIVE_FILE_ID_PATTERN),
@@ -156,6 +159,14 @@ export function handleDriveChangeSharing(
   return change.success ? service.changeSharing(change.data) : Promise.resolve(SHARING_REJECTED)
 }
 
+export function handleDriveTrash(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveTrashResult> {
+  const request = driveTrashRequestSchema.safeParse(payload)
+  return request.success ? service.trash(request.data) : Promise.resolve(TRASH_REJECTED)
+}
+
 export function handleDriveCloudStatus(
   payload: unknown,
   { service }: DriveHandlerDeps
@@ -226,6 +237,9 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.driveChangeSharing, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveChangeSharing(payload, config) : SHARING_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveTrash, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveTrash(payload, config) : TRASH_REJECTED
   )
   ipcMain.handle(IPC_CHANNELS.driveHistory, (event) =>
     isTrusted(event) ? service.history() : HISTORY_REJECTED

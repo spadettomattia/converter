@@ -237,6 +237,8 @@ describe('FolderScreen folders', () => {
 
     await waitFor(() => expect(api.pickDriveFolder).toHaveBeenCalled())
     expect(await screen.findByRole('button', { name: /Mettilo in «Archivio»/ })).toBeEnabled()
-    expect(within(screen.getByTestId('explorer-breadcrumb')).getByText('Archivio')).toBeVisible()
+    expect(
+      within(screen.getByTestId('explorer-header')).getByRole('heading', { name: 'Archivio' })
+    ).toBeVisible()
   })
 })

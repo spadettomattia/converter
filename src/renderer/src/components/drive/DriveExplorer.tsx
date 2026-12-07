@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
+import { DriveExplorerHeader } from '@renderer/components/drive/DriveExplorerHeader'
 import { FileRow, FolderRow } from '@renderer/components/drive/DriveExplorerRows'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
@@ -9,8 +10,10 @@ import { Icon } from '@renderer/components/ui/icon'
 import {
   toExplorerFolder,
   type DriveExplorerControl,
-  type ExplorerContent
+  type ExplorerContent,
+  type ExplorerItem
 } from '@renderer/hooks/use-drive-explorer'
+import { cn } from '@renderer/lib/utils'
 
 type DriveExplorerProps = {
   control: DriveExplorerControl
@@ -19,60 +22,14 @@ type DriveExplorerProps = {
   highlightedFileId?: string | null
   onPickFromDrive: () => void
   onCreateFolder: () => void
+  onShareItem?: (item: ExplorerItem) => void
+  onTrashItem?: (item: ExplorerItem) => void
 }
 
 const LOAD_FAILED_MESSAGE = 'Non riesco a leggere le cartelle di Drive.'
 
 function openFile(file: DriveFileItem): void {
   void window.api.openDriveFile({ fileId: file.id }).catch(() => undefined)
-}
-
-function Breadcrumbs({ control }: { control: DriveExplorerControl }): React.JSX.Element {
-  const { trail, goTo } = control
-  return (
-    <nav
-      aria-label="Percorso"
-      data-testid="explorer-breadcrumb"
-      className="flex min-w-0 items-center gap-0.5"
-    >
-      <Button
-        variant="text"
-        size="sm"
-        className="text-on-surface-variant"
-        data-testid="explorer-home"
-        onClick={() => goTo(0)}
-      >
-        <Icon name="home" size={20} />
-        {trail.length === 0 ? (
-          <b className="text-[17px] text-on-surface">Google Drive</b>
-        ) : (
-          'Google Drive'
-        )}
-      </Button>
-      {trail.map((folder, index) => {
-        const last = index === trail.length - 1
-        return (
-          <span key={folder.id} className="flex min-w-0 items-center gap-0.5">
-            <Icon name="chevron_right" size={20} className="text-outline" />
-            {last ? (
-              <b className="truncate px-2 text-[17px]" aria-current="page">
-                {folder.name}
-              </b>
-            ) : (
-              <Button
-                variant="text"
-                size="sm"
-                className="truncate text-on-surface-variant"
-                onClick={() => goTo(index + 1)}
-              >
-                {folder.name}
-              </Button>
-            )}
-          </span>
-        )
-      })}
-    </nav>
-  )
 }
 
 function GroupTitle({ icon, children }: { icon: string; children: string }): React.JSX.Element {
@@ -124,7 +81,7 @@ function EmptyRoot({ onPickFromDrive, onCreateFolder }: ContentProps): React.JSX
 }
 
 function RootContent(props: ContentProps): React.JSX.Element {
-  const { content, control, onPickFromDrive } = props
+  const { content, control, onPickFromDrive, onShareItem, onTrashItem } = props
   if (content.status !== 'root') {
     return <></>
   }
@@ -139,7 +96,13 @@ function RootContent(props: ContentProps): React.JSX.Element {
           <GroupTitle icon="person">Il mio Drive</GroupTitle>
           <ul>
             {content.mine.map((folder) => (
-              <FolderRow key={folder.id} folder={folder} onOpen={open} />
+              <FolderRow
+                key={folder.id}
+                folder={folder}
+                onOpen={open}
+                onShare={onShareItem}
+                onTrash={onTrashItem}
+              />
             ))}
           </ul>
         </section>
@@ -149,7 +112,7 @@ function RootContent(props: ContentProps): React.JSX.Element {
           <GroupTitle icon="folder_shared">Condivisi con me</GroupTitle>
           <ul>
             {content.shared.map((folder) => (
-              <FolderRow key={folder.id} folder={folder} showOwner onOpen={open} />
+              <FolderRow key={folder.id} folder={folder} onOpen={open} onShare={onShareItem} />
             ))}
           </ul>
         </section>
@@ -167,14 +130,26 @@ function RootContent(props: ContentProps): React.JSX.Element {
   )
 }
 
-function FolderContent({ content, control, highlightedFileId }: ContentProps): React.JSX.Element {
+function FolderContent({
+  content,
+  control,
+  highlightedFileId,
+  onShareItem,
+  onTrashItem
+}: ContentProps): React.JSX.Element {
   if (content.status !== 'folder') {
     return <></>
   }
   const empty = content.folders.length === 0 && content.files.length === 0
+  const withActions = Boolean(onShareItem ?? onTrashItem)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_180px_40px] gap-3 border-b border-outline-variant px-3 py-2 text-xs font-semibold text-on-surface-variant">
+      <div
+        className={cn(
+          'grid grid-cols-[minmax(0,1fr)_170px_32px] gap-3 border-b border-outline-variant px-3 py-2 text-xs font-semibold text-on-surface-variant',
+          withActions && 'mr-[88px]'
+        )}
+      >
         <span>Nome</span>
         <span>Ultima modifica</span>
       </div>
@@ -192,6 +167,8 @@ function FolderContent({ content, control, highlightedFileId }: ContentProps): R
               key={folder.id}
               folder={folder}
               onOpen={(next) => control.openFolder(toExplorerFolder(next))}
+              onShare={onShareItem}
+              onTrash={onTrashItem}
             />
           ))}
           {content.files.map((file) => (
@@ -200,6 +177,8 @@ function FolderContent({ content, control, highlightedFileId }: ContentProps): R
               file={file}
               highlighted={file.id === highlightedFileId}
               onOpen={openFile}
+              onShare={onShareItem}
+              onTrash={onTrashItem}
             />
           ))}
         </ul>
@@ -210,7 +189,7 @@ function FolderContent({ content, control, highlightedFileId }: ContentProps): R
 
 export function DriveExplorer(props: DriveExplorerProps): React.JSX.Element {
   const { control, actions, accessLine } = props
-  const { content, current } = control
+  const { content } = control
 
   return (
     <section
@@ -218,30 +197,7 @@ export function DriveExplorer(props: DriveExplorerProps): React.JSX.Element {
       data-testid="drive-explorer"
       className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface-container-low"
     >
-      <div className="flex items-center gap-2 px-3 pt-3 pb-1">
-        <Breadcrumbs control={control} />
-        {current && (
-          <Button
-            variant="text"
-            className="ml-auto"
-            data-testid="explorer-open-in-drive"
-            onClick={() =>
-              void window.api
-                .openDriveFile({ fileId: current.id, folder: true })
-                .catch(() => undefined)
-            }
-          >
-            <Icon name="open_in_new" size={20} />
-            Apri in Drive
-          </Button>
-        )}
-      </div>
-      <div className="flex min-h-12 items-center gap-2 px-5 pb-2">
-        <div className="min-w-0 flex-1 text-[13px] text-on-surface-variant">
-          {current && accessLine}
-        </div>
-        {actions}
-      </div>
+      <DriveExplorerHeader control={control} actions={actions} accessLine={accessLine} />
       {content.status === 'loading' && (
         <div
           role="status"

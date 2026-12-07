@@ -22,6 +22,7 @@ export type ShareRoleOption = {
   readonly description: string
   readonly icon: string
   readonly ability: string
+  readonly fileAbility: string
 }
 
 export const SHARE_ROLE_OPTIONS: ReadonlyArray<ShareRoleOption> = [
@@ -30,21 +31,24 @@ export const SHARE_ROLE_OPTIONS: ReadonlyArray<ShareRoleOption> = [
     label: ROLE_LABELS.reader,
     description: 'Apre e scarica i file. Non può cambiare niente.',
     icon: 'visibility',
-    ability: 'aprire e scaricare i file'
+    ability: 'aprire e scaricare i file',
+    fileAbility: 'aprirlo e scaricarlo'
   },
   {
     value: 'commenter',
     label: ROLE_LABELS.commenter,
     description: 'Come sopra, e in più lascia commenti.',
     icon: 'comment',
-    ability: 'aprire i file e lasciare commenti'
+    ability: 'aprire i file e lasciare commenti',
+    fileAbility: 'aprirlo e lasciare commenti'
   },
   {
     value: 'writer',
     label: ROLE_LABELS.writer,
     description: 'Aggiunge, modifica e cancella i file della cartella.',
     icon: 'edit',
-    ability: 'aggiungere, modificare e cancellare i file'
+    ability: 'aggiungere, modificare e cancellare i file',
+    fileAbility: 'modificarlo'
   }
 ]
 

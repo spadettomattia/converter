@@ -9,6 +9,7 @@ import type {
   DriveCloudStatusRequest,
   DriveSharingChange,
   DriveSharingRequest,
+  DriveTrashRequest,
   EmlFileEntry,
   ExportRequest,
   OpenAttachmentRequest
@@ -172,6 +173,10 @@ export const driveCloudStatusRequestSchema: z.ZodType<DriveCloudStatusRequest> =
 })
 
 export const driveSharingRequestSchema: z.ZodType<DriveSharingRequest> = z.object({
+  fileId: driveFileIdSchema
+})
+
+export const driveTrashRequestSchema: z.ZodType<DriveTrashRequest> = z.object({
   fileId: driveFileIdSchema
 })
 

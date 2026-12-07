@@ -11,6 +11,7 @@ import {
   listChildren,
   listFolders,
   requireUploadableFolder,
+  trashFile,
   uploadToFolder,
   type DriveFilesApi
 } from './drive-upload'
@@ -20,13 +21,21 @@ function filesApi(): {
   readonly get: ReturnType<typeof vi.fn>
   readonly create: ReturnType<typeof vi.fn>
   readonly list: ReturnType<typeof vi.fn>
+  readonly update: ReturnType<typeof vi.fn>
 } {
   const get = vi.fn(async () => ({ data: { id: 'folder-1', name: 'Archivio' } }))
   const list = vi.fn(async () => ({ data: { files: [] as unknown[] } }))
   const create = vi.fn(async (params: { requestBody: { name: string } }) => ({
     data: { id: 'new-file-id', name: params.requestBody.name }
   }))
-  return { api: { get, create, list } as unknown as DriveFilesApi, get, create, list }
+  const update = vi.fn(async () => ({ data: {} }))
+  return {
+    api: { get, create, list, update } as unknown as DriveFilesApi,
+    get,
+    create,
+    list,
+    update
+  }
 }
 
 async function readAll(stream: Readable): Promise<Buffer> {
@@ -135,8 +144,12 @@ describe('listFolders', () => {
       includeItemsFromAllDrives: true,
       corpora: 'allDrives'
     })
-    expect(params.fields).toContain('capabilities(canAddChildren)')
+    expect(params.fields).toContain('capabilities(canAddChildren,canShare,canTrash)')
     expect(params.fields).toContain('sharingUser(displayName)')
+    expect(params.fields).toContain(
+      'permissions(id,type,role,displayName,emailAddress,domain,deleted)'
+    )
+    expect(params.fields).toContain('shared')
   })
 
   it('restricts the query to the children of a parent', async () => {
@@ -314,4 +327,18 @@ describe('requireUploadableFolder', () => {
       )
     }
   )
+})
+
+describe('trashFile', () => {
+  it('moves the item to the Drive trash without deleting it', async () => {
+    const { api, update } = filesApi()
+
+    await trashFile(api, 'Doc_1234567')
+
+    expect(update).toHaveBeenCalledWith({
+      fileId: 'Doc_1234567',
+      requestBody: { trashed: true },
+      supportsAllDrives: true
+    })
+  })
 })

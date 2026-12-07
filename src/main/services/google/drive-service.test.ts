@@ -39,6 +39,7 @@ type Harness = {
     get: ReturnType<typeof vi.fn>
     create: ReturnType<typeof vi.fn>
     list: ReturnType<typeof vi.fn>
+    update: ReturnType<typeof vi.fn>
   }
   readonly permissions: {
     list: ReturnType<typeof vi.fn>
@@ -116,7 +117,8 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
       requestBody.mimeType === FOLDER_MIME
         ? { data: { id: 'NewFolder-12345', name: requestBody.name, ownedByMe: true } }
         : { data: { id: 'file-1', name: requestBody.name } }
-    )
+    ),
+    update: vi.fn(async () => ({ data: {} }))
   }
   const permissions = {
     list: vi.fn(async () => ({ data: { permissions: [] as unknown[] } })),
@@ -315,7 +317,8 @@ describe('pickFolder', () => {
         ownedByMe: true,
         canAddChildren: true,
         lastUsedAt: '2026-04-01T00:00:00.000Z',
-        modifiedTime: null
+        modifiedTime: null,
+        access: { people: [], anyoneWithLink: false, canShare: false, canTrash: false }
       }
     })
     expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: true })
@@ -1142,6 +1145,205 @@ describe('sharing', () => {
     await service.disconnect()
 
     await expect(service.readSharing(FILE_ID)).resolves.toEqual({ ok: false, reason: 'invalid' })
+  })
+})
+
+describe('sharing what the app showed', () => {
+  const LISTED_FOLDER = 'Listed_folder_123'
+  const LISTED_FILE = 'Listed_file_1234'
+
+  function listedHarness(): Harness {
+    const listed = harness()
+    listed.files.list.mockResolvedValue({
+      data: {
+        files: [
+          { id: LISTED_FOLDER, name: 'Contratti', mimeType: FOLDER_MIME, ownedByMe: true },
+          { id: LISTED_FILE, name: 'Verbale.pdf', mimeType: 'application/pdf', ownedByMe: true }
+        ]
+      }
+    })
+    listed.files.get.mockResolvedValue({
+      data: { id: LISTED_FOLDER, name: 'Contratti', capabilities: { canShare: true } }
+    })
+    return listed
+  }
+
+  it('shares a folder and a file listed in the Drive explorer', async () => {
+    const { service, permissions } = listedHarness()
+
+    await service.listFolders({ parentId: 'root' })
+
+    await expect(service.readSharing(LISTED_FOLDER)).resolves.toMatchObject({ ok: true })
+    await expect(service.readSharing(LISTED_FILE)).resolves.toMatchObject({ ok: true })
+    expect(permissions.list).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: LISTED_FOLDER })
+    )
+  })
+
+  it('shares the top-level folders of a section', async () => {
+    const { service, files } = listedHarness()
+    files.list.mockResolvedValue({
+      data: { files: [{ id: LISTED_FOLDER, name: 'Contratti', ownedByMe: true }] }
+    })
+
+    await service.listFolders({ section: 'mine' })
+
+    await expect(service.readSharing(LISTED_FOLDER)).resolves.toMatchObject({ ok: true })
+  })
+
+  it('shares a created and a picked folder', async () => {
+    const { service } = harness()
+
+    await service.createFolder({ parentId: 'root', name: 'Fatture' })
+    await service.pickFolder()
+
+    await expect(service.readSharing('NewFolder-12345')).resolves.toMatchObject({ ok: true })
+    await expect(service.readSharing(PICKED_ID)).resolves.toMatchObject({ ok: true })
+  })
+
+  it('still refuses an id the app never showed', async () => {
+    const { service, permissions } = listedHarness()
+
+    await service.listFolders({ parentId: 'root' })
+
+    await expect(service.readSharing('Unknown_id_12345')).resolves.toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(permissions.list).not.toHaveBeenCalled()
+  })
+
+  it('does not trust a listing that finishes after disconnecting', async () => {
+    const { service, files } = listedHarness()
+    let finishListing: (value: unknown) => void = () => undefined
+    files.list.mockImplementationOnce(
+      () => new Promise((resolve) => (finishListing = resolve)) as never
+    )
+
+    const listing = service.listFolders({ parentId: 'root' })
+    await vi.waitFor(() => expect(files.list).toHaveBeenCalled())
+    await service.disconnect()
+    finishListing({ data: { files: [{ id: LISTED_FOLDER, name: 'Contratti' }] } })
+    await listing
+
+    await expect(service.readSharing(LISTED_FOLDER)).resolves.toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+  })
+
+  it('forgets the listed items after disconnecting', async () => {
+    const { service } = listedHarness()
+    await service.listFolders({ parentId: 'root' })
+
+    await service.disconnect()
+
+    await expect(service.readSharing(LISTED_FOLDER)).resolves.toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+  })
+})
+
+describe('trash', () => {
+  const LISTED_FILE = 'Listed_file_1234'
+
+  async function listedHarness(): Promise<Harness> {
+    const listed = harness()
+    listed.files.list.mockResolvedValue({
+      data: {
+        files: [{ id: LISTED_FILE, name: 'Verbale.pdf', mimeType: 'application/pdf' }]
+      }
+    })
+    await listed.service.listFolders({ parentId: 'root' })
+    return listed
+  }
+
+  it('moves a listed item to the Drive trash', async () => {
+    const { service, files } = await listedHarness()
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+    expect(files.update).toHaveBeenCalledWith({
+      fileId: LISTED_FILE,
+      requestBody: { trashed: true },
+      supportsAllDrives: true
+    })
+  })
+
+  it('forgets the item once it is in the trash', async () => {
+    const { service, files } = await listedHarness()
+
+    await service.trash({ fileId: LISTED_FILE })
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: false, reason: 'invalid' })
+    expect(files.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses an id the app never showed', async () => {
+    const { service, files } = harness()
+
+    expect(await service.trash({ fileId: 'Unknown_id_12345' })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(files.update).not.toHaveBeenCalled()
+  })
+
+  it('trashes a document kept in the upload history', async () => {
+    const { service, files, historyStore } = harness()
+    historyStore.history = {
+      uploads: [
+        {
+          fileId: LISTED_FILE,
+          fileName: 'Verbale.pdf',
+          folderId: FOLDER_ID,
+          folderName: 'Archivio',
+          attachments: 0,
+          uploadedAt: '2026-12-01T10:00:00.000Z'
+        }
+      ],
+      recipients: []
+    }
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+    expect(files.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('needs a stored token', async () => {
+    const { service, files, tokenStore } = await listedHarness()
+    tokenStore.token = null
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(files.update).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [driveError(403, 'insufficientFilePermissions'), 'access-denied'],
+    [driveError(404), 'not-found'],
+    [driveError(403, 'userRateLimitExceeded'), 'failed'],
+    [new Error('socket hang up'), 'failed']
+  ] as const)('maps %s to %s and logs it', async (error, reason) => {
+    const { service, files, logError } = await listedHarness()
+    files.update.mockRejectedValueOnce(error)
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: false, reason })
+    expect(logError).toHaveBeenCalledWith(error)
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+  })
+
+  it('drops a revoked token and asks to reconnect', async () => {
+    const { service, files, tokenStore, logError } = await listedHarness()
+    files.update.mockRejectedValueOnce(new Error('invalid_grant'))
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(tokenStore.token).toBeNull()
+    expect(logError).not.toHaveBeenCalled()
   })
 })
 

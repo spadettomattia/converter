@@ -15,6 +15,8 @@ import type {
   DriveSharingRequest,
   DriveSharingResult,
   DriveStatus,
+  DriveTrashRequest,
+  DriveTrashResult,
   DriveUploadRequest,
   DriveUploadResult,
   EmailDraftResult,
@@ -50,6 +52,7 @@ export interface RendererApi {
   uploadAttachmentsToDrive(request: DriveAttachmentsRequest): Promise<DriveAttachmentsResult>
   getDriveSharing(request: DriveSharingRequest): Promise<DriveSharingResult>
   changeDriveSharing(change: DriveSharingChange): Promise<DriveSharingResult>
+  trashDriveItem(request: DriveTrashRequest): Promise<DriveTrashResult>
   getDriveHistory(): Promise<DriveHistoryResult>
   getDriveCloudStatus(request: DriveCloudStatusRequest): Promise<DriveCloudStatusResult>
   openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>

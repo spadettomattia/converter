@@ -44,7 +44,8 @@ function createFilesApi(auth: OAuth2Client): DriveFilesApi {
         media: params.media,
         fields: params.fields,
         supportsAllDrives: params.supportsAllDrives
-      })
+      }),
+    update: (params) => files.update({ ...params, requestBody: { ...params.requestBody } })
   }
 }
 

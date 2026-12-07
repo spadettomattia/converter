@@ -4,10 +4,11 @@ import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
 import { ShareDialog } from '@renderer/components/drive/ShareDialog'
+import { TrashDialog } from '@renderer/components/drive/TrashDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
-import { toExplorerFolder } from '@renderer/hooks/use-drive-explorer'
+import { toExplorerFolder, type ExplorerItem } from '@renderer/hooks/use-drive-explorer'
 import { useDrivePanel } from '@renderer/hooks/use-drive-panel'
 import type { AppAction, AppState } from '@renderer/state/app-state'
 
@@ -16,10 +17,16 @@ type DriveScreenProps = {
   dispatch: Dispatch<AppAction>
 }
 
-type OpenDialog = 'none' | 'new-folder' | 'share'
+type OpenDialog =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'new-folder' }
+  | { readonly kind: 'share'; readonly item: ExplorerItem }
+  | { readonly kind: 'trash'; readonly item: ExplorerItem }
+
+const CLOSED: OpenDialog = { kind: 'none' }
 
 export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
-  const [dialog, setDialog] = useState<OpenDialog>('none')
+  const [dialog, setDialog] = useState<OpenDialog>(CLOSED)
   const [accessKey, setAccessKey] = useState(0)
   const drive = useDrivePanel(state.driveStart, accessKey)
   const { control, access } = drive
@@ -32,14 +39,22 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
         <Button
           variant="tonal"
           data-testid="drive-new-folder"
-          onClick={() => setDialog('new-folder')}
+          onClick={() => setDialog({ kind: 'new-folder' })}
         >
           <Icon name="create_new_folder" size={20} />
           Nuova cartella
         </Button>
       )}
       {current && access.canShare && (
-        <Button data-testid="drive-share" onClick={() => setDialog('share')}>
+        <Button
+          data-testid="drive-share"
+          onClick={() =>
+            setDialog({
+              kind: 'share',
+              item: { id: current.id, name: current.name, isFolder: true }
+            })
+          }
+        >
           <Icon name="person_add" size={20} />
           Condividi
         </Button>
@@ -67,26 +82,41 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
           accessLine={access.sentence}
           highlightedFileId={state.uploaded?.fileId ?? null}
           onPickFromDrive={() => void drive.pickFromDrive()}
-          onCreateFolder={() => setDialog('new-folder')}
+          onCreateFolder={() => setDialog({ kind: 'new-folder' })}
+          onShareItem={(item) => setDialog({ kind: 'share', item })}
+          onTrashItem={(item) => setDialog({ kind: 'trash', item })}
         />
       </DriveGate>
-      {dialog === 'new-folder' && (
+      {dialog.kind === 'new-folder' && (
         <NewFolderDialog
           parent={current}
           accessText={current ? access.sentence : null}
-          onClose={() => setDialog('none')}
+          onClose={() => setDialog(CLOSED)}
           onCreated={(folder) => {
-            setDialog('none')
+            setDialog(CLOSED)
             control.openFolder(toExplorerFolder(folder))
           }}
         />
       )}
-      {dialog === 'share' && current && (
+      {dialog.kind === 'share' && (
         <ShareDialog
-          folderId={current.id}
-          folderName={current.name}
-          onClose={() => setDialog('none')}
-          onChanged={() => setAccessKey((key) => key + 1)}
+          itemId={dialog.item.id}
+          itemName={dialog.item.name}
+          onClose={() => setDialog(CLOSED)}
+          onChanged={() => {
+            setAccessKey((key) => key + 1)
+            control.reload()
+          }}
+        />
+      )}
+      {dialog.kind === 'trash' && (
+        <TrashDialog
+          item={dialog.item}
+          onClose={() => setDialog(CLOSED)}
+          onTrashed={() => {
+            setDialog(CLOSED)
+            control.reload()
+          }}
         />
       )}
     </main>

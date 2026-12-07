@@ -11,7 +11,9 @@ import type {
   DriveSharingChange,
   DriveSharingFailureReason,
   DriveSharing,
-  DriveSharingResult
+  DriveSharingResult,
+  DriveTrashRequest,
+  DriveTrashResult
 } from '../../../shared/ipc'
 import type { GoogleConfig } from './config'
 import {
@@ -39,6 +41,7 @@ import {
   listChildren,
   listFolders,
   requireUploadableFolder,
+  trashFile,
   uploadToFolder,
   type DriveFile,
   type DriveFilesApi,
@@ -124,6 +127,7 @@ export interface DriveService {
   ) => Promise<DriveAttachmentsServiceOutcome>
   readonly readSharing: (fileId: string) => Promise<DriveSharingResult>
   readonly changeSharing: (change: DriveSharingChange) => Promise<DriveSharingResult>
+  readonly trash: (request: DriveTrashRequest) => Promise<DriveTrashResult>
   readonly history: () => Promise<DriveHistoryResult>
   readonly cloudStatus: (fileIds: ReadonlyArray<string>) => Promise<DriveCloudStatusResult>
   readonly cancelAuth: () => void
@@ -137,6 +141,8 @@ type Authorized =
 type DriveSession =
   | { readonly ok: true; readonly client: GoogleClientPort; readonly token: string }
   | { readonly ok: false; readonly reason: 'not-configured' | 'auth-required' }
+
+type DriveTrashFailure = Extract<DriveTrashResult, { readonly ok: false }>['reason']
 
 type DriveRun<T> =
   | { readonly ok: true; readonly value: T }
@@ -293,6 +299,41 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
+  function trust(generation: number, items: ReadonlyArray<{ readonly id: string }>): void {
+    if (generation === session.generation) {
+      items.forEach(({ id }) => shareable.add(id))
+    }
+  }
+
+  async function trashFailureFor(error: unknown): Promise<DriveTrashFailure> {
+    if (isInvalidGrantError(error)) {
+      await deps.tokenStore.clear()
+      return 'auth-required'
+    }
+    deps.logError(error)
+    if (isPermissionDeniedError(error)) {
+      return 'access-denied'
+    }
+    return isNotFoundError(error) ? 'not-found' : 'failed'
+  }
+
+  async function moveToTrash(fileId: string): Promise<DriveTrashResult> {
+    if (!(await isShareable(fileId))) {
+      return { ok: false, reason: 'invalid' }
+    }
+    const drive = await openSession()
+    if (!drive.ok) {
+      return drive
+    }
+    try {
+      await trashFile(drive.client.files(drive.token), fileId)
+      shareable.delete(fileId)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, reason: await trashFailureFor(error) }
+    }
+  }
+
   async function isShareable(fileId: string): Promise<boolean> {
     if (shareable.has(fileId)) {
       return true
@@ -368,6 +409,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       return { ok: true }
     },
     async listFolders(request) {
+      const generation = session.generation
       const run = await withDrive(async (files) =>
         'parentId' in request
           ? listChildren(files, request.parentId)
@@ -377,32 +419,41 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
         const reason = run.reason === 'access-denied' ? 'folder-unavailable' : run.reason
         return { ok: false, reason }
       }
-      const folders = 'parentId' in request ? run.value.filter(isFolder) : run.value
-      return {
-        ok: true,
-        folders: presentFolders(folders, await deps.recentStore.load()),
-        files: 'parentId' in request ? presentFiles(run.value) : []
-      }
+      const folders = presentFolders(
+        'parentId' in request ? run.value.filter(isFolder) : run.value,
+        await deps.recentStore.load()
+      )
+      const files = 'parentId' in request ? presentFiles(run.value) : []
+      trust(generation, [...folders, ...files])
+      return { ok: true, folders, files }
     },
     async pickFolder() {
       if (!deps.config) {
         return { ok: false, reason: 'not-configured' }
       }
+      const generation = session.generation
       const picked = await authorize(deps.config, true)
       if (!picked.ok) {
         return picked
       }
-      return picked.folder
-        ? { ok: true, folder: toDriveFolder(picked.folder, await deps.recentStore.load()) }
-        : { ok: false, reason: 'failed' }
+      if (!picked.folder) {
+        return { ok: false, reason: 'failed' }
+      }
+      const folder = toDriveFolder(picked.folder, await deps.recentStore.load())
+      trust(generation, [folder])
+      return { ok: true, folder }
     },
     async createFolder({ parentId, name }) {
+      const generation = session.generation
       const run = await exclusive('createFolder', () =>
         withDrive((files) => createFolder(files, name, parentId))
       )
-      return run.ok
-        ? { ok: true, folder: toDriveFolder(run.value, await deps.recentStore.load()) }
-        : run
+      if (!run.ok) {
+        return run
+      }
+      const folder = toDriveFolder(run.value, await deps.recentStore.load())
+      trust(generation, [folder])
+      return { ok: true, folder }
     },
     async upload(input, folderId, attachments) {
       const generation = session.generation
@@ -444,6 +495,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     },
     readSharing: (fileId) => withSharing(fileId, null),
     changeSharing: (change) => withSharing(change.fileId, change),
+    trash: ({ fileId }) => moveToTrash(fileId),
     async history() {
       return { ok: true, history: await deps.historyStore.load() }
     },

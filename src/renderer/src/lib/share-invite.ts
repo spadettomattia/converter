@@ -30,19 +30,24 @@ export function hasSeparator(text: string): boolean {
   return SEPARATORS.test(text)
 }
 
-function ability(role: DriveShareRole): string {
-  return SHARE_ROLE_OPTIONS.find((option) => option.value === role)?.ability ?? ''
+function ability(role: DriveShareRole, isFolder: boolean): string {
+  const option = SHARE_ROLE_OPTIONS.find((candidate) => candidate.value === role)
+  if (!option) {
+    return ''
+  }
+  return isFolder ? option.ability : option.fileAbility
 }
 
 export function inviteSentence(
   emails: ReadonlyArray<string>,
-  folderName: string,
-  role: DriveShareRole
+  itemName: string,
+  role: DriveShareRole,
+  isFolder: boolean
 ): string {
   const names = joinNames(emails)
   return emails.length === 1
-    ? `${names} troverà «${folderName}» in Condivisi con me sul suo Drive e potrà ${ability(role)}.`
-    : `${names} troveranno «${folderName}» in Condivisi con me sul loro Drive e potranno ${ability(role)}.`
+    ? `${names} troverà «${itemName}» in Condivisi con me sul suo Drive e potrà ${ability(role, isFolder)}.`
+    : `${names} troveranno «${itemName}» in Condivisi con me sul loro Drive e potranno ${ability(role, isFolder)}.`
 }
 
 export function submitLabel(count: number): string {

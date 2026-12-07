@@ -12,6 +12,12 @@ export type ExplorerFolder = {
   readonly canAddChildren: boolean
 }
 
+export type ExplorerItem = {
+  readonly id: string
+  readonly name: string
+  readonly isFolder: boolean
+}
+
 export type ExplorerContent =
   | { readonly status: 'loading' }
   | { readonly status: 'error'; readonly authRequired: boolean }

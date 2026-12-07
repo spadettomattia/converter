@@ -12,6 +12,7 @@ import {
   driveCreateFolderRequestSchema,
   driveSharingChangeSchema,
   driveSharingRequestSchema,
+  driveTrashRequestSchema,
   driveFolderListRequestSchema,
   exportRequestSchema,
   openAttachmentRequestSchema,
@@ -380,4 +381,19 @@ describe('driveSharingChangeSchema', () => {
   ])('rejects %j', (value) => {
     expect(driveSharingChangeSchema.safeParse(value).success).toBe(false)
   })
+})
+
+describe('driveTrashRequestSchema', () => {
+  it('accepts a Drive file id', () => {
+    expect(driveTrashRequestSchema.parse({ fileId: '1AbC_dEf-123456' })).toEqual({
+      fileId: '1AbC_dEf-123456'
+    })
+  })
+
+  it.each([null, {}, { fileId: '' }, { fileId: '../../etc' }, { fileId: 7 }])(
+    'rejects %j',
+    (value) => {
+      expect(driveTrashRequestSchema.safeParse(value).success).toBe(false)
+    }
+  )
 })

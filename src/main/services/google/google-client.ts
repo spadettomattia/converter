@@ -26,6 +26,13 @@ function createPermissionsApi(auth: OAuth2Client): DrivePermissionsApi {
   }
 }
 
+async function readAccountId(auth: OAuth2Client): Promise<string | null> {
+  const { data } = await drive({ version: 'v3', auth }).about.get({
+    fields: 'user(permissionId)'
+  })
+  return data.user?.permissionId ?? null
+}
+
 function createFilesApi(auth: OAuth2Client): DriveFilesApi {
   const { files } = drive({ version: 'v3', auth })
   return {
@@ -50,6 +57,9 @@ export function createGoogleClient(config: GoogleConfig): GoogleClientPort {
         redirect_uri: redirectUri
       })
       return tokens.refresh_token ?? null
+    },
+    accountId(refreshToken) {
+      return readAccountId(authorizedClient(config, refreshToken))
     },
     files(refreshToken) {
       return createFilesApi(authorizedClient(config, refreshToken))

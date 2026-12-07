@@ -20,7 +20,9 @@ import { googleConfigFromEnv } from './services/google/config'
 import { createDriveService, type DriveService } from './services/google/drive-service'
 import { createGoogleClient, createPkceGenerator } from './services/google/google-client'
 import { startLoopbackAuthorization } from './services/google/oauth-loopback'
+import type { AtomicTextFileDeps } from './services/google/atomic-text-file'
 import { createRecentFolderStore } from './services/google/recent-folder-store'
+import { createUploadHistoryStore } from './services/google/upload-history-store'
 import { createTokenStore } from './services/google/token-store'
 import {
   ATTACHMENTS_DIR_NAME,
@@ -37,6 +39,7 @@ const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
 const LEGACY_FOLDER_FILE_NAME = 'drive-folder.json'
 const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
+const UPLOAD_HISTORY_FILE_NAME = 'drive-history.json'
 const STATE_BYTES = 32
 
 const logError = (label: string) => (error: unknown) => logSafeError(label, error)
@@ -65,6 +68,23 @@ export function createOpenAttachmentDeps(): OpenAttachmentDeps {
   }
 }
 
+function userDataTextFile(
+  fileName: string,
+  failureLabel: string
+): Omit<AtomicTextFileDeps, 'maxBytes'> {
+  return {
+    filePath: join(app.getPath('userData'), fileName),
+    newId: randomUUID,
+    fs: {
+      readFile: readHeadText,
+      writeFile: (path, data) => writeFile(path, data, 'utf8'),
+      rename,
+      rm: (path) => rm(path, { force: true })
+    },
+    logError: logError(failureLabel)
+  }
+}
+
 export function createAppDriveService(): DriveService {
   const config = googleConfigFromEnv()
   return createDriveService({
@@ -76,16 +96,12 @@ export function createAppDriveService(): DriveService {
       logError: logError('Google token store failed')
     }),
     recentStore: createRecentFolderStore({
-      filePath: join(app.getPath('userData'), RECENT_FOLDERS_FILE_NAME),
-      now: () => new Date(),
-      newId: randomUUID,
-      fs: {
-        readFile: readHeadText,
-        writeFile: (path, data) => writeFile(path, data, 'utf8'),
-        rename,
-        rm: (path) => rm(path, { force: true })
-      },
-      logError: logError('Drive recent folders failed')
+      ...userDataTextFile(RECENT_FOLDERS_FILE_NAME, 'Drive recent folders failed'),
+      now: () => new Date()
+    }),
+    historyStore: createUploadHistoryStore({
+      ...userDataTextFile(UPLOAD_HISTORY_FILE_NAME, 'Drive upload history failed'),
+      now: () => new Date()
     }),
     startAuthorization: (googleConfig, { pickFolder }) =>
       startLoopbackAuthorization({

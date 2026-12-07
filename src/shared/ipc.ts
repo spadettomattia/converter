@@ -20,6 +20,8 @@ export const IPC_CHANNELS = {
   driveUploadAttachments: 'drive:upload-attachments',
   driveSharing: 'drive:sharing',
   driveChangeSharing: 'drive:change-sharing',
+  driveHistory: 'drive:history',
+  driveCloudStatus: 'drive:cloud-status',
   openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
@@ -258,3 +260,46 @@ export type DriveSharingFailureReason =
 export type DriveSharingResult =
   | { readonly ok: true; readonly sharing: DriveSharing }
   | { readonly ok: false; readonly reason: DriveSharingFailureReason }
+
+export type DriveHistoryEntry = {
+  readonly fileId: string
+  readonly fileName: string
+  readonly folderId: string
+  readonly folderName: string
+  readonly attachments: number
+  readonly uploadedAt: string
+}
+
+export type DriveRecipient = {
+  readonly email: string
+  readonly name: string | null
+  readonly lastSharedAt: string
+}
+
+export type DriveHistory = {
+  readonly uploads: ReadonlyArray<DriveHistoryEntry>
+  readonly recipients: ReadonlyArray<DriveRecipient>
+}
+
+export type DriveCloudState = 'available' | 'trashed' | 'missing' | 'unknown'
+
+export type DriveCloudStatus = {
+  readonly fileId: string
+  readonly state: DriveCloudState
+  readonly name: string | null
+  readonly modifiedAt: string | null
+  readonly modifiedBy: string | null
+  readonly shared: boolean
+}
+
+export type DriveHistoryResult =
+  | { readonly ok: true; readonly history: DriveHistory }
+  | { readonly ok: false; readonly reason: 'failed' }
+
+export type DriveCloudStatusRequest = {
+  readonly fileIds: ReadonlyArray<string>
+}
+
+export type DriveCloudStatusResult =
+  | { readonly ok: true; readonly statuses: ReadonlyArray<DriveCloudStatus> }
+  | { readonly ok: false; readonly reason: 'not-configured' | 'auth-required' | 'failed' }

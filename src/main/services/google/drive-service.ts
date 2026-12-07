@@ -1,5 +1,7 @@
 import type {
   DriveAttachmentsOutcome,
+  DriveCloudStatusResult,
+  DriveHistoryResult,
   DriveConnectResult,
   DriveCreateFolderRequest,
   DriveCreateFolderResult,
@@ -8,6 +10,7 @@ import type {
   DriveFolderListResult,
   DriveSharingChange,
   DriveSharingFailureReason,
+  DriveSharing,
   DriveSharingResult
 } from '../../../shared/ipc'
 import type { GoogleConfig } from './config'
@@ -19,12 +22,13 @@ import {
   SharingRejectedError,
   type DrivePermissionsApi
 } from './drive-sharing'
+import { readCloudStatus } from './drive-status'
 import {
   createFolder,
   FolderRejectedError,
   getFolder,
   isInvalidGrantError,
-  isParentUnavailableError,
+  isNotFoundError,
   isPermissionDeniedError,
   listFolders,
   requireUploadableFolder,
@@ -41,9 +45,11 @@ import {
 } from './oauth-loopback'
 import type { RecentFolderStore } from './recent-folder-store'
 import type { TokenStore } from './token-store'
+import type { UploadHistoryStore } from './upload-history-store'
 
 export type GoogleClientPort = {
   readonly exchangeCode: (params: AuthorizationResult) => Promise<string | null>
+  readonly accountId: (refreshToken: string) => Promise<string | null>
   readonly files: (refreshToken: string) => DriveFilesApi
   readonly permissions: (refreshToken: string) => DrivePermissionsApi
   readonly revoke: (refreshToken: string) => Promise<void>
@@ -53,6 +59,7 @@ export type DriveServiceDeps = {
   readonly config: GoogleConfig | null
   readonly tokenStore: TokenStore
   readonly recentStore: RecentFolderStore
+  readonly historyStore: UploadHistoryStore
   readonly startAuthorization: (
     config: GoogleConfig,
     options: { readonly pickFolder: boolean }
@@ -110,6 +117,8 @@ export interface DriveService {
   ) => Promise<DriveAttachmentsServiceOutcome>
   readonly readSharing: (fileId: string) => Promise<DriveSharingResult>
   readonly changeSharing: (change: DriveSharingChange) => Promise<DriveSharingResult>
+  readonly history: () => Promise<DriveHistoryResult>
+  readonly cloudStatus: (fileIds: ReadonlyArray<string>) => Promise<DriveCloudStatusResult>
   readonly cancelAuth: () => void
   readonly disconnect: () => Promise<void>
 }
@@ -125,6 +134,20 @@ type DriveSession =
 type DriveRun<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: DriveServiceFailure }
+
+function recipientOf(
+  sharing: DriveSharing,
+  email: string
+): { readonly email: string; readonly name: string | null } {
+  const person = sharing.permissions.find(
+    (permission) => permission.email?.toLowerCase() === email.toLowerCase()
+  )
+  return { email, name: person?.name ?? null }
+}
+
+function statusFailure(reason: DriveServiceFailure): 'not-configured' | 'auth-required' | 'failed' {
+  return reason === 'not-configured' || reason === 'auth-required' ? reason : 'failed'
+}
 
 export function createDriveService(deps: DriveServiceDeps): DriveService {
   const pending: { busy: boolean; session: LoopbackSession | null } = {
@@ -166,6 +189,19 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     return { ok: true, refreshToken, folder }
   }
 
+  async function bindHistory(config: GoogleConfig, refreshToken: string): Promise<void> {
+    try {
+      const accountId = await deps.createClient(config).accountId(refreshToken)
+      if (!accountId) {
+        throw new Error('Google returned no account id')
+      }
+      await deps.historyStore.useAccount(accountId)
+    } catch (error) {
+      deps.logError(error)
+      await deps.historyStore.clear()
+    }
+  }
+
   async function authorize(config: GoogleConfig, pickFolder: boolean): Promise<Authorized> {
     if (pending.busy) {
       return { ok: false, reason: 'failed' }
@@ -175,6 +211,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       const authorized = await runRound(config, pickFolder)
       if (authorized.ok) {
         await deps.tokenStore.save(authorized.refreshToken)
+        await bindHistory(config, authorized.refreshToken)
       }
       return authorized
     } catch (error) {
@@ -204,7 +241,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     if (isPermissionDeniedError(error)) {
       return 'access-denied'
     }
-    return isParentUnavailableError(error) ? 'folder-unavailable' : 'failed'
+    return isNotFoundError(error) ? 'folder-unavailable' : 'failed'
   }
 
   async function sharingFailureFor(error: unknown): Promise<DriveSharingFailureReason> {
@@ -223,7 +260,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     if (isPermissionDeniedError(error)) {
       return 'access-denied'
     }
-    return isParentUnavailableError(error) ? 'not-found' : 'failed'
+    return isNotFoundError(error) ? 'not-found' : 'failed'
   }
 
   async function openSession(): Promise<DriveSession> {
@@ -256,17 +293,22 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     if (!shareable.has(fileId)) {
       return { ok: false, reason: 'invalid' }
     }
-    const session = await openSession()
-    if (!session.ok) {
-      return session
+    const generation = session.generation
+    const drive = await openSession()
+    if (!drive.ok) {
+      return drive
     }
-    const files = session.client.files(session.token)
-    const permissions = session.client.permissions(session.token)
+    const files = drive.client.files(drive.token)
+    const permissions = drive.client.permissions(drive.token)
     try {
       if (change) {
         await applySharingChange(permissions, change)
       }
-      return { ok: true, sharing: await readSharing(files, permissions, fileId) }
+      const sharing = await readSharing(files, permissions, fileId)
+      if (change?.action === 'add' && generation === session.generation) {
+        await deps.historyStore.rememberRecipient(recipientOf(sharing, change.email))
+      }
+      return { ok: true, sharing }
     } catch (error) {
       return { ok: false, reason: await sharingFailureFor(error) }
     }
@@ -353,12 +395,18 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
             shareable.add(uploaded.fileId).add(folderId)
           }
           await deps.recentStore.touch(folderId)
-          return {
-            ...uploaded,
-            folderName: folder.name ?? '',
-            folderId,
-            attachments: await uploadEach(files, folderId, attachments)
+          const folderName = folder.name ?? ''
+          const outcome = await uploadEach(files, folderId, attachments)
+          if (generation === session.generation) {
+            await deps.historyStore.recordUpload({
+              fileId: uploaded.fileId,
+              fileName: uploaded.fileName,
+              folderId,
+              folderName,
+              attachments: outcome.uploaded
+            })
           }
+          return { ...uploaded, folderName, folderId, attachments: outcome }
         })
       )
       return run.ok ? { ok: true, ...run.value } : run
@@ -376,6 +424,18 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     },
     readSharing: (fileId) => withSharing(fileId, null),
     changeSharing: (change) => withSharing(change.fileId, change),
+    async history() {
+      return { ok: true, history: await deps.historyStore.load() }
+    },
+    async cloudStatus(fileIds) {
+      const known = new Set((await deps.historyStore.load()).uploads.map(({ fileId }) => fileId))
+      const requested = [...new Set(fileIds)].filter((fileId) => known.has(fileId))
+      const run = await withDrive((files) => readCloudStatus(files, requested, deps.logError))
+      if (!run.ok) {
+        return { ok: false, reason: statusFailure(run.reason) }
+      }
+      return { ok: true, statuses: run.value }
+    },
     cancelAuth() {
       pending.session?.cancel()
     },
@@ -388,6 +448,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       shareable.clear()
       await deps.tokenStore.clear()
       await deps.recentStore.clear()
+      await deps.historyStore.clear()
     }
   }
 }

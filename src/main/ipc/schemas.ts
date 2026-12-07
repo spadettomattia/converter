@@ -6,6 +6,7 @@ import type {
   DriveAttachmentsRequest,
   DriveCreateFolderRequest,
   DriveFolderListRequest,
+  DriveCloudStatusRequest,
   DriveSharingChange,
   DriveSharingRequest,
   EmlFileEntry,
@@ -162,6 +163,12 @@ const driveFileIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN)
 const drivePermissionIdSchema = z.string().regex(DRIVE_PERMISSION_ID_PATTERN)
 const driveShareRoleSchema = z.enum(DRIVE_SHARE_ROLES)
 const shareEmailSchema = z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email())
+
+export const MAX_CLOUD_STATUS_IDS = 50
+
+export const driveCloudStatusRequestSchema: z.ZodType<DriveCloudStatusRequest> = z.object({
+  fileIds: z.array(driveFileIdSchema).min(1).max(MAX_CLOUD_STATUS_IDS)
+})
 
 export const driveSharingRequestSchema: z.ZodType<DriveSharingRequest> = z.object({
   fileId: driveFileIdSchema

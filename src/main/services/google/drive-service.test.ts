@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { DriveHistory } from '../../../shared/ipc'
+
 import { createDriveService, type DriveService, type DriveServiceDeps } from './drive-service'
 import type { DrivePermissionsApi } from './drive-sharing'
 import type { DriveFilesApi } from './drive-upload'
@@ -11,6 +13,7 @@ import {
 } from './oauth-loopback'
 import type { RecentFolderStore } from './recent-folder-store'
 import type { TokenStore } from './token-store'
+import type { UploadHistoryStore } from './upload-history-store'
 
 const INPUT = { fileName: 'Report.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([1]) }
 const PICKED_ID = '1AbC_dEf-123456'
@@ -31,6 +34,7 @@ type Harness = {
   readonly service: DriveService
   readonly tokenStore: TokenStore & { token: string | null }
   readonly recentStore: RecentFolderStore & { recent: Record<string, string> }
+  readonly historyStore: UploadHistoryStore & { history: DriveHistory }
   readonly files: {
     get: ReturnType<typeof vi.fn>
     create: ReturnType<typeof vi.fn>
@@ -43,6 +47,7 @@ type Harness = {
     delete: ReturnType<typeof vi.fn>
   }
   readonly exchangeCode: ReturnType<typeof vi.fn>
+  readonly accountId: ReturnType<typeof vi.fn>
   readonly revoke: ReturnType<typeof vi.fn>
   readonly startAuthorization: ReturnType<typeof vi.fn>
   readonly cancel: ReturnType<typeof vi.fn>
@@ -70,6 +75,32 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
       recentStore.recent = {}
     })
   }
+  const historyStore = {
+    history: { uploads: [], recipients: [] } as DriveHistory,
+    load: vi.fn(async () => historyStore.history),
+    recordUpload: vi.fn(async (upload: Omit<DriveHistory['uploads'][number], 'uploadedAt'>) => {
+      historyStore.history = {
+        ...historyStore.history,
+        uploads: [
+          { ...upload, uploadedAt: '2026-12-01T10:00:00.000Z' },
+          ...historyStore.history.uploads
+        ]
+      }
+    }),
+    useAccount: vi.fn(async () => undefined),
+    rememberRecipient: vi.fn(async (recipient: { email: string; name: string | null }) => {
+      historyStore.history = {
+        ...historyStore.history,
+        recipients: [
+          { ...recipient, lastSharedAt: '2026-12-01T10:00:00.000Z' },
+          ...historyStore.history.recipients
+        ]
+      }
+    }),
+    clear: vi.fn(async () => {
+      historyStore.history = { uploads: [], recipients: [] }
+    })
+  }
   const files = {
     get: vi.fn(async () => ({
       data: {
@@ -94,6 +125,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     delete: vi.fn(async () => ({ data: {} }))
   }
   const exchangeCode = vi.fn(async () => 'refresh-1')
+  const accountId = vi.fn(async () => 'account-1')
   const revoke = vi.fn(async () => undefined)
   const cancel = vi.fn()
   const session: LoopbackSession = {
@@ -111,9 +143,11 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     config: options.configured === false ? null : { clientId: 'id', clientSecret: 'secret' },
     tokenStore,
     recentStore,
+    historyStore,
     startAuthorization,
     createClient: () => ({
       exchangeCode,
+      accountId,
       files: () => files as unknown as DriveFilesApi,
       permissions: () => permissions as unknown as DrivePermissionsApi,
       revoke
@@ -125,9 +159,11 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     service: createDriveService(deps),
     tokenStore,
     recentStore,
+    historyStore,
     files,
     permissions,
     exchangeCode,
+    accountId,
     revoke,
     startAuthorization,
     cancel,
@@ -168,6 +204,35 @@ describe('connect', () => {
     expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: false })
     expect(tokenStore.token).toBe('refresh-1')
     expect(files.get).not.toHaveBeenCalled()
+  })
+
+  it('ties the upload history to the connected account', async () => {
+    const { service, historyStore, accountId } = harness({ token: null })
+
+    await service.connect()
+
+    expect(accountId).toHaveBeenCalledWith('refresh-1')
+    expect(historyStore.useAccount).toHaveBeenCalledWith('account-1')
+  })
+
+  it('forgets the upload history when the account cannot be identified', async () => {
+    const { service, historyStore, accountId, logError } = harness({ token: null })
+    accountId.mockRejectedValueOnce(new Error('offline'))
+
+    expect(await service.connect()).toEqual({ ok: true })
+    expect(historyStore.useAccount).not.toHaveBeenCalled()
+    expect(historyStore.clear).toHaveBeenCalled()
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not touch the upload history when the connection fails', async () => {
+    const { service, startAuthorization, historyStore } = harness({ token: null })
+    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthCancelledError()))
+
+    await service.connect()
+
+    expect(historyStore.useAccount).not.toHaveBeenCalled()
+    expect(historyStore.clear).not.toHaveBeenCalled()
   })
 
   it('forgets the recent folders after a successful connection', async () => {
@@ -223,6 +288,14 @@ describe('pickFolder', () => {
 
     expect(await service.pickFolder()).toEqual({ ok: false, reason: 'not-configured' })
     expect(startAuthorization).not.toHaveBeenCalled()
+  })
+
+  it('ties the upload history to the account chosen in the picker', async () => {
+    const { service, historyStore } = harness({ token: null })
+
+    await service.pickFolder()
+
+    expect(historyStore.useAccount).toHaveBeenCalledWith('account-1')
   })
 
   it('runs the picker round, stores the token and returns the folder', async () => {
@@ -1009,5 +1082,224 @@ describe('disconnect', () => {
     expect(tokenStore.token).toBeNull()
     expect(recentStore.clear).toHaveBeenCalled()
     expect(logError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('upload history', () => {
+  const FILE_ID = 'file-1-abcdef'
+  const OTHER_ID = 'file-2-abcdef'
+
+  function uploadableFolder(target: Harness): void {
+    target.files.get.mockResolvedValueOnce({
+      data: {
+        id: FOLDER_ID,
+        name: 'Archivio',
+        mimeType: FOLDER_MIME,
+        capabilities: { canAddChildren: true }
+      }
+    })
+  }
+
+  it('records a successful upload with its folder and attachments', async () => {
+    const target = harness()
+    uploadableFolder(target)
+    target.files.create.mockResolvedValueOnce({ data: { id: FILE_ID, name: 'Report.pdf' } })
+
+    await target.service.upload(INPUT, FOLDER_ID, [{ ...INPUT, id: 'a1', fileName: 'foto.jpg' }])
+
+    expect(target.historyStore.recordUpload).toHaveBeenCalledWith({
+      fileId: FILE_ID,
+      fileName: 'Report.pdf',
+      folderId: FOLDER_ID,
+      folderName: 'Archivio',
+      attachments: 1
+    })
+  })
+
+  it('does not record a failed upload', async () => {
+    const target = harness()
+    target.files.get.mockRejectedValueOnce(driveError(404))
+
+    await target.service.upload(INPUT, FOLDER_ID, [])
+
+    expect(target.historyStore.recordUpload).not.toHaveBeenCalled()
+  })
+
+  it('does not record an upload that finishes after disconnecting', async () => {
+    const target = harness()
+    uploadableFolder(target)
+    let finishUpload: (value: unknown) => void = () => undefined
+    target.files.create.mockImplementationOnce(
+      () => new Promise((resolve) => (finishUpload = resolve)) as never
+    )
+
+    const upload = target.service.upload(INPUT, FOLDER_ID, [])
+    await vi.waitFor(() => expect(target.files.create).toHaveBeenCalled())
+    await target.service.disconnect()
+    finishUpload({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await upload
+
+    expect(target.historyStore.recordUpload).not.toHaveBeenCalled()
+  })
+
+  it('returns the stored history', async () => {
+    const target = harness()
+    target.historyStore.history = {
+      uploads: [],
+      recipients: [
+        { email: 'anna@example.com', name: 'Anna', lastSharedAt: '2026-12-01T10:00:00.000Z' }
+      ]
+    }
+
+    expect(await target.service.history()).toEqual({
+      ok: true,
+      history: target.historyStore.history
+    })
+  })
+
+  it('remembers the person a document was sent to, with the name Drive knows', async () => {
+    const target = harness()
+    uploadableFolder(target)
+    target.files.create.mockResolvedValueOnce({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await target.service.upload(INPUT, FOLDER_ID, [])
+    target.files.get.mockResolvedValue({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    target.permissions.list.mockResolvedValueOnce({
+      data: {
+        permissions: [
+          {
+            id: 'p-anna',
+            type: 'user',
+            role: 'reader',
+            emailAddress: 'anna@example.com',
+            displayName: 'Anna Rossi'
+          }
+        ]
+      }
+    })
+
+    await target.service.changeSharing({
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(target.historyStore.rememberRecipient).toHaveBeenCalledWith({
+      email: 'anna@example.com',
+      name: 'Anna Rossi'
+    })
+  })
+
+  it('does not remember a person when disconnecting while sharing', async () => {
+    const target = harness()
+    uploadableFolder(target)
+    target.files.create.mockResolvedValueOnce({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await target.service.upload(INPUT, FOLDER_ID, [])
+    target.files.get.mockResolvedValue({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    let finishShare: (value: unknown) => void = () => undefined
+    target.permissions.create.mockImplementationOnce(
+      () => new Promise((resolve) => (finishShare = resolve)) as never
+    )
+
+    const sharing = target.service.changeSharing({
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'reader',
+      notify: true
+    })
+    await vi.waitFor(() => expect(target.permissions.create).toHaveBeenCalled())
+    await target.service.disconnect()
+    finishShare({ data: { id: 'p-anna' } })
+    await sharing
+
+    expect(target.historyStore.rememberRecipient).not.toHaveBeenCalled()
+  })
+
+  it('does not remember a person when sharing fails', async () => {
+    const target = harness()
+    uploadableFolder(target)
+    target.files.create.mockResolvedValueOnce({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await target.service.upload(INPUT, FOLDER_ID, [])
+    target.permissions.create.mockRejectedValueOnce(driveError(403, 'shareOutNotPermitted'))
+
+    await target.service.changeSharing({
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'esterno@example.org',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(target.historyStore.rememberRecipient).not.toHaveBeenCalled()
+  })
+
+  it('reads the cloud status only of files in the history', async () => {
+    const target = harness()
+    target.historyStore.history = {
+      uploads: [
+        {
+          fileId: FILE_ID,
+          fileName: 'Report.pdf',
+          folderId: FOLDER_ID,
+          folderName: 'Archivio',
+          attachments: 0,
+          uploadedAt: '2026-12-01T10:00:00.000Z'
+        }
+      ],
+      recipients: []
+    }
+    target.files.get.mockResolvedValue({ data: { id: FILE_ID, name: 'Report.pdf', trashed: true } })
+
+    const result = await target.service.cloudStatus([FILE_ID, OTHER_ID])
+
+    expect(target.files.get).toHaveBeenCalledTimes(1)
+    expect(target.files.get).toHaveBeenCalledWith(expect.objectContaining({ fileId: FILE_ID }))
+    expect(result).toEqual({
+      ok: true,
+      statuses: [expect.objectContaining({ fileId: FILE_ID, state: 'trashed' })]
+    })
+  })
+
+  it('asks to connect again when the token was revoked while reading the status', async () => {
+    const target = harness()
+    target.historyStore.history = {
+      uploads: [
+        {
+          fileId: FILE_ID,
+          fileName: 'Report.pdf',
+          folderId: FOLDER_ID,
+          folderName: 'Archivio',
+          attachments: 0,
+          uploadedAt: '2026-12-01T10:00:00.000Z'
+        }
+      ],
+      recipients: []
+    }
+    target.files.get.mockRejectedValueOnce(new Error('invalid_grant'))
+
+    expect(await target.service.cloudStatus([FILE_ID])).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(target.tokenStore.token).toBeNull()
+  })
+
+  it('reads no status when Drive is not configured', async () => {
+    const target = harness({ configured: false })
+
+    expect(await target.service.cloudStatus([FILE_ID])).toEqual({
+      ok: false,
+      reason: 'not-configured'
+    })
+  })
+
+  it('forgets the history when disconnecting', async () => {
+    const target = harness()
+
+    await target.service.disconnect()
+
+    expect(target.historyStore.clear).toHaveBeenCalled()
   })
 })

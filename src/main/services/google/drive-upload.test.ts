@@ -6,7 +6,7 @@ import {
   FolderRejectedError,
   getFolder,
   isInvalidGrantError,
-  isParentUnavailableError,
+  isNotFoundError,
   isPermissionDeniedError,
   listFolders,
   requireUploadableFolder,
@@ -210,19 +210,19 @@ describe('isInvalidGrantError', () => {
   })
 })
 
-describe('isParentUnavailableError', () => {
+describe('isNotFoundError', () => {
   it('recognises status 404 on the error', () => {
-    expect(isParentUnavailableError({ status: 404 })).toBe(true)
-    expect(isParentUnavailableError({ response: { status: 404 } })).toBe(true)
-    expect(isParentUnavailableError({ code: '404' })).toBe(true)
-    expect(isParentUnavailableError({ code: 404 })).toBe(true)
+    expect(isNotFoundError({ status: 404 })).toBe(true)
+    expect(isNotFoundError({ response: { status: 404 } })).toBe(true)
+    expect(isNotFoundError({ code: '404' })).toBe(true)
+    expect(isNotFoundError({ code: 404 })).toBe(true)
   })
 
   it('ignores other statuses and non errors', () => {
-    expect(isParentUnavailableError({ status: 403 })).toBe(false)
-    expect(isParentUnavailableError({ status: 500 })).toBe(false)
-    expect(isParentUnavailableError(new Error('socket hang up'))).toBe(false)
-    expect(isParentUnavailableError(null)).toBe(false)
+    expect(isNotFoundError({ status: 403 })).toBe(false)
+    expect(isNotFoundError({ status: 500 })).toBe(false)
+    expect(isNotFoundError(new Error('socket hang up'))).toBe(false)
+    expect(isNotFoundError(null)).toBe(false)
   })
 })
 

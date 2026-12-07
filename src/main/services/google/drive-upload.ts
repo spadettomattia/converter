@@ -217,7 +217,7 @@ export function driveErrorReason(error: unknown): string | undefined {
   return firstReason(errors) ?? firstReason(response?.data?.error?.errors)
 }
 
-export function isParentUnavailableError(error: unknown): boolean {
+export function isNotFoundError(error: unknown): boolean {
   return hasStatus(error, NOT_FOUND_STATUS)
 }
 

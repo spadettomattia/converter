@@ -95,6 +95,12 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     changeDriveSharing: vi
       .fn<RendererApi['changeDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
+    getDriveHistory: vi
+      .fn<RendererApi['getDriveHistory']>()
+      .mockResolvedValue({ ok: true, history: { uploads: [], recipients: [] } }),
+    getDriveCloudStatus: vi
+      .fn<RendererApi['getDriveCloudStatus']>()
+      .mockResolvedValue({ ok: true, statuses: [] }),
     openAttachment: vi.fn<RendererApi['openAttachment']>().mockResolvedValue({ ok: true }),
     getUpdateState: vi
       .fn<RendererApi['getUpdateState']>()

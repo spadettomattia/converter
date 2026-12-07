@@ -8,6 +8,9 @@ import type {
   DriveFolderListResult,
   DriveOpenFileRequest,
   DrivePickFolderResult,
+  DriveCloudStatusRequest,
+  DriveCloudStatusResult,
+  DriveHistoryResult,
   DriveSharingChange,
   DriveSharingRequest,
   DriveSharingResult,
@@ -47,6 +50,8 @@ export interface RendererApi {
   uploadAttachmentsToDrive(request: DriveAttachmentsRequest): Promise<DriveAttachmentsResult>
   getDriveSharing(request: DriveSharingRequest): Promise<DriveSharingResult>
   changeDriveSharing(change: DriveSharingChange): Promise<DriveSharingResult>
+  getDriveHistory(): Promise<DriveHistoryResult>
+  getDriveCloudStatus(request: DriveCloudStatusRequest): Promise<DriveCloudStatusResult>
   openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>

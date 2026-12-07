@@ -8,13 +8,15 @@ import {
 } from '../../shared/limits'
 import {
   driveAttachmentsRequestSchema,
+  driveCloudStatusRequestSchema,
   driveCreateFolderRequestSchema,
   driveSharingChangeSchema,
   driveSharingRequestSchema,
   driveFolderListRequestSchema,
   exportRequestSchema,
   openAttachmentRequestSchema,
-  openListedRequestSchema
+  openListedRequestSchema,
+  MAX_CLOUD_STATUS_IDS
 } from './schemas'
 
 const EMAIL_ID = '5b0f6f6e-3a4b-4c43-9a55-0f2f3a0b8f11'
@@ -276,6 +278,27 @@ describe('openAttachmentRequestSchema', () => {
     null
   ])('rejects %j', (value) => {
     expect(openAttachmentRequestSchema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('driveCloudStatusRequestSchema', () => {
+  const ids = (count: number): string[] =>
+    Array.from({ length: count }, (_, index) => `1Known_abc-${String(index).padStart(4, '0')}`)
+
+  it('accepts a bounded list of Drive file ids', () => {
+    expect(driveCloudStatusRequestSchema.parse({ fileIds: ids(2) })).toEqual({ fileIds: ids(2) })
+    expect(
+      driveCloudStatusRequestSchema.safeParse({ fileIds: ids(MAX_CLOUD_STATUS_IDS) }).success
+    ).toBe(true)
+  })
+
+  it.each([
+    { fileIds: [] },
+    { fileIds: ['short'] },
+    { fileIds: ids(MAX_CLOUD_STATUS_IDS + 1) },
+    { fileIds: '1Known_abc-123' }
+  ])('rejects %j', (value) => {
+    expect(driveCloudStatusRequestSchema.safeParse(value).success).toBe(false)
   })
 })
 

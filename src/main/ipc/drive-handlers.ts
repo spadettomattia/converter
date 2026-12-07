@@ -4,9 +4,11 @@ import { z } from 'zod'
 import {
   IPC_CHANNELS,
   type DriveAttachmentsResult,
+  type DriveCloudStatusResult,
   type DriveConnectResult,
   type DriveCreateFolderResult,
   type DriveFolderListResult,
+  type DriveHistoryResult,
   type DrivePickFolderResult,
   type DriveSharingResult,
   type DriveStatus,
@@ -19,6 +21,7 @@ import type { EmailStore } from '../services/email-store'
 import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
 import {
   driveAttachmentsRequestSchema,
+  driveCloudStatusRequestSchema,
   driveCreateFolderRequestSchema,
   driveFolderIdSchema,
   driveFolderListRequestSchema,
@@ -51,6 +54,8 @@ const CONNECT_REJECTED: DriveConnectResult = { ok: false, reason: 'failed' }
 const LIST_REJECTED: DriveFolderListResult = { ok: false, reason: 'failed' }
 const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' }
 const SHARING_REJECTED: DriveSharingResult = { ok: false, reason: 'invalid' }
+const HISTORY_REJECTED: DriveHistoryResult = { ok: false, reason: 'failed' }
+const STATUS_REJECTED: DriveCloudStatusResult = { ok: false, reason: 'failed' }
 
 const openFileSchema = z.object({ fileId: z.string().regex(DRIVE_FILE_ID_PATTERN) })
 
@@ -144,6 +149,16 @@ export function handleDriveChangeSharing(
   return change.success ? service.changeSharing(change.data) : Promise.resolve(SHARING_REJECTED)
 }
 
+export function handleDriveCloudStatus(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveCloudStatusResult> {
+  const request = driveCloudStatusRequestSchema.safeParse(payload)
+  return request.success
+    ? service.cloudStatus(request.data.fileIds)
+    : Promise.resolve(STATUS_REJECTED)
+}
+
 export async function handleDriveOpenFile(
   payload: unknown,
   { openExternal, logError }: DriveHandlerDeps
@@ -199,6 +214,12 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.driveChangeSharing, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveChangeSharing(payload, config) : SHARING_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveHistory, (event) =>
+    isTrusted(event) ? service.history() : HISTORY_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveCloudStatus, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveCloudStatus(payload, config) : STATUS_REJECTED
   )
   ipcMain.handle(IPC_CHANNELS.driveOpenFile, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveOpenFile(payload, config) : undefined

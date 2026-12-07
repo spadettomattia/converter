@@ -10,6 +10,8 @@ import type {
 } from '@shared/ipc'
 import type { OutputFormat } from '@shared/output-format'
 
+import type { ShareOutcome } from '@renderer/lib/share-people'
+
 export type StepId = 'choose' | 'edit' | 'send'
 export type { OutputFormat }
 
@@ -31,6 +33,7 @@ export type SendResult =
       readonly folderName: string
       readonly folderId: string
       readonly attachments: DriveAttachmentsOutcome
+      readonly sharing?: ShareOutcome
     }
 
 export type ImportedFile =

@@ -39,10 +39,13 @@ describe('App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Avanti: salva o invia/ }))
     expect(
-      await screen.findByRole('heading', { name: 'Cosa vuoi fare con il documento?' })
+      await screen.findByRole('heading', {
+        name: 'Dove vuoi mettere il documento su Google Drive?'
+      })
     ).toBeInTheDocument()
     expect(screen.getByTestId('step-edit')).toHaveAttribute('data-state', 'done')
 
+    fireEvent.click(screen.getByTestId('toggle-more'))
     fireEvent.click(screen.getByTestId('action-save'))
     expect(await screen.findByTestId('done-view')).toBeInTheDocument()
     expect(screen.getByTestId('step-send')).toHaveAttribute('data-state', 'done')

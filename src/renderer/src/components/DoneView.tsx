@@ -1,10 +1,14 @@
 import type { ReactNode } from 'react'
 
+import { ShareFailures } from '@renderer/components/drive/share-steps'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
+import { ChoiceButton } from '@renderer/components/ui/choice-button'
 import { Icon } from '@renderer/components/ui/icon'
 import type { DriveAttachmentsRetry } from '@renderer/hooks/use-drive-attachments-retry'
+import { MY_DRIVE_ID } from '@renderer/lib/drive-sharing'
 import { formatAttachmentCount } from '@renderer/lib/format'
+import { sharedSentence, type ShareOutcome } from '@renderer/lib/share-people'
 import type { OutputFormat, SendResult } from '@renderer/state/app-state'
 
 type DoneViewProps = {
@@ -14,6 +18,7 @@ type DoneViewProps = {
   driveRetry: DriveAttachmentsRetry
   onOpenDriveFile: (fileId: string) => void
   onShareDrive: () => void
+  onStartSharing: () => void
   onBackToSend: () => void
   onConvertAnother: () => void
 }
@@ -36,7 +41,7 @@ function copyFor(result: SendResult): Copy {
       }
     case 'drive':
       return {
-        title: 'Fatto! Il documento è su Drive',
+        title: 'Fatto! Il documento è su Google Drive',
         lead: (
           <>
             Lo trovi nella cartella <b>{result.folderName}</b>.
@@ -85,6 +90,22 @@ function reportFor(result: SendResult): AttachmentsReport | null {
   }
 }
 
+function SharingNotice({ outcome }: { outcome: ShareOutcome }): React.JSX.Element {
+  const sentence = sharedSentence(outcome)
+  return (
+    <>
+      {sentence && (
+        <p className="text-lg font-medium" data-testid="done-shared">
+          {sentence}
+        </p>
+      )}
+      <div className="w-[560px]">
+        <ShareFailures outcome={outcome} />
+      </div>
+    </>
+  )
+}
+
 type AttachmentsNoticeProps = {
   result: SendResult
   driveRetry: DriveAttachmentsRetry
@@ -126,6 +147,54 @@ function AttachmentsNotice({
   )
 }
 
+type DriveNextStepsProps = {
+  shareable: boolean
+  shared: boolean
+  onStartSharing: () => void
+  onFinish: () => void
+}
+
+function DriveNextSteps({
+  shareable,
+  shared,
+  onStartSharing,
+  onFinish
+}: DriveNextStepsProps): React.JSX.Element {
+  const finish = (
+    <ChoiceButton
+      variant={shared || !shareable ? 'primary' : 'tonal'}
+      icon="check"
+      title={shared || !shareable ? 'Ho finito' : 'No, ho finito'}
+      data-testid="done-finish"
+      onClick={onFinish}
+    />
+  )
+  const share = (
+    <ChoiceButton
+      variant={shared ? 'tonal' : 'primary'}
+      icon={shared ? 'person_add' : 'send'}
+      title={shared ? 'Mandalo ad altre persone' : 'Sì, mandalo a qualcuno'}
+      data-testid="done-share-start"
+      onClick={onStartSharing}
+    />
+  )
+  if (!shareable) {
+    return finish
+  }
+  return shared ? (
+    <>
+      {finish}
+      {share}
+    </>
+  ) : (
+    <>
+      <p className="text-center text-xl font-semibold">Vuoi mandarlo a qualcuno?</p>
+      {share}
+      {finish}
+    </>
+  )
+}
+
 export function DoneView({
   result,
   documentName,
@@ -133,6 +202,7 @@ export function DoneView({
   driveRetry,
   onOpenDriveFile,
   onShareDrive,
+  onStartSharing,
   onBackToSend,
   onConvertAnother
 }: DoneViewProps): React.JSX.Element {
@@ -152,6 +222,7 @@ export function DoneView({
       </h2>
       <p className="text-base text-on-surface-variant">{lead}</p>
       <AttachmentsNotice result={result} driveRetry={driveRetry} />
+      {result.kind === 'drive' && result.sharing && <SharingNotice outcome={result.sharing} />}
       <div className="mt-2.5 flex w-[560px] items-center gap-4 rounded-lg bg-surface-container-low px-5 py-4 text-left">
         <Icon
           name={format === 'pdf' ? 'picture_as_pdf' : 'description'}
@@ -163,9 +234,8 @@ export function DoneView({
         </span>
         {result.kind === 'drive' && (
           <>
-            <Button variant="tonal" data-testid="drive-share" onClick={onShareDrive}>
-              <Icon name="person_add" size={20} />
-              Condividi
+            <Button variant="text" data-testid="drive-share" onClick={onShareDrive}>
+              Altre opzioni
             </Button>
             <Button
               variant="text"
@@ -177,16 +247,37 @@ export function DoneView({
           </>
         )}
       </div>
-      <div className="mt-[18px] flex items-center gap-3">
-        <Button variant="outlined" size="lg" data-testid="done-back" onClick={onBackToSend}>
-          <Icon name="undo" size={20} />
-          Fai altro con questo documento
-        </Button>
-        <Button size="xl" data-testid="done-another" onClick={onConvertAnother}>
-          <Icon name="mail" size={22} />
-          Converti un&apos;altra email
-        </Button>
-      </div>
+      {result.kind === 'drive' ? (
+        <div className="mt-2 flex w-[560px] flex-col gap-3 text-left">
+          <DriveNextSteps
+            shareable={result.folderId !== MY_DRIVE_ID}
+            shared={(result.sharing?.shared.length ?? 0) > 0}
+            onStartSharing={onStartSharing}
+            onFinish={onConvertAnother}
+          />
+          <Button
+            variant="text"
+            size="lg"
+            className="self-center text-base"
+            data-testid="done-back"
+            onClick={onBackToSend}
+          >
+            <Icon name="undo" size={20} />
+            Fai altro con questo documento
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-[18px] flex items-center gap-3">
+          <Button variant="outlined" size="lg" data-testid="done-back" onClick={onBackToSend}>
+            <Icon name="undo" size={20} />
+            Fai altro con questo documento
+          </Button>
+          <Button size="xl" data-testid="done-another" onClick={onConvertAnother}>
+            <Icon name="mail" size={22} />
+            Converti un&apos;altra email
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

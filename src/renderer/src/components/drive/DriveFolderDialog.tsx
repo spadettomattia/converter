@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { DriveFolder, DriveUploadResult, ExportRequest } from '@shared/ipc'
+import type { DriveFolder } from '@shared/ipc'
 
 import { DriveConnectStep } from '@renderer/components/drive/DriveConnectStep'
 import { DriveFolderList } from '@renderer/components/drive/DriveFolderList'
@@ -10,22 +10,22 @@ import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
 import { SegmentedButton } from '@renderer/components/ui/segmented-button'
 import { useDriveBrowser, type DriveSection } from '@renderer/hooks/use-drive-browser'
-import { DOC_UNAVAILABLE_MESSAGE, GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
+import { CONNECT_MESSAGES, createFolderMessage } from '@renderer/lib/drive-messages'
+import { MY_DRIVE_ID } from '@renderer/lib/drive-sharing'
+import { GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
 
-export type DriveUploadSuccess = Extract<DriveUploadResult, { ok: true }>
+export type ChosenFolder = { readonly id: string; readonly name: string }
 
 type DriveFolderDialogProps = {
-  request: ExportRequest
   documentName: string
+  title?: string
+  chooseLabel?: string
   onClose: () => void
-  onUploaded: (result: DriveUploadSuccess) => void
+  onChoose: (folder: ChosenFolder) => void
 }
 
 type Stage = 'checking' | 'connect' | 'browse'
 
-type ActionError = { readonly message: string; readonly retryUpload: boolean }
-
-const MY_DRIVE_ROOT_ID = 'root'
 const BREADCRUMB_SEPARATOR = ' › '
 const SECTION_LABELS: Readonly<Record<DriveSection, string>> = {
   shared: 'Condivise con me',
@@ -36,36 +36,18 @@ const SECTION_OPTIONS = [
   { value: 'mine', label: SECTION_LABELS.mine }
 ]
 
-const CONNECT_MESSAGES = {
-  'not-configured': "Google Drive non è configurato in questa versione dell'app.",
-  'access-denied': "Non è stato concesso l'accesso. Riprova e premi Consenti.",
-  failed: GENERIC_ERROR_MESSAGE
-} as const
-
-const UPLOAD_MESSAGES: Readonly<Record<string, string>> = {
-  'access-denied': 'Non hai il permesso di salvare in questa cartella.',
-  'folder-unavailable': 'Questa cartella non è più disponibile. Scegline un’altra.',
-  'doc-unavailable': DOC_UNAVAILABLE_MESSAGE
-}
-
-const CREATE_MESSAGES: Readonly<Record<string, string>> = {
-  invalid: 'Scrivi un nome valido per la cartella.',
-  'access-denied': 'Non hai il permesso di creare cartelle qui.',
-  'folder-unavailable': 'Questa cartella non è più disponibile. Scegline un’altra.'
-}
-
 export function DriveFolderDialog({
-  request,
   documentName,
+  title = 'In quale cartella lo metto?',
+  chooseLabel = 'Scegli questa cartella',
   onClose,
-  onUploaded
+  onChoose
 }: DriveFolderDialogProps): React.JSX.Element {
   const [stage, setStage] = useState<Stage>('checking')
   const [waiting, setWaiting] = useState(false)
   const [reconnecting, setReconnecting] = useState(false)
   const [connectMessage, setConnectMessage] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<ActionError | null>(null)
-  const [uploading, setUploading] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const browser = useDriveBrowser(stage === 'browse')
   const { trail, section, list } = browser
@@ -130,10 +112,10 @@ export function DriveFolderDialog({
       if (result.ok) {
         browser.openFolder(result.folder)
       } else if (result.reason !== 'cancelled') {
-        setActionError({ message: GENERIC_ERROR_MESSAGE, retryUpload: false })
+        setActionError(GENERIC_ERROR_MESSAGE)
       }
     } catch {
-      setActionError({ message: GENERIC_ERROR_MESSAGE, retryUpload: false })
+      setActionError(GENERIC_ERROR_MESSAGE)
     }
   }
 
@@ -150,45 +132,25 @@ export function DriveFolderDialog({
       } else if (result.reason === 'auth-required') {
         requireConnection()
       } else {
-        setActionError({
-          message: CREATE_MESSAGES[result.reason] ?? GENERIC_ERROR_MESSAGE,
-          retryUpload: false
-        })
+        setActionError(createFolderMessage(result.reason))
       }
     } catch {
-      setActionError({ message: GENERIC_ERROR_MESSAGE, retryUpload: false })
+      setActionError(GENERIC_ERROR_MESSAGE)
     } finally {
       setCreating(false)
     }
   }
 
-  async function saveHere(): Promise<void> {
-    const folderId = current ? current.id : MY_DRIVE_ROOT_ID
-    setActionError(null)
-    setUploading(true)
-    try {
-      const result = await window.api.uploadToDrive({ ...request, folderId })
-      if (result.ok) {
-        onUploaded(result)
-        return
-      }
-      if (result.reason === 'auth-required') {
-        requireConnection()
-      } else if (result.reason !== 'cancelled') {
-        setActionError({
-          message: UPLOAD_MESSAGES[result.reason] ?? GENERIC_ERROR_MESSAGE,
-          retryUpload: true
-        })
-      }
-    } catch {
-      setActionError({ message: GENERIC_ERROR_MESSAGE, retryUpload: true })
-    } finally {
-      setUploading(false)
-    }
+  function chooseHere(): void {
+    onChoose(
+      current
+        ? { id: current.id, name: current.name }
+        : { id: MY_DRIVE_ID, name: SECTION_LABELS.mine }
+    )
   }
 
   function handleOpenChange(open: boolean): void {
-    if (!open && !uploading && !waiting) {
+    if (!open && !waiting) {
       onClose()
     }
   }
@@ -227,15 +189,11 @@ export function DriveFolderDialog({
         <Button
           size="lg"
           data-testid="drive-save"
-          disabled={!canSave || uploading || list.status !== 'ready'}
-          onClick={() => void saveHere()}
+          disabled={!canSave || list.status !== 'ready'}
+          onClick={chooseHere}
         >
-          {uploading ? (
-            <Icon name="progress_activity" size={20} className="animate-spin" />
-          ) : (
-            <Icon name="check" size={20} />
-          )}
-          {uploading ? 'Caricamento…' : 'Salva qui'}
+          <Icon name="check" size={20} />
+          {chooseLabel}
         </Button>
       )}
     </>
@@ -244,7 +202,7 @@ export function DriveFolderDialog({
   return (
     <Dialog open onOpenChange={handleOpenChange}>
       <DialogContent
-        title="Dove lo salvo su Drive?"
+        title={title}
         description={documentName}
         className="w-[560px]"
         actions={footer}
@@ -304,13 +262,8 @@ export function DriveFolderDialog({
               </nav>
             )}
             {actionError && (
-              <Banner
-                data-testid="drive-action-error"
-                className="shrink-0"
-                actionLabel={actionError.retryUpload ? 'Riprova' : undefined}
-                onAction={() => void saveHere()}
-              >
-                {actionError.message}
+              <Banner data-testid="drive-action-error" className="shrink-0">
+                {actionError}
               </Banner>
             )}
             <div className="min-h-0 flex-1 overflow-y-auto">

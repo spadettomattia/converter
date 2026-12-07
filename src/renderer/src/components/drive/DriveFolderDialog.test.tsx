@@ -1,16 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-import type { DriveFolder, ExportRequest } from '@shared/ipc'
+import type { DriveFolder } from '@shared/ipc'
 
 import { DriveFolderDialog } from '@renderer/components/drive/DriveFolderDialog'
 import { installMockApi, MOCK_DRIVE_FOLDER, type MockApi } from '@renderer/test/mock-api'
-
-const REQUEST: ExportRequest = {
-  emailId: 'id-a',
-  format: 'pdf',
-  content: { type: 'doc', content: [] },
-  includeAttachments: true
-}
 
 function folder(overrides: Partial<DriveFolder> & { id: string; name: string }): DriveFolder {
   return { ...MOCK_DRIVE_FOLDER, ...overrides }
@@ -33,7 +26,7 @@ const ARCHIVE = folder({
 
 type Handlers = {
   onClose: ReturnType<typeof vi.fn>
-  onUploaded: ReturnType<typeof vi.fn>
+  onChoose: ReturnType<typeof vi.fn>
 }
 
 function setup(connected = true): { api: MockApi } & Handlers {
@@ -44,13 +37,12 @@ function setup(connected = true): { api: MockApi } & Handlers {
       ? { ok: true, folders: request.section === 'shared' ? [CLIENTS, ARCHIVE] : [] }
       : { ok: true, folders: [] }
   )
-  const handlers = { onClose: vi.fn(), onUploaded: vi.fn() }
+  const handlers = { onClose: vi.fn(), onChoose: vi.fn() }
   render(
     <DriveFolderDialog
-      request={REQUEST}
       documentName="Fattura.pdf"
       onClose={handlers.onClose}
-      onUploaded={handlers.onUploaded}
+      onChoose={handlers.onChoose}
     />
   )
   return { api, ...handlers }
@@ -116,14 +108,7 @@ describe('DriveFolderDialog connect step', () => {
   it('treats an unreadable status as not connected', async () => {
     const api = installMockApi()
     api.getDriveStatus.mockRejectedValue(new Error('ipc'))
-    render(
-      <DriveFolderDialog
-        request={REQUEST}
-        documentName="a.pdf"
-        onClose={vi.fn()}
-        onUploaded={vi.fn()}
-      />
-    )
+    render(<DriveFolderDialog documentName="a.pdf" onClose={vi.fn()} onChoose={vi.fn()} />)
 
     expect(await screen.findByTestId('drive-connect-button')).toBeInTheDocument()
   })
@@ -135,7 +120,7 @@ describe('DriveFolderDialog root view', () => {
 
     const row = await screen.findByTestId('drive-folder-clients')
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Dove lo salvo su Drive?')
+    expect(screen.getByRole('dialog')).toHaveTextContent('In quale cartella lo metto?')
     expect(screen.getByRole('dialog')).toHaveTextContent('Fattura.pdf')
     expect(api.listDriveFolders).toHaveBeenCalledWith({ section: 'shared' })
     expect(screen.getByTestId('segment-shared')).toHaveAttribute('aria-checked', 'true')
@@ -153,14 +138,7 @@ describe('DriveFolderDialog root view', () => {
     const api = installMockApi()
     api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
     api.listDriveFolders.mockReturnValue(new Promise(() => undefined))
-    render(
-      <DriveFolderDialog
-        request={REQUEST}
-        documentName="a.pdf"
-        onClose={vi.fn()}
-        onUploaded={vi.fn()}
-      />
-    )
+    render(<DriveFolderDialog documentName="a.pdf" onClose={vi.fn()} onChoose={vi.fn()} />)
 
     expect(await screen.findByTestId('drive-loading')).toBeInTheDocument()
   })
@@ -178,8 +156,8 @@ describe('DriveFolderDialog root view', () => {
     )
   })
 
-  it('switches to My Drive and saves into its root', async () => {
-    const { api, onUploaded } = setup()
+  it('switches to My Drive and chooses its root', async () => {
+    const { api, onChoose } = setup()
     await screen.findByTestId('drive-folder-clients')
 
     fireEvent.click(screen.getByTestId('segment-mine'))
@@ -187,9 +165,8 @@ describe('DriveFolderDialog root view', () => {
     await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
     fireEvent.click(screen.getByTestId('drive-save'))
 
-    await waitFor(() => expect(onUploaded).toHaveBeenCalled())
-    expect(api.uploadToDrive).toHaveBeenCalledWith({ ...REQUEST, folderId: 'root' })
-    expect(onUploaded).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'file-id-0001' }))
+    expect(onChoose).toHaveBeenCalledWith({ id: 'root', name: 'Il mio Drive' })
+    expect(api.uploadToDrive).not.toHaveBeenCalled()
   })
 
   it('opens the folder picked on Google Drive', async () => {
@@ -287,29 +264,16 @@ describe('DriveFolderDialog folder view', () => {
     expect(screen.queryByTestId('drive-breadcrumb')).not.toBeInTheDocument()
   })
 
-  it('saves into the open folder', async () => {
-    const { api, onUploaded } = setup()
+  it('chooses the open folder without uploading', async () => {
+    const { api, onChoose } = setup()
     await openClients()
     await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
 
+    expect(screen.getByTestId('drive-save')).toHaveTextContent('Scegli questa cartella')
     fireEvent.click(screen.getByTestId('drive-save'))
 
-    await waitFor(() => expect(onUploaded).toHaveBeenCalled())
-    expect(api.uploadToDrive).toHaveBeenCalledWith({ ...REQUEST, folderId: 'clients' })
-  })
-
-  it('shows the uploading state and blocks closing while the upload runs', async () => {
-    const { api, onClose } = setup()
-    api.uploadToDrive.mockReturnValue(new Promise(() => undefined))
-    await openClients()
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-
-    fireEvent.click(screen.getByTestId('drive-save'))
-
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toHaveTextContent('Caricamento…'))
-    expect(screen.getByTestId('drive-save')).toBeDisabled()
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-    expect(onClose).not.toHaveBeenCalled()
+    expect(onChoose).toHaveBeenCalledWith({ id: 'clients', name: 'Pratiche clienti 2026' })
+    expect(api.uploadToDrive).not.toHaveBeenCalled()
   })
 
   it('closes with Escape when idle', async () => {
@@ -422,81 +386,6 @@ describe('DriveFolderDialog folder view', () => {
 
     expect(await screen.findByTestId('drive-empty')).toHaveTextContent(
       'non contiene altre cartelle'
-    )
-  })
-})
-
-describe('DriveFolderDialog upload failures', () => {
-  async function failWith(
-    api: MockApi,
-    reason: 'access-denied' | 'folder-unavailable' | 'doc-unavailable' | 'failed' | 'invalid'
-  ): Promise<void> {
-    api.uploadToDrive.mockResolvedValue({ ok: false, reason })
-    await openClients()
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-    fireEvent.click(screen.getByTestId('drive-save'))
-  }
-
-  it.each([
-    ['access-denied', 'Non hai il permesso'],
-    ['folder-unavailable', 'non è più disponibile'],
-    ['doc-unavailable', 'Microsoft Word o LibreOffice'],
-    ['failed', 'Qualcosa non ha funzionato'],
-    ['invalid', 'Qualcosa non ha funzionato']
-  ] as const)('explains %s and offers a retry', async (reason, message) => {
-    const { api, onUploaded } = setup()
-
-    await failWith(api, reason)
-
-    const banner = await screen.findByTestId('drive-action-error')
-    expect(banner).toHaveTextContent(message)
-    api.uploadToDrive.mockResolvedValue({
-      ok: true,
-      fileName: 'a.pdf',
-      fileId: 'f',
-      folderName: 'x',
-      folderId: 'clients',
-      attachments: { uploaded: 0, failed: [] }
-    })
-    fireEvent.click(within(banner).getByRole('button', { name: 'Riprova' }))
-    await waitFor(() => expect(onUploaded).toHaveBeenCalled())
-  })
-
-  it('stays silent when the upload is cancelled', async () => {
-    const { api } = setup()
-    api.uploadToDrive.mockResolvedValue({ ok: false, reason: 'cancelled' })
-    await openClients()
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-
-    fireEvent.click(screen.getByTestId('drive-save'))
-
-    await waitFor(() => expect(api.uploadToDrive).toHaveBeenCalled())
-    expect(screen.queryByTestId('drive-action-error')).not.toBeInTheDocument()
-  })
-
-  it('goes back to the connect step when the sign-in expired', async () => {
-    const { api } = setup()
-    api.uploadToDrive.mockResolvedValue({ ok: false, reason: 'auth-required' })
-    await openClients()
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-
-    fireEvent.click(screen.getByTestId('drive-save'))
-
-    expect(await screen.findByTestId('drive-connect')).toHaveTextContent('è scaduto')
-    fireEvent.click(screen.getByTestId('drive-connect-button'))
-    expect(await screen.findByTestId('drive-breadcrumb')).toBeInTheDocument()
-  })
-
-  it('shows a generic error when the upload call rejects', async () => {
-    const { api } = setup()
-    api.uploadToDrive.mockRejectedValue(new Error('ipc'))
-    await openClients()
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-
-    fireEvent.click(screen.getByTestId('drive-save'))
-
-    expect(await screen.findByTestId('drive-action-error')).toHaveTextContent(
-      'Qualcosa non ha funzionato'
     )
   })
 })

@@ -5,6 +5,8 @@ import type {
   DriveSharingFailureReason
 } from '@shared/ipc'
 
+export const MY_DRIVE_ID = 'root'
+
 export const ROLE_LABELS: Readonly<Record<DriveAccessRole, string>> = {
   owner: 'Proprietario',
   organizer: 'Gestore',
@@ -18,6 +20,11 @@ export const SHARE_ROLE_OPTIONS: ReadonlyArray<{ value: DriveShareRole; label: s
   { value: 'reader', label: ROLE_LABELS.reader },
   { value: 'commenter', label: ROLE_LABELS.commenter },
   { value: 'writer', label: ROLE_LABELS.writer }
+]
+
+export const SIMPLE_ROLE_OPTIONS: ReadonlyArray<{ value: DriveShareRole; label: string }> = [
+  { value: 'reader', label: 'Può guardare' },
+  { value: 'writer', label: 'Può modificare' }
 ]
 
 export const SHARING_ERROR_MESSAGES: Readonly<Record<DriveSharingFailureReason, string>> = {

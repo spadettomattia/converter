@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/core'
 import type { DriveAttachmentsResult, EmailDraftResult, ExportResult } from '@shared/ipc'
 
 import { SendScreen } from '@renderer/screens/SendScreen'
-import { installMockApi, type MockApi } from '@renderer/test/mock-api'
+import { installMockApi, MOCK_DRIVE_FOLDER, type MockApi } from '@renderer/test/mock-api'
 import { renderScreen, stateFor } from '@renderer/test/screen-harness'
 
 const DRAFT: JSONContent = {
@@ -24,6 +24,22 @@ async function click(testId: string): Promise<void> {
   await act(async () => {
     fireEvent.click(screen.getByTestId(testId))
   })
+}
+
+async function chooseLocal(testId: 'action-save' | 'action-email'): Promise<void> {
+  const shown = await waitFor(() => {
+    const target = screen.queryByTestId(testId) ?? screen.queryByTestId('toggle-more')
+    expect(target).not.toBeNull()
+    return target
+  })
+  if (shown?.dataset.testid === 'toggle-more') {
+    fireEvent.click(shown)
+  }
+  await click(testId)
+}
+
+async function openFormatPanel(): Promise<void> {
+  fireEvent.click(await screen.findByTestId('toggle-format'))
 }
 
 function sendState(
@@ -57,8 +73,9 @@ describe('SendScreen layout', () => {
     expect(screen.getByTestId('document-name')).toHaveTextContent('documento.pdf')
   })
 
-  it('offers PDF, Word and old Word with PDF selected', () => {
+  it('offers PDF, Word and old Word with PDF selected', async () => {
     renderScreen(SendScreen, sendState())
+    await openFormatPanel()
 
     const group = screen.getByRole('radiogroup', { name: 'Formato del documento' })
     expect(within(group).getByTestId('format-pdf')).toHaveAttribute('aria-checked', 'true')
@@ -67,8 +84,9 @@ describe('SendScreen layout', () => {
     expect(within(group).getByTestId('format-doc')).toHaveTextContent('Word 97–2003')
   })
 
-  it('dispatches format-set when another format is chosen', () => {
+  it('dispatches format-set when another format is chosen', async () => {
     const { dispatch } = renderScreen(SendScreen, sendState())
+    await openFormatPanel()
 
     fireEvent.click(screen.getByTestId('format-docx'))
 
@@ -76,8 +94,9 @@ describe('SendScreen layout', () => {
     expect(screen.getByTestId('document-name')).toHaveTextContent('Report mensile.docx')
   })
 
-  it('shows the attachments switch with the count and updates the option', () => {
+  it('shows the attachments switch with the count and updates the option', async () => {
     const { dispatch, getState } = renderScreen(SendScreen, sendState())
+    await openFormatPanel()
     const toggle = screen.getByRole('switch', { name: /Includi i file allegati all'email \(1\)/ })
 
     expect(toggle).toBeChecked()
@@ -93,7 +112,7 @@ describe('SendScreen layout', () => {
     expect(getState().drafts).toEqual({})
   })
 
-  it('counts every file attachment, embedded photos included, and ignores inline images', () => {
+  it('counts every file attachment, embedded photos included, and ignores inline images', async () => {
     const attachment = (id: string, inline: boolean, embedded: boolean): never =>
       ({
         id,
@@ -117,13 +136,14 @@ describe('SendScreen layout', () => {
         }
       )
     )
+    await openFormatPanel()
 
     expect(screen.getByRole('switch', { name: /\(3\)/ })).toBeInTheDocument()
     expect(screen.getByTestId('attachment-row-d')).toBeInTheDocument()
     expect(screen.queryByTestId('attachment-row-c')).not.toBeInTheDocument()
   })
 
-  it('shows a thumbnail for an attached photo and dims the rows when the switch is off', () => {
+  it('shows a thumbnail for an attached photo and dims the rows when the switch is off', async () => {
     renderScreen(
       SendScreen,
       sendState(
@@ -143,6 +163,7 @@ describe('SendScreen layout', () => {
         }
       )
     )
+    await openFormatPanel()
 
     expect(screen.getByTestId('attachment-thumb-att-5')).toHaveAttribute(
       'src',
@@ -151,8 +172,9 @@ describe('SendScreen layout', () => {
     expect(screen.getByTestId('attachment-row-att-5')).toHaveAttribute('data-dimmed', 'true')
   })
 
-  it('says there are no attachments and hides the switch when there is nothing to send', () => {
+  it('says there are no attachments and hides the switch when there is nothing to send', async () => {
     renderScreen(SendScreen, sendState({}, { attachments: [] }))
+    await openFormatPanel()
 
     expect(screen.getByTestId('attachments-empty')).toHaveTextContent(
       'Questa email non ha allegati'
@@ -183,7 +205,7 @@ describe('save to disk', () => {
   it('sends the content built from the email when there is no draft', async () => {
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(api.exportDocument).toHaveBeenCalledTimes(1)
     const request = api.exportDocument.mock.calls[0][0]
@@ -202,7 +224,7 @@ describe('save to disk', () => {
       })
     )
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(api.exportDocument).toHaveBeenCalledWith({
       emailId: 'id-a',
@@ -220,7 +242,7 @@ describe('save to disk', () => {
     })
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(screen.getByTestId('done-view')).toHaveTextContent('Fatto! Il documento è salvato')
     expect(screen.getByTestId('done-file-name')).toHaveTextContent('Report mensile.pdf')
@@ -230,7 +252,7 @@ describe('save to disk', () => {
     api.exportDocument.mockResolvedValueOnce({ ok: false, reason: 'doc-unavailable' })
     renderScreen(SendScreen, sendState({ format: 'doc' }))
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     const banner = screen.getByTestId('action-error')
     expect(banner).toHaveTextContent('Per salvare in .doc serve Microsoft Word o LibreOffice.')
@@ -248,7 +270,7 @@ describe('save to disk', () => {
     api.exportDocument.mockResolvedValue(result)
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(screen.getByTestId('action-error')).toHaveTextContent('Qualcosa non ha funzionato')
   })
@@ -257,7 +279,7 @@ describe('save to disk', () => {
     api.exportDocument.mockRejectedValue(new Error('ipc down'))
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(screen.getByTestId('action-error')).toHaveTextContent('Qualcosa non ha funzionato')
   })
@@ -266,7 +288,7 @@ describe('save to disk', () => {
     api.exportDocument.mockResolvedValue({ ok: false, reason: 'cancelled' })
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(screen.queryByTestId('action-error')).not.toBeInTheDocument()
     expect(screen.queryByTestId('done-view')).not.toBeInTheDocument()
@@ -278,15 +300,14 @@ describe('save to disk', () => {
     api.exportDocument.mockReturnValue(pending.promise)
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     const save = screen.getByTestId('action-save')
     expect(save).toHaveAttribute('aria-busy', 'true')
     expect(save).toHaveTextContent('Salvataggio…')
     expect(screen.getByTestId('action-email')).toBeDisabled()
-    expect(screen.getByTestId('action-drive')).toBeDisabled()
 
-    await click('action-save')
+    await chooseLocal('action-save')
     expect(api.exportDocument).toHaveBeenCalledTimes(1)
 
     await act(async () =>
@@ -306,7 +327,7 @@ describe('send by email', () => {
   it('creates the draft with the edited content and reports it as ready', async () => {
     renderScreen(SendScreen, sendState({ drafts: { k1: DRAFT } }))
 
-    await click('action-email')
+    await chooseLocal('action-email')
 
     expect(api.createEmailDraft).toHaveBeenCalledWith(
       expect.objectContaining({ emailId: 'id-a', content: DRAFT })
@@ -321,7 +342,7 @@ describe('send by email', () => {
     api.createEmailDraft.mockResolvedValue({ ok: true, mode: 'mailto' })
     renderScreen(SendScreen, sendState())
 
-    await click('action-email')
+    await chooseLocal('action-email')
 
     expect(screen.getByTestId('done-view')).toHaveTextContent('allega il file')
   })
@@ -334,7 +355,7 @@ describe('send by email', () => {
     api.createEmailDraft.mockResolvedValue(result)
     renderScreen(SendScreen, sendState())
 
-    await click('action-email')
+    await chooseLocal('action-email')
 
     expect(screen.getByTestId('action-error')).toBeInTheDocument()
   })
@@ -347,18 +368,18 @@ describe('done view', () => {
 
   it('goes back to the send options without losing the document', async () => {
     const { getState } = renderScreen(SendScreen, sendState())
-    await click('action-save')
+    await chooseLocal('action-save')
 
     fireEvent.click(screen.getByTestId('done-back'))
 
-    expect(screen.getByTestId('action-save')).toBeInTheDocument()
+    expect(await screen.findByTestId('toggle-more')).toBeInTheDocument()
     expect(getState().sendResult).toBeNull()
     expect(getState().step).toBe('send')
   })
 
   it('goes back to the choose step for another email', async () => {
     const { getState } = renderScreen(SendScreen, sendState())
-    await click('action-save')
+    await chooseLocal('action-save')
 
     fireEvent.click(screen.getByTestId('done-another'))
 
@@ -382,7 +403,7 @@ describe('done view', () => {
     )
 
     const done = screen.getByTestId('done-view')
-    expect(done).toHaveTextContent('Fatto! Il documento è su Drive')
+    expect(done).toHaveTextContent('Fatto! Il documento è su Google Drive')
     expect(done).toHaveTextContent('Fatture')
     fireEvent.click(screen.getByTestId('drive-open-file'))
 
@@ -466,7 +487,7 @@ describe('done view attachments', () => {
     })
     renderScreen(SendScreen, sendState())
 
-    await click('action-save')
+    await chooseLocal('action-save')
 
     expect(screen.getByTestId('done-attachments')).toHaveTextContent('Salvato insieme a 2 allegati')
     expect(screen.queryByTestId('done-attachments-error')).not.toBeInTheDocument()
@@ -591,79 +612,200 @@ describe('done view attachments', () => {
   })
 })
 
-describe('Drive dialog upload with attachments', () => {
-  it('carries the attachment outcome into the done view', async () => {
+describe('Google Drive destination', () => {
+  const RECIPIENT = {
+    email: 'anna@example.com',
+    name: 'Anna Rossi',
+    lastSharedAt: '2026-12-01T10:00:00.000Z'
+  }
+
+  function connected(): MockApi {
     const api = installMockApi()
     api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
-    api.uploadToDrive.mockResolvedValue({
+    api.getDriveHistory.mockResolvedValue({
       ok: true,
-      fileName: 'Report mensile.pdf',
-      fileId: 'file-1',
-      folderName: 'Fatture',
-      folderId: 'folder-id-0001',
-      attachments: { uploaded: 1, failed: [{ id: 'att-0', filename: 'report.xlsx' }] }
+      history: { uploads: [], recipients: [RECIPIENT] }
     })
+    api.listDriveFolders.mockResolvedValue({
+      ok: true,
+      folders: [{ ...MOCK_DRIVE_FOLDER, id: 'folder-mine-01', name: 'Clienti' }]
+    })
+    return api
+  }
+
+  async function chooseClienti(): Promise<void> {
+    fireEvent.click(await screen.findByTestId('drive-existing-folder'))
+    fireEvent.click(await screen.findByTestId('segment-mine'))
+    fireEvent.click(await screen.findByText('Clienti'))
+    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
+    fireEvent.click(screen.getByTestId('drive-save'))
+  }
+
+  it('asks where to put the document and keeps the format behind a link', async () => {
+    connected()
     renderScreen(SendScreen, sendState())
 
-    await click('action-drive')
-    fireEvent.click(await screen.findByTestId('segment-mine'))
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-    await click('drive-save')
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Dove vuoi mettere il documento su Google Drive?'
+      })
+    ).toBeInTheDocument()
+    expect(await screen.findByTestId('drive-new-folder')).toBeInTheDocument()
+    expect(screen.getByTestId('drive-existing-folder')).toBeInTheDocument()
+    expect(screen.queryByTestId('format-pdf')).not.toBeInTheDocument()
+    const toggle = screen.getByTestId('toggle-format')
+    expect(toggle).toHaveTextContent('Cambia formato (ora PDF)')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
-    await waitFor(() => expect(screen.getByTestId('done-view')).toBeInTheDocument())
+    fireEvent.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('format-pdf')).toBeInTheDocument()
+  })
+
+  it('keeps saving and email under other choices', async () => {
+    connected()
+    renderScreen(SendScreen, sendState())
+
+    fireEvent.click(await screen.findByTestId('toggle-more'))
+
+    expect(screen.getByTestId('action-save')).toBeInTheDocument()
+    expect(screen.getByTestId('action-email')).toBeInTheDocument()
+    expect(screen.queryByTestId('action-drive')).not.toBeInTheDocument()
+  })
+
+  it('uploads the edited content, shares the folder and shows who will receive it', async () => {
+    const api = connected()
+    api.uploadToDrive.mockResolvedValue({
+      ok: true,
+      fileName: 'Report mensile.docx',
+      fileId: 'file-1',
+      folderName: 'Clienti',
+      folderId: 'folder-mine-01',
+      attachments: { uploaded: 1, failed: [{ id: 'att-0', filename: 'report.xlsx' }] }
+    })
+    renderScreen(SendScreen, sendState({ drafts: { k1: DRAFT }, format: 'docx' }))
+
+    await chooseClienti()
+    fireEvent.click(await screen.findByTestId('share-person-0'))
+    await click('share-next')
+
+    expect(api.uploadToDrive).toHaveBeenCalledWith(
+      expect.objectContaining({ folderId: 'folder-mine-01', format: 'docx', content: DRAFT })
+    )
+    expect(api.changeDriveSharing).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: 'folder-mine-01', email: 'anna@example.com' })
+    )
+    const done = await screen.findByTestId('done-view')
+    expect(done).toHaveTextContent('Fatto! Il documento è su Google Drive')
+    expect(screen.getByTestId('done-shared')).toHaveTextContent(
+      "Anna riceverà un'email da Google con il link alla cartella."
+    )
     expect(screen.getByTestId('done-attachments')).toHaveTextContent(
       'Caricato su Drive con 1 allegato'
     )
     expect(screen.getByTestId('done-attachments-error')).toHaveTextContent('report.xlsx')
   })
-})
 
-describe('Google Drive card', () => {
-  it('is enabled when Drive is configured', async () => {
-    const api = installMockApi()
+  it('hides the other choices while the upload runs', async () => {
+    const api = connected()
+    api.uploadToDrive.mockReturnValue(new Promise(() => undefined))
     renderScreen(SendScreen, sendState())
 
-    await waitFor(() => expect(api.getDriveStatus).toHaveBeenCalled())
+    await chooseClienti()
+    fireEvent.click(await screen.findByTestId('share-skip'))
 
-    expect(screen.getByTestId('action-drive')).toBeEnabled()
+    expect(screen.getByTestId('share-working')).toBeInTheDocument()
+    expect(screen.queryByTestId('toggle-format')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('toggle-more')).not.toBeInTheDocument()
   })
 
-  it('is disabled with an explanation when Drive is not configured', async () => {
+  it('falls back to the three cards when Drive is not configured', async () => {
     const api = installMockApi()
     api.getDriveStatus.mockResolvedValue({ configured: false, connected: false })
     renderScreen(SendScreen, sendState())
 
     await waitFor(() => expect(screen.getByTestId('action-drive')).toBeDisabled())
     expect(screen.getByTestId('action-drive')).toHaveTextContent('non è configurato')
+    expect(
+      screen.getByRole('heading', { name: 'Cosa vuoi fare con il documento?' })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('format-pdf')).toBeInTheDocument()
+    expect(screen.queryByTestId('drive-new-folder')).not.toBeInTheDocument()
+  })
+})
+
+describe('sending from the done view', () => {
+  function uploadedState(): ReturnType<typeof sendState> {
+    return sendState({
+      sendResult: {
+        kind: 'drive',
+        fileName: 'a.pdf',
+        fileId: 'file-id-0009',
+        folderName: 'Fatture',
+        folderId: 'folder-id-0001',
+        attachments: { uploaded: 0, failed: [] }
+      }
+    })
+  }
+
+  it('walks to the people question and back', async () => {
+    installMockApi()
+    renderScreen(SendScreen, uploadedState())
+
+    fireEvent.click(screen.getByTestId('done-share-start'))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Con chi vuoi condividere la cartella?' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('share-back'))
+    expect(screen.getByTestId('done-view')).toBeInTheDocument()
   })
 
-  it('opens the folder dialog with the current content and closes it on cancel', async () => {
+  it('shares the folder of the uploaded document and finishes on the choose step', async () => {
     const api = installMockApi()
-    api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
-    renderScreen(SendScreen, sendState({ drafts: { k1: DRAFT } }))
+    const { getState } = renderScreen(SendScreen, uploadedState())
 
-    await click('action-drive')
+    fireEvent.click(screen.getByTestId('done-share-start'))
+    fireEvent.change(await screen.findByLabelText('Indirizzo email'), {
+      target: { value: 'anna@example.com' }
+    })
+    await click('share-next')
+    fireEvent.click(screen.getByTestId('share-finish'))
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Dove lo salvo su Drive?')
-    expect(screen.getByRole('dialog')).toHaveTextContent('Report mensile.pdf')
-    fireEvent.click(await screen.findByTestId('drive-cancel'))
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(api.changeDriveSharing).toHaveBeenCalledWith(
+      expect.objectContaining({ fileId: 'folder-id-0001', email: 'anna@example.com' })
+    )
+    expect(getState().step).toBe('choose')
   })
 
-  it('shows the done view after an upload from the dialog', async () => {
-    const api = installMockApi()
-    api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
-    api.listDriveFolders.mockResolvedValue({ ok: true, folders: [] })
-    renderScreen(SendScreen, sendState())
+  it('does not offer to send My Drive itself', () => {
+    installMockApi()
+    renderScreen(
+      SendScreen,
+      sendState({
+        sendResult: {
+          kind: 'drive',
+          fileName: 'a.pdf',
+          fileId: 'file-id-0009',
+          folderName: 'Il mio Drive',
+          folderId: 'root',
+          attachments: { uploaded: 0, failed: [] }
+        }
+      })
+    )
 
-    await click('action-drive')
-    fireEvent.click(await screen.findByTestId('segment-mine'))
-    await waitFor(() => expect(screen.getByTestId('drive-save')).toBeEnabled())
-    await click('drive-save')
+    expect(screen.getByTestId('done-finish')).toHaveTextContent('Ho finito')
+    expect(screen.getByTestId('done-finish')).toHaveAttribute('data-variant', 'primary')
+    expect(screen.queryByTestId('done-share-start')).not.toBeInTheDocument()
+  })
 
-    await waitFor(() => expect(screen.getByTestId('done-view')).toBeInTheDocument())
-    expect(screen.getByTestId('done-view')).toHaveTextContent('Fatto! Il documento è su Drive')
-    expect(screen.getByTestId('done-view')).toHaveTextContent('EML Converter')
+  it('finishes without sending', () => {
+    installMockApi()
+    const { getState } = renderScreen(SendScreen, uploadedState())
+
+    fireEvent.click(screen.getByTestId('done-finish'))
+
+    expect(getState().step).toBe('choose')
   })
 })

@@ -66,6 +66,16 @@ test('adds an eml, edits it and saves a PDF', async () => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath })
   }, savePath)
 
+  await expect(
+    page
+      .getByTestId('drive-connect')
+      .or(page.getByTestId('drive-new-folder'))
+      .or(page.getByTestId('action-drive'))
+  ).toBeVisible()
+  const otherChoices = page.getByTestId('toggle-more')
+  if (await otherChoices.isVisible()) {
+    await otherChoices.click()
+  }
   await page.getByTestId('action-save').click()
   await expect(page.getByTestId('done-view')).toContainText('Fatto! Il documento è salvato')
   await expect(page.getByTestId('done-file-name')).toHaveText(SAVED_FILE_NAME)

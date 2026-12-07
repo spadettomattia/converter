@@ -14,6 +14,8 @@ type ShareRoleSelectProps = {
   value: DriveShareRole
   disabled?: boolean
   className?: string
+  options?: ReadonlyArray<{ value: DriveShareRole; label: string }>
+  testId?: string
   onValueChange: (role: DriveShareRole) => void
 }
 
@@ -22,6 +24,8 @@ export function ShareRoleSelect({
   value,
   disabled,
   className,
+  options = SHARE_ROLE_OPTIONS,
+  testId,
   onValueChange
 }: ShareRoleSelectProps): React.JSX.Element {
   return (
@@ -30,11 +34,11 @@ export function ShareRoleSelect({
       disabled={disabled}
       onValueChange={(next) => onValueChange(next as DriveShareRole)}
     >
-      <SelectTrigger aria-label={label} className={className}>
+      <SelectTrigger aria-label={label} className={className} data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {SHARE_ROLE_OPTIONS.map((option) => (
+        {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>

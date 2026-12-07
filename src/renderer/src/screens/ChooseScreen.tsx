@@ -5,9 +5,11 @@ import type { EmlFolderEntry } from '@shared/ipc'
 import { DropArea } from '@renderer/components/DropArea'
 import { EmailRow, StatusRow } from '@renderer/components/EmailRow'
 import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
 import { Chip } from '@renderer/components/ui/chip'
 import { Icon } from '@renderer/components/ui/icon'
 import { SearchField } from '@renderer/components/ui/search-field'
+import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
 import { useEmlImport } from '@renderer/hooks/use-eml-import'
 import { FAILURE_MESSAGES } from '@renderer/lib/failure-messages'
@@ -91,6 +93,7 @@ function GroupTitle({ children }: { children: string }): React.JSX.Element {
 }
 
 export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.Element {
+  const drive = useDriveConnection()
   const folder = useEmlFolder()
   const { importFiles, browseFiles } = useEmlImport(dispatch)
   const [query, setQuery] = useState('')
@@ -201,9 +204,21 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
 
   return (
     <main className="flex min-h-0 flex-1 flex-col px-7 pt-1">
-      <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
-        Quale email vuoi convertire?
-      </h2>
+      <div className="flex items-start justify-between gap-6">
+        <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
+          Quale email vuoi convertire?
+        </h2>
+        {drive.status?.connected && (
+          <Button
+            variant="tonal"
+            size="lg"
+            data-testid="open-drive-documents"
+            onClick={() => dispatch({ type: 'step-set', step: 'documents' })}
+          >
+            <Icon name="cloud" size={20} />I miei documenti su Drive
+          </Button>
+        )}
+      </div>
       <p className="mt-1.5 text-base text-on-surface-variant">
         Queste sono le email che hai scaricato. Clicca su quella che ti serve.
       </p>

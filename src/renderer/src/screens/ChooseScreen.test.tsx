@@ -400,3 +400,26 @@ describe('ChooseScreen added files', () => {
     expect(screen.queryByRole('region', { name: 'Aggiunti da te' })).not.toBeInTheDocument()
   })
 })
+
+describe('ChooseScreen Drive documents', () => {
+  it('opens my documents on Drive when Drive is connected', async () => {
+    const api = setup()
+    api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
+    const { getState } = renderChoose()
+
+    fireEvent.click(await screen.findByTestId('open-drive-documents'))
+
+    expect(getState().step).toBe('documents')
+  })
+
+  it('hides the documents button when Drive is not connected', async () => {
+    const api = setup()
+    api.getDriveStatus.mockResolvedValue({ configured: true, connected: false })
+    renderChoose()
+
+    await waitFor(() => expect(api.getDriveStatus).toHaveBeenCalled())
+    await screen.findByTestId('chip-downloads')
+
+    expect(screen.queryByTestId('open-drive-documents')).not.toBeInTheDocument()
+  })
+})

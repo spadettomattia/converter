@@ -12,7 +12,7 @@ import type { OutputFormat } from '@shared/output-format'
 
 import type { ShareOutcome } from '@renderer/lib/share-people'
 
-export type StepId = 'choose' | 'edit' | 'send'
+export type StepId = 'choose' | 'edit' | 'send' | 'documents'
 export type { OutputFormat }
 
 export type ConversionOptions = {

@@ -36,15 +36,16 @@ function FileEditor({ file, draft, dispatch }: FileEditorProps): React.JSX.Eleme
 
 export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Element {
   const file = selectedReadyFile(state)
+  const subject = file ? file.document.subject || file.name : ''
 
   return (
     <>
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-1 pb-4">
         <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
-          Controlla il testo
+          Modifica «{subject}»
         </h2>
         <p className="mt-1.5 mb-4 text-base text-on-surface-variant">
-          Se serve, correggi qualcosa. Altrimenti premi <b>Avanti</b>.
+          Togli o correggi quello che serve. Poi premi <b>Avanti</b> e scegli la cartella.
         </p>
         {file && (
           <FileEditor
@@ -62,7 +63,7 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
               variant="text"
               size="lg"
               data-testid="edit-back"
-              onClick={() => dispatch({ type: 'step-set', step: 'choose' })}
+              onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
             >
               <Icon name="arrow_back" size={20} />
               Indietro
@@ -74,9 +75,9 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
         <Button
           size="xl"
           data-testid="edit-next"
-          onClick={() => dispatch({ type: 'step-set', step: 'send' })}
+          onClick={() => dispatch({ type: 'email-step-set', step: 'folder' })}
         >
-          Avanti: salva o invia
+          Avanti: scegli la cartella
           <Icon name="arrow_forward" size={22} />
         </Button>
       </ScreenFooter>

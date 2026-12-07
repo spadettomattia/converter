@@ -4,57 +4,77 @@ import App from './App'
 import { emlFile, installMockApi, okResult } from '@renderer/test/mock-api'
 
 describe('App', () => {
-  it('renders the app title and the three steps with the first one current', () => {
-    installMockApi()
-    render(<App />)
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Converti' })).toBeInTheDocument()
-    const chooseStep = screen.getByTestId('step-choose')
-    const editStep = screen.getByTestId('step-edit')
-    const sendStep = screen.getByTestId('step-send')
-
-    expect(within(chooseStep).getByText("Scegli l'email")).toBeInTheDocument()
-    expect(within(editStep).getByText('Controlla il testo')).toBeInTheDocument()
-    expect(within(sendStep).getByText('Salva o invia')).toBeInTheDocument()
-    expect(chooseStep).toHaveAttribute('aria-current', 'step')
-    expect(editStep).not.toHaveAttribute('aria-current')
-    expect(sendStep).not.toHaveAttribute('aria-current')
+  beforeEach(() => {
+    localStorage.clear()
   })
 
-  it('walks through the three steps and marks them as done', async () => {
-    const api = installMockApi()
-    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
-    render(<App />)
-
+  async function addEmail(): Promise<HTMLElement> {
+    fireEvent.click(screen.getByTestId('home-email-go'))
     fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { files: [emlFile('a.eml')] } })
     await waitFor(() =>
       expect(screen.getByTestId('file-row-file-1')).toHaveAttribute('data-status', 'ready')
     )
-    const row = screen.getByTestId('file-row-file-1')
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    return screen.getByTestId('file-row-file-1')
+  }
 
-    expect(await screen.findByRole('heading', { name: 'Controlla il testo' })).toBeInTheDocument()
-    expect(screen.getByTestId('step-choose')).toHaveAttribute('data-state', 'done')
-    expect(screen.getByTestId('step-edit')).toHaveAttribute('aria-current', 'step')
+  it('starts on the home view and moves between the two sections', async () => {
+    installMockApi()
+    render(<App />)
 
-    fireEvent.click(screen.getByRole('button', { name: /Avanti: salva o invia/ }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Converti' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Cosa vuoi fare?' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('home-drive-go'))
     expect(
-      await screen.findByRole('heading', {
-        name: 'Dove vuoi mettere il documento su Google Drive?'
-      })
+      await screen.findByRole('heading', { name: 'I tuoi documenti su Drive' })
     ).toBeInTheDocument()
-    expect(screen.getByTestId('step-edit')).toHaveAttribute('data-state', 'done')
 
-    fireEvent.click(screen.getByTestId('toggle-more'))
-    fireEvent.click(screen.getByTestId('action-save'))
-    expect(await screen.findByTestId('done-view')).toBeInTheDocument()
-    expect(screen.getByTestId('step-send')).toHaveAttribute('data-state', 'done')
-
-    fireEvent.click(screen.getByTestId('done-another'))
+    fireEvent.click(screen.getByTestId('nav-email'))
     expect(
-      await screen.findByRole('heading', { name: 'Quale email vuoi convertire?' })
+      await screen.findByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
     ).toBeInTheDocument()
-    expect(screen.getByTestId('step-choose')).toHaveAttribute('aria-current', 'step')
+
+    fireEvent.click(screen.getByTestId('nav-home'))
+    expect(screen.getByRole('heading', { name: 'Cosa vuoi fare?' })).toBeInTheDocument()
+  })
+
+  it('asks how to upload and goes to the folder step, then edits on request', async () => {
+    const api = installMockApi()
+    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
+    render(<App />)
+
+    const row = await addEmail()
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Prima modifico il testo/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Continua/ }))
+
+    expect(await screen.findByRole('heading', { name: /Modifica/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('edit-next'))
+    expect(
+      await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
+    ).toBeInTheDocument()
+  })
+
+  it('remembers not to ask again after a restart', async () => {
+    const api = installMockApi()
+    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
+    const first = render(<App />)
+
+    const row = await addEmail()
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Non chiedermelo più/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Continua/ }))
+    await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
+    first.unmount()
+
+    render(<App />)
+    const again = await addEmail()
+    fireEvent.click(within(again).getByRole('button', { name: /Metti su Drive/ }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows no update banner when no update is ready', async () => {

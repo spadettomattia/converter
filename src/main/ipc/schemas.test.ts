@@ -324,6 +324,32 @@ describe('driveSharingChangeSchema', () => {
     expect(driveSharingChangeSchema.parse(value)).toEqual(value)
   })
 
+  it('accepts a short personal message on an invitation', () => {
+    const value = {
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'writer',
+      notify: true,
+      message: 'Ecco i documenti'
+    }
+
+    expect(driveSharingChangeSchema.parse(value)).toEqual(value)
+  })
+
+  it('rejects a personal message that is too long', () => {
+    const value = {
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'writer',
+      notify: true,
+      message: 'a'.repeat(2001)
+    }
+
+    expect(driveSharingChangeSchema.safeParse(value).success).toBe(false)
+  })
+
   it('trims and lowercases the email', () => {
     const parsed = driveSharingChangeSchema.parse({
       action: 'add',

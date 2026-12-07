@@ -1,56 +1,68 @@
-import { useReducer, useState } from 'react'
+import { useEffect, useReducer, useState, type Dispatch } from 'react'
 
 import { AppHeader } from '@renderer/components/AppHeader'
-import type { Step } from '@renderer/components/Stepper'
 import { UpdateBanner } from '@renderer/components/UpdateBanner'
 import { TooltipProvider } from '@renderer/components/ui/tooltip'
 import { useUpdateReady } from '@renderer/hooks/use-update-ready'
+import { loadPreferences, savePreferences } from '@renderer/lib/preferences'
 import { ChooseScreen } from '@renderer/screens/ChooseScreen'
-import { DocumentsScreen } from '@renderer/screens/DocumentsScreen'
+import { DoneScreen } from '@renderer/screens/DoneScreen'
+import { DriveScreen } from '@renderer/screens/DriveScreen'
 import { EditScreen } from '@renderer/screens/EditScreen'
-import { SendScreen } from '@renderer/screens/SendScreen'
-import { appReducer, initialState, type AppState } from '@renderer/state/app-state'
+import { FolderScreen } from '@renderer/screens/FolderScreen'
+import { HomeScreen } from '@renderer/screens/HomeScreen'
+import { appReducer, initialState, type AppAction, type AppState } from '@renderer/state/app-state'
 
-const STEPS: readonly Step[] = [
-  { id: 'choose', label: "Scegli l'email" },
-  { id: 'edit', label: 'Controlla il testo' },
-  { id: 'send', label: 'Salva o invia' }
-]
+type ScreenProps = {
+  state: AppState
+  dispatch: Dispatch<AppAction>
+}
 
-const NO_CURRENT_STEP = ''
+function withSavedPreferences(state: AppState): AppState {
+  return { ...state, preferences: loadPreferences() }
+}
 
-function completedSteps(state: AppState): readonly string[] {
-  if (state.step === 'choose' || state.step === 'documents') {
-    return []
+function EmailSection({ state, dispatch }: ScreenProps): React.JSX.Element {
+  switch (state.emailStep) {
+    case 'choose':
+      return <ChooseScreen state={state} dispatch={dispatch} />
+    case 'edit':
+      return <EditScreen state={state} dispatch={dispatch} />
+    case 'folder':
+      return <FolderScreen state={state} dispatch={dispatch} />
+    case 'done':
+      return <DoneScreen state={state} dispatch={dispatch} />
   }
-  if (state.step === 'edit') {
-    return ['choose']
+}
+
+function CurrentView({ state, dispatch }: ScreenProps): React.JSX.Element {
+  switch (state.view) {
+    case 'home':
+      return <HomeScreen dispatch={dispatch} />
+    case 'email':
+      return <EmailSection state={state} dispatch={dispatch} />
+    case 'drive':
+      return <DriveScreen key={state.driveStart?.id ?? 'root'} state={state} dispatch={dispatch} />
   }
-  return state.sendResult ? ['choose', 'edit', 'send'] : ['choose', 'edit']
 }
 
 function App(): React.JSX.Element {
-  const [state, dispatch] = useReducer(appReducer, initialState)
+  const [state, dispatch] = useReducer(appReducer, initialState, withSavedPreferences)
   const readyVersion = useUpdateReady()
   const [updateDismissed, setUpdateDismissed] = useState(false)
+
+  useEffect(() => {
+    savePreferences(state.preferences)
+  }, [state.preferences])
 
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col">
-        <AppHeader
-          steps={STEPS}
-          currentStepId={
-            state.sendResult || state.step === 'documents' ? NO_CURRENT_STEP : state.step
-          }
-          completedStepIds={completedSteps(state)}
-        />
+        <AppHeader view={state.view} onNavigate={(view) => dispatch({ type: 'view-set', view })} />
         {readyVersion !== null && !updateDismissed && (
           <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
         )}
-        {state.step === 'choose' && <ChooseScreen state={state} dispatch={dispatch} />}
-        {state.step === 'edit' && <EditScreen state={state} dispatch={dispatch} />}
-        {state.step === 'send' && <SendScreen state={state} dispatch={dispatch} />}
-        {state.step === 'documents' && <DocumentsScreen state={state} dispatch={dispatch} />}
+        <CurrentView state={state} dispatch={dispatch} />
       </div>
     </TooltipProvider>
   )

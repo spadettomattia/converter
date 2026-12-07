@@ -409,14 +409,48 @@ describe('listFolders', () => {
     })
   })
 
-  it('lists the children of a parent without section filtering', async () => {
+  it('lists the folders and files of a parent without section filtering', async () => {
     const { service, files } = harness()
-    files.list.mockResolvedValue({ data: { files: [raw[1]] } })
+    files.list.mockResolvedValue({
+      data: {
+        files: [
+          { ...raw[1], mimeType: 'application/vnd.google-apps.folder' },
+          {
+            id: 'Doc_1234567',
+            name: 'Verbale.pdf',
+            mimeType: 'application/pdf',
+            modifiedTime: '2026-05-02T10:00:00.000Z',
+            ownedByMe: true,
+            shared: true
+          }
+        ]
+      }
+    })
 
     const result = await service.listFolders({ parentId: 'Top_mine_12345' })
 
-    expect(result).toMatchObject({ ok: true, folders: [{ id: 'Child_mine_1234' }] })
+    expect(result).toMatchObject({
+      ok: true,
+      folders: [{ id: 'Child_mine_1234' }],
+      files: [
+        {
+          id: 'Doc_1234567',
+          name: 'Verbale.pdf',
+          mimeType: 'application/pdf',
+          modifiedTime: '2026-05-02T10:00:00.000Z',
+          ownedByMe: true,
+          shared: true
+        }
+      ]
+    })
     expect(files.list.mock.calls[0][0].q).toContain("'Top_mine_12345' in parents")
+  })
+
+  it('returns no files at the root of a section', async () => {
+    const { service, files } = harness()
+    files.list.mockResolvedValue({ data: { files: raw } })
+
+    expect(await service.listFolders({ section: 'mine' })).toMatchObject({ ok: true, files: [] })
   })
 
   it('does nothing when Drive is not configured or there is no token', async () => {

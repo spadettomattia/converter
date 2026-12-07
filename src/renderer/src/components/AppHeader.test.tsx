@@ -1,24 +1,25 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import { AppHeader } from './AppHeader'
 
-const STEPS = [
-  { id: 'one', label: 'Uno' },
-  { id: 'two', label: 'Due' }
-]
-
 describe('AppHeader', () => {
-  it('shows the brand and the stepper', () => {
-    render(<AppHeader steps={STEPS} currentStepId="two" />)
+  it('shows only the brand on the home view', () => {
+    render(<AppHeader view="home" onNavigate={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Converti' })).toBeInTheDocument()
-    expect(screen.getByTestId('step-two')).toHaveAttribute('aria-current', 'step')
-    expect(screen.getByTestId('step-one')).toHaveAttribute('data-state', 'done')
+    expect(screen.queryByRole('navigation', { name: 'Sezioni' })).not.toBeInTheDocument()
   })
 
-  it('forwards completedStepIds to the stepper', () => {
-    render(<AppHeader steps={STEPS} currentStepId="one" completedStepIds={['two']} />)
+  it('marks the current section and switches to the other one', () => {
+    const onNavigate = vi.fn()
+    render(<AppHeader view="email" onNavigate={onNavigate} />)
 
-    expect(screen.getByTestId('step-two')).toHaveAttribute('data-state', 'done')
+    expect(screen.getByTestId('nav-email')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByTestId('nav-drive')).not.toHaveAttribute('aria-current')
+
+    fireEvent.click(screen.getByTestId('nav-drive'))
+    fireEvent.click(screen.getByTestId('nav-home'))
+
+    expect(onNavigate.mock.calls).toEqual([['drive'], ['home']])
   })
 })

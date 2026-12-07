@@ -14,7 +14,13 @@ import type {
   DriveSharingResult
 } from '../../../shared/ipc'
 import type { GoogleConfig } from './config'
-import { presentFolders, selectSection, toDriveFolder } from './drive-folders'
+import {
+  isFolder,
+  presentFiles,
+  presentFolders,
+  selectSection,
+  toDriveFolder
+} from './drive-folders'
 import {
   applySharingChange,
   readSharing,
@@ -30,6 +36,7 @@ import {
   isInvalidGrantError,
   isNotFoundError,
   isPermissionDeniedError,
+  listChildren,
   listFolders,
   requireUploadableFolder,
   uploadToFolder,
@@ -363,14 +370,19 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     async listFolders(request) {
       const run = await withDrive(async (files) =>
         'parentId' in request
-          ? listFolders(files, request.parentId)
+          ? listChildren(files, request.parentId)
           : selectSection(await listFolders(files, null), request.section)
       )
       if (!run.ok) {
         const reason = run.reason === 'access-denied' ? 'folder-unavailable' : run.reason
         return { ok: false, reason }
       }
-      return { ok: true, folders: presentFolders(run.value, await deps.recentStore.load()) }
+      const folders = 'parentId' in request ? run.value.filter(isFolder) : run.value
+      return {
+        ok: true,
+        folders: presentFolders(folders, await deps.recentStore.load()),
+        files: 'parentId' in request ? presentFiles(run.value) : []
+      }
     },
     async pickFolder() {
       if (!deps.config) {

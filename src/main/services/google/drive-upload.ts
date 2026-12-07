@@ -6,6 +6,7 @@ const INVALID_GRANT = 'invalid_grant'
 const FOLDER_FIELDS =
   'id, name, mimeType, parents, ownedByMe, owners(displayName), sharingUser(displayName), capabilities(canAddChildren), modifiedTime'
 const LIST_FIELDS = `nextPageToken, files(${FOLDER_FIELDS})`
+const CHILDREN_FIELDS = `nextPageToken, files(${FOLDER_FIELDS}, shared)`
 const FILE_FIELDS = 'id, name'
 const FOLDER_QUERY = `mimeType='${DRIVE_FOLDER_MIME_TYPE}' and trashed=false`
 const LIST_PAGE_SIZE = 100
@@ -32,6 +33,7 @@ export type DriveFile = {
     readonly canShare?: boolean | null
   } | null
   readonly modifiedTime?: string | null
+  readonly shared?: boolean | null
 }
 
 export type DriveListParams = {
@@ -126,30 +128,53 @@ export async function createFolder(
   return { ...data, name: data.name ?? name }
 }
 
-export async function listFolders(
-  files: DriveFilesApi,
-  parentId: string | null
-): Promise<ReadonlyArray<DriveFile>> {
-  if (parentId !== null && !SAFE_PARENT_ID.test(parentId)) {
+function requireSafeParent(parentId: string): void {
+  if (!SAFE_PARENT_ID.test(parentId)) {
     throw new Error('Invalid Drive parent folder id')
   }
-  const q = parentId === null ? FOLDER_QUERY : `${FOLDER_QUERY} and '${parentId}' in parents`
+}
+
+async function listAll(
+  files: DriveFilesApi,
+  params: Omit<DriveListParams, 'pageSize' | 'pageToken'>
+): Promise<ReadonlyArray<DriveFile>> {
   const collected: DriveFile[] = []
   let pageToken: string | undefined
   do {
-    const { data } = await files.list({
-      q,
-      fields: LIST_FIELDS,
-      pageSize: LIST_PAGE_SIZE,
-      pageToken,
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-      corpora: parentId === null ? 'allDrives' : undefined
-    })
+    const { data } = await files.list({ ...params, pageSize: LIST_PAGE_SIZE, pageToken })
     collected.push(...(data.files ?? []))
     pageToken = data.nextPageToken ?? undefined
   } while (pageToken && collected.length < MAX_LISTED_FOLDERS)
   return collected.slice(0, MAX_LISTED_FOLDERS)
+}
+
+export async function listFolders(
+  files: DriveFilesApi,
+  parentId: string | null
+): Promise<ReadonlyArray<DriveFile>> {
+  if (parentId !== null) {
+    requireSafeParent(parentId)
+  }
+  return listAll(files, {
+    q: parentId === null ? FOLDER_QUERY : `${FOLDER_QUERY} and '${parentId}' in parents`,
+    fields: LIST_FIELDS,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+    corpora: parentId === null ? 'allDrives' : undefined
+  })
+}
+
+export async function listChildren(
+  files: DriveFilesApi,
+  parentId: string
+): Promise<ReadonlyArray<DriveFile>> {
+  requireSafeParent(parentId)
+  return listAll(files, {
+    q: `'${parentId}' in parents and trashed=false`,
+    fields: CHILDREN_FIELDS,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true
+  })
 }
 
 export async function uploadToFolder(

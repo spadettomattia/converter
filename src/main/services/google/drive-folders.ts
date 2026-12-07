@@ -1,4 +1,5 @@
-import type { DriveFolder } from '../../../shared/ipc'
+import type { DriveFileItem, DriveFolder } from '../../../shared/ipc'
+import { DRIVE_FOLDER_MIME_TYPE } from './config'
 import type { DriveFile } from './drive-upload'
 
 export type FolderSection = 'shared' | 'mine'
@@ -46,4 +47,26 @@ export function presentFolders(
   recent: RecentFolders
 ): DriveFolder[] {
   return sortFolders(files.filter((file) => file.id).map((file) => toDriveFolder(file, recent)))
+}
+
+export function isFolder(file: DriveFile): boolean {
+  return file.mimeType === DRIVE_FOLDER_MIME_TYPE
+}
+
+export function toDriveFileItem(file: DriveFile): DriveFileItem {
+  return {
+    id: file.id ?? '',
+    name: file.name ?? '',
+    mimeType: file.mimeType ?? '',
+    modifiedTime: file.modifiedTime ?? null,
+    ownedByMe: file.ownedByMe ?? false,
+    shared: file.shared ?? false
+  }
+}
+
+export function presentFiles(files: ReadonlyArray<DriveFile>): DriveFileItem[] {
+  return files
+    .filter((file) => file.id && !isFolder(file))
+    .map(toDriveFileItem)
+    .sort((left, right) => (right.modifiedTime ?? '').localeCompare(left.modifiedTime ?? ''))
 }

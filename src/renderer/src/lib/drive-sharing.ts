@@ -11,20 +11,41 @@ export const ROLE_LABELS: Readonly<Record<DriveAccessRole, string>> = {
   owner: 'Proprietario',
   organizer: 'Gestore',
   fileOrganizer: 'Gestore dei contenuti',
-  writer: 'Editor',
-  commenter: 'Commentatore',
-  reader: 'Lettore'
+  writer: 'Può modificare',
+  commenter: 'Può commentare',
+  reader: 'Può solo vedere'
 }
 
-export const SHARE_ROLE_OPTIONS: ReadonlyArray<{ value: DriveShareRole; label: string }> = [
-  { value: 'reader', label: ROLE_LABELS.reader },
-  { value: 'commenter', label: ROLE_LABELS.commenter },
-  { value: 'writer', label: ROLE_LABELS.writer }
-]
+export type ShareRoleOption = {
+  readonly value: DriveShareRole
+  readonly label: string
+  readonly description: string
+  readonly icon: string
+  readonly ability: string
+}
 
-export const SIMPLE_ROLE_OPTIONS: ReadonlyArray<{ value: DriveShareRole; label: string }> = [
-  { value: 'reader', label: 'Può guardare' },
-  { value: 'writer', label: 'Può modificare' }
+export const SHARE_ROLE_OPTIONS: ReadonlyArray<ShareRoleOption> = [
+  {
+    value: 'reader',
+    label: ROLE_LABELS.reader,
+    description: 'Apre e scarica i file. Non può cambiare niente.',
+    icon: 'visibility',
+    ability: 'aprire e scaricare i file'
+  },
+  {
+    value: 'commenter',
+    label: ROLE_LABELS.commenter,
+    description: 'Come sopra, e in più lascia commenti.',
+    icon: 'comment',
+    ability: 'aprire i file e lasciare commenti'
+  },
+  {
+    value: 'writer',
+    label: ROLE_LABELS.writer,
+    description: 'Aggiunge, modifica e cancella i file della cartella.',
+    icon: 'edit',
+    ability: 'aggiungere, modificare e cancellare i file'
+  }
 ]
 
 export const SHARING_ERROR_MESSAGES: Readonly<Record<DriveSharingFailureReason, string>> = {
@@ -35,7 +56,7 @@ export const SHARING_ERROR_MESSAGES: Readonly<Record<DriveSharingFailureReason, 
   'access-denied': 'Non hai il permesso di cambiare chi ha accesso.',
   'blocked-by-policy': 'La tua organizzazione non permette questa condivisione.',
   'invalid-recipient':
-    "Non riesco a condividere con questo indirizzo. Controlla l'email o lascia attivo «Avvisa per email».",
+    "Non riesco a condividere con questo indirizzo. Controlla l'email o lascia attiva «Avvisale via email».",
   failed: 'Non riesco ad aggiornare la condivisione. Riprova.'
 }
 

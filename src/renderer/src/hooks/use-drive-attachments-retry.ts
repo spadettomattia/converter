@@ -3,9 +3,7 @@ import { useCallback, useState } from 'react'
 import type { DriveAttachmentsResult } from '@shared/ipc'
 
 import { GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
-import type { SendResult } from '@renderer/state/app-state'
-
-type DriveResult = Extract<SendResult, { kind: 'drive' }>
+import type { DriveUploadDone } from '@renderer/state/app-state'
 
 export type DriveAttachmentsRetry = {
   readonly pending: boolean
@@ -16,13 +14,13 @@ export type DriveAttachmentsRetry = {
 const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   'access-denied': 'Non hai il permesso di salvare in questa cartella.',
   'folder-unavailable': 'Questa cartella non è più disponibile.',
-  'auth-required': 'Collega di nuovo Google Drive dalla schermata di salvataggio e riprova.'
+  'auth-required': 'Collega di nuovo Google Drive e riprova.'
 }
 
 function mergeRetry(
-  previous: DriveResult,
+  previous: DriveUploadDone,
   outcome: Extract<DriveAttachmentsResult, { ok: true }>
-): DriveResult {
+): DriveUploadDone {
   return {
     ...previous,
     attachments: {
@@ -34,8 +32,8 @@ function mergeRetry(
 
 export function useDriveAttachmentsRetry(
   emailId: string | null,
-  result: DriveResult | null,
-  onUpdated: (result: SendResult) => void
+  result: DriveUploadDone | null,
+  onUpdated: (result: DriveUploadDone) => void
 ): DriveAttachmentsRetry {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -1,15 +1,16 @@
 import { useMemo, useState, type Dispatch } from 'react'
 
-import type { EmlFolderEntry } from '@shared/ipc'
+import type { EmlFolderEntry, EmlFolderListing } from '@shared/ipc'
 
 import { DropArea } from '@renderer/components/DropArea'
+import { EmptyState, GroupTitle, LoadingState } from '@renderer/components/EmailListStates'
 import { EmailRow, StatusRow } from '@renderer/components/EmailRow'
+import { EmailStepper } from '@renderer/components/EmailStepper'
+import { UploadChoiceDialog } from '@renderer/components/UploadChoiceDialog'
 import { Banner } from '@renderer/components/ui/banner'
-import { Button } from '@renderer/components/ui/button'
 import { Chip } from '@renderer/components/ui/chip'
-import { Icon } from '@renderer/components/ui/icon'
 import { SearchField } from '@renderer/components/ui/search-field'
-import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
+import { useEmailRowActions, type EmailTarget } from '@renderer/hooks/use-email-row-actions'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
 import { useEmlImport } from '@renderer/hooks/use-eml-import'
 import { FAILURE_MESSAGES } from '@renderer/lib/failure-messages'
@@ -22,7 +23,6 @@ import {
 } from '@renderer/lib/format'
 import {
   isReady,
-  toImportedFile,
   type AppAction,
   type AppState,
   type ImportedFile
@@ -33,13 +33,7 @@ type ChooseScreenProps = {
   dispatch: Dispatch<AppAction>
 }
 
-type Notice = { readonly message: string; readonly variant: 'error' | 'info' }
-
-const CHANGED_MESSAGE = "Il file è cambiato nel frattempo: l'elenco è stato aggiornato, riprova."
-const LISTED_KEY_PREFIX = 'listed-'
-const OPEN_FAILED_MESSAGE = 'Non sono riuscito ad aprire questa email. Riprova.'
 const LIST_FAILED_MESSAGE = 'Non riesco a leggere la cartella. Controlla che esista ancora.'
-const SKELETON_ROWS = 3
 
 function matchesQuery(entry: EmlFolderEntry, query: string): boolean {
   const needle = query.trim().toLowerCase()
@@ -51,54 +45,55 @@ function matchesQuery(entry: EmlFolderEntry, query: string): boolean {
   )
 }
 
-function EmptyState(): React.JSX.Element {
-  return (
-    <div
-      data-testid="empty-state"
-      className="flex flex-col items-center gap-2 px-6 py-10 text-center"
-    >
-      <Icon name="inbox" size={48} className="text-on-surface-variant" />
-      <p className="text-lg font-medium">Non ho trovato nessuna email in questa cartella</p>
-      <p className="max-w-[460px] text-sm leading-relaxed text-on-surface-variant">
-        Per scaricare un&apos;email da Gmail: apri l&apos;email, premi i tre puntini (⋮) in alto a
-        destra e scegli <b>Scarica messaggio</b>. Poi torna qui.
-      </p>
-    </div>
-  )
+type SourcesProps = {
+  listing: EmlFolderListing | null
+  query: string
+  onQueryChange: (query: string) => void
+  onDownloads: () => void
+  onChooseFolder: () => void
 }
 
-function LoadingState(): React.JSX.Element {
+function Sources({
+  listing,
+  query,
+  onQueryChange,
+  onDownloads,
+  onChooseFolder
+}: SourcesProps): React.JSX.Element {
   return (
-    <div data-testid="list-loading" role="status" aria-label="Caricamento in corso">
-      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-        <div key={index} className="flex animate-pulse items-center gap-[18px] px-[18px] py-3.5">
-          <span className="size-12 rounded-full bg-surface-container-highest" />
-          <div className="flex-1 space-y-2">
-            <span className="block h-4 w-2/5 rounded-full bg-surface-container-highest" />
-            <span className="block h-3 w-1/4 rounded-full bg-surface-container-highest" />
-          </div>
-          <span className="h-12 w-32 rounded-full bg-surface-container-highest" />
-        </div>
-      ))}
+    <div className="mt-5 mb-3.5 flex items-center gap-3">
+      <Chip
+        icon="download"
+        selected={listing?.isDownloads ?? true}
+        data-testid="chip-downloads"
+        onClick={onDownloads}
+      >
+        Cartella Download
+      </Chip>
+      {listing && !listing.isDownloads && (
+        <Chip selected data-testid="chip-custom-folder">
+          {listing.folderLabel}
+        </Chip>
+      )}
+      <Chip icon="folder_open" data-testid="chip-choose-folder" onClick={onChooseFolder}>
+        Scegli un&apos;altra cartella…
+      </Chip>
+      <SearchField
+        containerClassName="ml-auto w-[340px]"
+        aria-label="Cerca per oggetto o mittente"
+        placeholder="Cerca per oggetto o mittente"
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+      />
     </div>
-  )
-}
-
-function GroupTitle({ children }: { children: string }): React.JSX.Element {
-  return (
-    <h3 className="px-[18px] pt-2 pb-1 text-[13px] font-semibold text-on-surface-variant">
-      {children}
-    </h3>
   )
 }
 
 export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.Element {
-  const drive = useDriveConnection()
   const folder = useEmlFolder()
   const { importFiles, browseFiles } = useEmlImport(dispatch)
   const [query, setQuery] = useState('')
-  const [openingId, setOpeningId] = useState<string | null>(null)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const rows = useEmailRowActions({ state, dispatch, refreshFolder: () => void folder.refresh() })
 
   const addedFiles = useMemo(
     () => state.files.filter((file) => !(isReady(file) && file.listed)),
@@ -108,40 +103,15 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
     () => (folder.listing?.entries ?? []).filter((entry) => matchesQuery(entry, query)),
     [folder.listing, query]
   )
-  const hasEntries = (folder.listing?.entries.length ?? 0) > 0
+  const listing = folder.listing
+  const hasEntries = (listing?.entries.length ?? 0) > 0
   const showEmpty = !folder.loading && !folder.failed && !hasEntries && addedFiles.length === 0
   const showNoMatch = !folder.loading && hasEntries && entries.length === 0
-  const firstEntryPrimary = addedFiles.length === 0
+  const busy = rows.busyKey !== null
 
-  async function openEntry(entry: EmlFolderEntry): Promise<void> {
-    if (openingId !== null) {
-      return
-    }
-    setNotice(null)
-    setOpeningId(entry.id)
-    try {
-      const result = await window.api.openListedEml(entry.id)
-      const file: ImportedFile = toImportedFile(`${LISTED_KEY_PREFIX}${entry.id}`, result)
-      if (isReady(file)) {
-        dispatch({
-          type: 'listed-file-opened',
-          file: { ...file, listed: true }
-        })
-        return
-      }
-      if (!result.ok && result.reason === 'invalid') {
-        setNotice({ message: CHANGED_MESSAGE, variant: 'info' })
-        void folder.refresh()
-        return
-      }
-      setNotice({
-        message: result.ok ? OPEN_FAILED_MESSAGE : FAILURE_MESSAGES[result.reason],
-        variant: 'error'
-      })
-    } catch {
-      setNotice({ message: OPEN_FAILED_MESSAGE, variant: 'error' })
-    } finally {
-      setOpeningId(null)
+  function selectDownloads(): void {
+    if (listing?.isDownloads === false) {
+      void folder.useDownloads()
     }
   }
 
@@ -152,28 +122,30 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
     }
   }
 
+  function targetHandlers(target: EmailTarget): {
+    onPutOnDrive: () => void
+    onSave: () => void
+    onSendEmail: () => void
+  } {
+    return {
+      onPutOnDrive: () => void rows.putOnDrive(target),
+      onSave: () => void rows.runAction('save', target),
+      onSendEmail: () => void rows.runAction('email', target)
+    }
+  }
+
   function renderAdded(file: ImportedFile, index: number): React.JSX.Element {
     const testId = `file-row-${file.key}`
-    if (file.status === 'loading') {
+    if (file.status !== 'ready') {
+      const loading = file.status === 'loading'
       return (
         <StatusRow
           key={file.key}
           testId={testId}
-          status="loading"
+          status={file.status}
           name={file.name}
-          message="Lettura in corso…"
-        />
-      )
-    }
-    if (file.status === 'error') {
-      return (
-        <StatusRow
-          key={file.key}
-          testId={testId}
-          status="error"
-          name={file.name}
-          message={FAILURE_MESSAGES[file.reason]}
-          onRemove={() => removeAdded(file)}
+          message={loading ? 'Lettura in corso…' : FAILURE_MESSAGES[file.reason]}
+          onRemove={loading ? undefined : () => removeAdded(file)}
         />
       )
     }
@@ -188,72 +160,58 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         dateText={formatListDate(document.date)}
         sizeText={formatKilobytes(file.size)}
         primary={index === 0}
-        onConvert={() => dispatch({ type: 'file-opened', key: file.key })}
+        busy={rows.busyKey === file.key}
+        disabled={busy}
         onRemove={() => removeAdded(file)}
+        {...targetHandlers({ kind: 'added', file })}
       />
     )
   }
 
-  const listing = folder.listing
-
-  function selectDownloads(): void {
-    if (listing?.isDownloads === false) {
-      void folder.useDownloads()
-    }
+  function renderEntry(entry: EmlFolderEntry, index: number): React.JSX.Element {
+    return (
+      <EmailRow
+        key={entry.id}
+        testId={`email-row-${entry.id}`}
+        title={entry.subject || entry.fileName}
+        sender={formatSender(entry.from)}
+        avatarLabel={formatSenderName(entry.from) || entry.fileName}
+        dateText={formatListDate(entry.date ?? entry.modifiedAt)}
+        sizeText={formatKilobytes(entry.size)}
+        isNew={isRecent(entry.modifiedAt)}
+        primary={addedFiles.length === 0 && index === 0}
+        busy={rows.busyKey === entry.id}
+        disabled={busy}
+        {...targetHandlers({ kind: 'listed', entry })}
+      />
+    )
   }
 
   return (
     <main className="flex min-h-0 flex-1 flex-col px-7 pt-1">
-      <div className="flex items-start justify-between gap-6">
-        <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
-          Quale email vuoi convertire?
-        </h2>
-        {drive.status?.connected && (
-          <Button
-            variant="tonal"
-            size="lg"
-            data-testid="open-drive-documents"
-            onClick={() => dispatch({ type: 'step-set', step: 'documents' })}
-          >
-            <Icon name="cloud" size={20} />I miei documenti su Drive
-          </Button>
-        )}
-      </div>
+      <EmailStepper step="choose" />
+      <h2 className="mt-4 text-[30px] leading-tight font-semibold tracking-tight text-balance">
+        Quale email vuoi mettere su Drive?
+      </h2>
       <p className="mt-1.5 text-base text-on-surface-variant">
-        Queste sono le email che hai scaricato. Clicca su quella che ti serve.
+        Queste sono le email scaricate sul computer. Premi <b>Metti su Drive</b> su quella che ti
+        serve.
       </p>
-      <div className="mt-5 mb-3.5 flex items-center gap-3">
-        <Chip
-          icon="download"
-          selected={listing?.isDownloads ?? true}
-          data-testid="chip-downloads"
-          onClick={selectDownloads}
-        >
-          Cartella Download
-        </Chip>
-        {listing && !listing.isDownloads && (
-          <Chip selected data-testid="chip-custom-folder">
-            {listing.folderLabel}
-          </Chip>
-        )}
-        <Chip
-          icon="folder_open"
-          data-testid="chip-choose-folder"
-          onClick={() => void folder.chooseFolder()}
-        >
-          Scegli un&apos;altra cartella…
-        </Chip>
-        <SearchField
-          containerClassName="ml-auto w-[340px]"
-          aria-label="Cerca per oggetto o mittente"
-          placeholder="Cerca per oggetto o mittente"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      {notice && (
-        <Banner className="mb-3" variant={notice.variant} data-testid="open-error">
-          {notice.message}
+      <Sources
+        listing={listing}
+        query={query}
+        onQueryChange={setQuery}
+        onDownloads={selectDownloads}
+        onChooseFolder={() => void folder.chooseFolder()}
+      />
+      {rows.notice && (
+        <Banner className="mb-3" variant={rows.notice.variant} data-testid={rows.notice.testId}>
+          {rows.notice.message}
+        </Banner>
+      )}
+      {rows.actionError && (
+        <Banner className="mb-3" data-testid="action-error">
+          {rows.actionError.message}
         </Banner>
       )}
       {folder.failed && (
@@ -277,24 +235,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         {entries.length > 0 && (
           <section aria-label="Email scaricate">
             {addedFiles.length > 0 && <GroupTitle>Nella cartella</GroupTitle>}
-            <ul data-testid="email-list">
-              {entries.map((entry, index) => (
-                <EmailRow
-                  key={entry.id}
-                  testId={`email-row-${entry.id}`}
-                  title={entry.subject || entry.fileName}
-                  sender={formatSender(entry.from)}
-                  avatarLabel={formatSenderName(entry.from) || entry.fileName}
-                  dateText={formatListDate(entry.date ?? entry.modifiedAt)}
-                  sizeText={formatKilobytes(entry.size)}
-                  isNew={isRecent(entry.modifiedAt)}
-                  primary={firstEntryPrimary && index === 0}
-                  busy={openingId === entry.id}
-                  disabled={openingId !== null}
-                  onConvert={() => void openEntry(entry)}
-                />
-              ))}
-            </ul>
+            <ul data-testid="email-list">{entries.map(renderEntry)}</ul>
           </section>
         )}
         {showNoMatch && (
@@ -308,6 +249,14 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         onFilesDropped={(files) => void importFiles(files)}
         onBrowse={() => void browseFiles()}
       />
+      {rows.choiceFile && (
+        <UploadChoiceDialog
+          file={rows.choiceFile}
+          format={state.preferences.format}
+          dispatch={dispatch}
+          onClose={rows.closeChoice}
+        />
+      )}
     </main>
   )
 }

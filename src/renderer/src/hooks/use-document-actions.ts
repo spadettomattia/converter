@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
 
 import type { DocNode } from '@shared/document'
-import type { ExportRequest } from '@shared/ipc'
+import type { EmailDraftMode, ExportRequest, SavedAttachments } from '@shared/ipc'
 
 import { buildEditorContent } from '@renderer/lib/editor-content'
 import { DOC_UNAVAILABLE_MESSAGE, GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
-import type { AppState, ReadyFile, SendResult } from '@renderer/state/app-state'
+import type { AppState, ReadyFile } from '@renderer/state/app-state'
 
 export type ActionKind = 'save' | 'email'
 
@@ -14,22 +14,31 @@ export type ActionError = {
   readonly message: string
 }
 
+export type ActionSuccess =
+  | {
+      readonly kind: 'saved'
+      readonly fileName: string
+      readonly attachments: SavedAttachments
+    }
+  | { readonly kind: 'email'; readonly mode: EmailDraftMode }
+
 export type DocumentActions = {
   readonly pending: ActionKind | null
   readonly error: ActionError | null
-  readonly run: (kind: ActionKind) => Promise<void>
+  readonly run: (kind: ActionKind, file: ReadyFile) => Promise<void>
+  readonly clearError: () => void
 }
 
 type Failure = { readonly ok: false; readonly reason: string }
-type Outcome = SendResult | ActionError | null
+type Outcome = ActionSuccess | ActionError | null
 
 export function buildExportRequest(file: ReadyFile, state: AppState): ExportRequest {
   const content = state.drafts[file.key] ?? buildEditorContent(file.document)
   return {
     emailId: file.emailId,
-    format: state.format,
+    format: state.preferences.format,
     content: content as DocNode,
-    includeAttachments: state.options.includeAttachments
+    includeAttachments: state.preferences.includeAttachments
   }
 }
 
@@ -60,16 +69,15 @@ function isActionError(outcome: Outcome): outcome is ActionError {
 }
 
 export function useDocumentActions(
-  file: ReadyFile | null,
   state: AppState,
-  onSuccess: (result: SendResult) => void
+  onSuccess: (result: ActionSuccess) => void
 ): DocumentActions {
   const [pending, setPending] = useState<ActionKind | null>(null)
   const [error, setError] = useState<ActionError | null>(null)
 
   const run = useCallback(
-    async (kind: ActionKind): Promise<void> => {
-      if (!file || pending !== null) {
+    async (kind: ActionKind, file: ReadyFile): Promise<void> => {
+      if (pending !== null) {
         return
       }
       setError(null)
@@ -87,8 +95,10 @@ export function useDocumentActions(
         onSuccess(outcome)
       }
     },
-    [file, pending, state, onSuccess]
+    [pending, state, onSuccess]
   )
 
-  return { pending, error, run }
+  const clearError = useCallback(() => setError(null), [])
+
+  return { pending, error, run, clearError }
 }

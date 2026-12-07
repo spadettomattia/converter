@@ -8,6 +8,7 @@ import {
   isInvalidGrantError,
   isNotFoundError,
   isPermissionDeniedError,
+  listChildren,
   listFolders,
   requireUploadableFolder,
   uploadToFolder,
@@ -91,6 +92,33 @@ describe('createFolder', () => {
     create.mockResolvedValueOnce({ data: { name: 'Fatture' } })
 
     await expect(createFolder(api, 'Fatture', 'root')).rejects.toThrow()
+  })
+})
+
+describe('listChildren', () => {
+  it('lists folders and files of a parent that are not in the trash', async () => {
+    const { api, list } = filesApi()
+    list.mockResolvedValueOnce({
+      data: {
+        files: [
+          { id: 'f1', name: 'Fatture', mimeType: 'application/vnd.google-apps.folder' },
+          { id: 'd1', name: 'Verbale.pdf', mimeType: 'application/pdf' }
+        ]
+      }
+    })
+
+    const children = await listChildren(api, 'Parent-12345')
+
+    expect(list.mock.calls[0][0].q).toBe("'Parent-12345' in parents and trashed=false")
+    expect(list.mock.calls[0][0].fields).toContain('shared')
+    expect(children.map((child) => child.id)).toEqual(['f1', 'd1'])
+  })
+
+  it.each(["x' or '1'='1", ''])('refuses the unsafe parent id %j', async (parentId) => {
+    const { api, list } = filesApi()
+
+    await expect(listChildren(api, parentId)).rejects.toThrow()
+    expect(list).not.toHaveBeenCalled()
   })
 })
 

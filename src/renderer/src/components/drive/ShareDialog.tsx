@@ -1,0 +1,113 @@
+import { ShareAccessList } from '@renderer/components/drive/ShareAccessList'
+import { ShareEmailField } from '@renderer/components/drive/ShareEmailField'
+import { ShareInviteOptions } from '@renderer/components/drive/ShareInviteOptions'
+import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
+import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
+import { Icon } from '@renderer/components/ui/icon'
+import { useDriveSharing, type SharingEdit } from '@renderer/hooks/use-drive-sharing'
+import { useShareInvite, type ShareInviteControl } from '@renderer/hooks/use-share-invite'
+import { submitLabel } from '@renderer/lib/share-invite'
+
+type ShareDialogProps = {
+  folderId: string
+  folderName: string
+  onClose: () => void
+  onChanged?: () => void
+}
+
+function Loading(): React.JSX.Element {
+  return (
+    <div
+      role="status"
+      aria-label="Caricamento in corso"
+      className="flex h-40 items-center justify-center text-primary"
+    >
+      <Icon name="progress_activity" size={36} className="animate-spin" />
+    </div>
+  )
+}
+
+function DialogActions({
+  invite,
+  inviting,
+  onClose
+}: {
+  invite: ShareInviteControl
+  inviting: boolean
+  onClose: () => void
+}): React.JSX.Element {
+  if (!inviting) {
+    return (
+      <Button data-testid="share-done" onClick={onClose}>
+        Fatto
+      </Button>
+    )
+  }
+  return (
+    <>
+      <Button variant="text" disabled={invite.busy} onClick={invite.reset}>
+        Annulla
+      </Button>
+      <Button
+        data-testid="share-submit"
+        disabled={invite.busy}
+        onClick={() => void invite.submit()}
+      >
+        <Icon name="send" size={18} />
+        {submitLabel(invite.emails.length)}
+      </Button>
+    </>
+  )
+}
+
+export function ShareDialog({
+  folderId,
+  folderName,
+  onClose,
+  onChanged
+}: ShareDialogProps): React.JSX.Element {
+  const { sharing, loading, pending, error, change } = useDriveSharing(folderId)
+  const invite = useShareInvite(change, onChanged)
+  const inviting = invite.emails.length > 0
+  const canShare = sharing?.canShare === true
+
+  async function applyEdit(edit: SharingEdit): Promise<void> {
+    if (await change(edit)) {
+      onChanged?.()
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        title={`Condividi «${folderName}»`}
+        icon="person_add"
+        className="w-[640px]"
+        data-testid="share-dialog"
+        actions={<DialogActions invite={invite} inviting={inviting} onClose={onClose} />}
+      >
+        <div className="flex flex-col gap-5">
+          {error && <Banner>{error}</Banner>}
+          {loading && <Loading />}
+          {sharing && !canShare && (
+            <p className="text-sm text-on-surface-variant">
+              Non puoi cambiare chi ha accesso a questa cartella: chiedilo a chi la gestisce.
+            </p>
+          )}
+          {sharing && canShare && <ShareEmailField invite={invite} />}
+          {sharing && canShare && inviting && (
+            <ShareInviteOptions invite={invite} folderName={folderName} />
+          )}
+          {sharing && canShare && !inviting && (
+            <ShareAccessList
+              permissions={sharing.permissions}
+              pending={pending}
+              onChange={(edit) => void applyEdit(edit)}
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

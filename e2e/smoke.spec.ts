@@ -38,11 +38,12 @@ test.afterEach(async () => {
   ])
 })
 
-test('adds an eml, edits it and saves a PDF', async () => {
+test('adds an eml from the email section and saves it as a PDF', async () => {
   const savePath = join(outputDir, SAVED_FILE_NAME)
   const fixtureBytes = Array.from(await readFile(FIXTURE_PATH))
   const page = await app.firstWindow()
 
+  await page.getByTestId('home-email-go').click()
   await page.getByTestId('drop-zone').waitFor()
   await page.evaluate(
     ({ bytes, name }) => {
@@ -57,33 +58,18 @@ test('adds an eml, edits it and saves a PDF', async () => {
   )
   const row = page.locator('[data-testid^="file-row-"]')
   await expect(row).toContainText(FIXTURE_SUBJECT)
-  await row.getByRole('button', { name: /Converti/ }).click()
-
-  await expect(page.getByTestId('editor-content')).toContainText(FIXTURE_SUBJECT)
-  await page.getByRole('button', { name: /Avanti: salva o invia/ }).click()
 
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath })
   }, savePath)
 
-  await expect(
-    page
-      .getByTestId('drive-connect')
-      .or(page.getByTestId('drive-new-folder'))
-      .or(page.getByTestId('action-drive'))
-  ).toBeVisible()
-  const otherChoices = page.getByTestId('toggle-more')
-  if (await otherChoices.isVisible()) {
-    await otherChoices.click()
-  }
-  await page.getByTestId('action-save').click()
-  await expect(page.getByTestId('done-view')).toContainText('Fatto! Il documento è salvato')
-  await expect(page.getByTestId('done-file-name')).toHaveText(SAVED_FILE_NAME)
+  await row.getByRole('button', { name: 'Altre azioni' }).click()
+  await page.getByRole('button', { name: 'Salva sul computer' }).click()
+  await expect(page.getByTestId('action-result')).toContainText(`Salvato: ${SAVED_FILE_NAME}`)
 
   const saved = await readFile(savePath)
   expect(saved.subarray(0, PDF_MAGIC.length).toString('latin1')).toBe(PDF_MAGIC)
 
-  await expect(page.getByTestId('done-attachments')).toContainText('Salvato insieme a 1 allegato')
   const attachment = await readFile(join(outputDir, ATTACHMENT_FILE_NAME))
   expect(attachment.length).toBeGreaterThan(0)
 })

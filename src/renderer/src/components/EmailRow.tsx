@@ -1,5 +1,6 @@
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import { EmailRowMenu } from '@renderer/components/EmailRowMenu'
 import { hashIndex, initialsOf } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
@@ -23,7 +24,9 @@ type EmailRowProps = {
   primary?: boolean
   busy?: boolean
   disabled?: boolean
-  onConvert: () => void
+  onPutOnDrive: () => void
+  onSave: () => void
+  onSendEmail: () => void
   onRemove?: () => void
 }
 
@@ -38,7 +41,9 @@ export function EmailRow({
   primary = false,
   busy = false,
   disabled = false,
-  onConvert,
+  onPutOnDrive,
+  onSave,
+  onSendEmail,
   onRemove
 }: EmailRowProps): React.JSX.Element {
   return (
@@ -87,12 +92,16 @@ export function EmailRow({
         size="lg"
         disabled={disabled}
         aria-busy={busy || undefined}
-        onClick={onConvert}
+        onClick={onPutOnDrive}
       >
-        {busy ? <Icon name="progress_activity" size={20} className="animate-spin" /> : null}
-        Converti
-        {!busy && <Icon name="arrow_forward" size={20} />}
+        <Icon
+          name={busy ? 'progress_activity' : 'add_to_drive'}
+          size={20}
+          className={cn(busy && 'animate-spin')}
+        />
+        Metti su Drive
       </Button>
+      <EmailRowMenu disabled={disabled} onSave={onSave} onSendEmail={onSendEmail} />
     </li>
   )
 }

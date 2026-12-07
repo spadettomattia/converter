@@ -75,7 +75,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     connectDrive: vi.fn<RendererApi['connectDrive']>().mockResolvedValue({ ok: true }),
     listDriveFolders: vi
       .fn<RendererApi['listDriveFolders']>()
-      .mockResolvedValue({ ok: true, folders: [] }),
+      .mockResolvedValue({ ok: true, folders: [], files: [] }),
     createDriveFolder: vi.fn<RendererApi['createDriveFolder']>().mockResolvedValue({
       ok: true,
       folder: { ...MOCK_DRIVE_FOLDER, id: 'new-folder-id', name: 'Nuova' }

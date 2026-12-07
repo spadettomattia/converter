@@ -60,9 +60,12 @@ function setup(listing: EmlFolderListing = DOWNLOADS): MockApi {
   return api
 }
 
-function renderChoose(): ReturnType<typeof renderScreen> {
-  const harness = renderScreen(ChooseScreen, { ...initialState })
-  return harness
+function renderChoose(askBeforeUpload = true): ReturnType<typeof renderScreen> {
+  return renderScreen(ChooseScreen, {
+    ...initialState,
+    view: 'email',
+    preferences: { ...initialState.preferences, askBeforeUpload }
+  })
 }
 
 function dropFiles(files: File[]): void {
@@ -99,12 +102,12 @@ describe('ChooseScreen listing', () => {
     expect(within(screen.getByTestId('email-row-old')).queryByTestId('badge-new')).toBeNull()
   })
 
-  it('renders the first Converti button filled and the others tonal', async () => {
+  it('renders the first Metti su Drive button filled and the others tonal', async () => {
     setup()
     renderChoose()
     await screen.findByTestId('email-row-fresh')
 
-    const [first, second] = screen.getAllByRole('button', { name: /Converti/ })
+    const [first, second] = screen.getAllByRole('button', { name: /Metti su Drive/ })
 
     expect(first.className).toContain('bg-primary')
     expect(first.className).not.toContain('bg-secondary-container')
@@ -221,19 +224,23 @@ describe('ChooseScreen folder chips', () => {
 })
 
 describe('ChooseScreen opening an email', () => {
-  it('opens a listed email and moves to the edit step', async () => {
+  it('opens a listed email, asks how to put it on Drive and moves to the folder step', async () => {
     const api = setup()
     api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
     const { dispatch, getState } = renderChoose()
     const row = await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
-    await waitFor(() => expect(getState().step).toBe('edit'))
+    const dialog = await screen.findByRole('dialog', { name: '«Report mensile»' })
+    expect(getState().emailStep).toBe('choose')
+    fireEvent.click(within(dialog).getByRole('button', { name: /Continua/ }))
+
+    expect(getState().emailStep).toBe('folder')
     expect(api.openListedEml).toHaveBeenCalledWith('fresh')
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'listed-file-opened',
+        type: 'listed-file-stored',
         file: expect.objectContaining({
           key: 'listed-fresh',
           listed: true,
@@ -241,6 +248,19 @@ describe('ChooseScreen opening an email', () => {
         })
       })
     )
+    expect(getState().selectedKey).toBe('listed-fresh')
+  })
+
+  it('goes straight to the folder step when the user asked not to be asked again', async () => {
+    const api = setup()
+    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
+    const { getState } = renderChoose(false)
+    const row = await screen.findByTestId('email-row-fresh')
+
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
+
+    await waitFor(() => expect(getState().emailStep).toBe('folder'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(getState().selectedKey).toBe('listed-fresh')
   })
 
@@ -256,10 +276,10 @@ describe('ChooseScreen opening an email', () => {
     const { getState } = renderChoose()
     const row = await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
     expect(await screen.findByTestId('open-error')).toHaveTextContent(message)
-    expect(getState().step).toBe('choose')
+    expect(getState().emailStep).toBe('choose')
   })
 
   it('refreshes the listing and tells the user when the file changed meanwhile', async () => {
@@ -269,7 +289,7 @@ describe('ChooseScreen opening an email', () => {
     const row = await screen.findByTestId('email-row-fresh')
     api.listEmlFolder.mockResolvedValue({ ...DOWNLOADS, entries: [entry({ id: 'other' })] })
 
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
     const banner = await screen.findByTestId('open-error')
     expect(banner).toHaveTextContent(
@@ -286,7 +306,7 @@ describe('ChooseScreen opening an email', () => {
     renderChoose()
     const row = await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
     expect(await screen.findByTestId('open-error')).toHaveTextContent(
       'Non sono riuscito ad aprire questa email'
@@ -299,9 +319,11 @@ describe('ChooseScreen opening an email', () => {
     renderChoose()
     const row = await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(within(row).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
-    const other = within(screen.getByTestId('email-row-old')).getByRole('button')
+    const other = within(screen.getByTestId('email-row-old')).getByRole('button', {
+      name: /Metti su Drive/
+    })
     await waitFor(() => expect(other).toBeDisabled())
   })
 })
@@ -325,9 +347,11 @@ describe('ChooseScreen added files', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
 
-    fireEvent.click(within(ready).getByRole('button', { name: /Converti/ }))
+    fireEvent.click(within(ready).getByRole('button', { name: /Metti su Drive/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Prima modifico il testo/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Continua/ }))
 
-    expect(getState().step).toBe('edit')
+    expect(getState().emailStep).toBe('edit')
     expect(getState().selectedKey).toBe('file-1')
   })
 
@@ -401,25 +425,87 @@ describe('ChooseScreen added files', () => {
   })
 })
 
-describe('ChooseScreen Drive documents', () => {
-  it('opens my documents on Drive when Drive is connected', async () => {
+describe('ChooseScreen page', () => {
+  it('shows the email stepper, the new title and no Drive documents button', async () => {
+    setup()
+    renderChoose()
+    await screen.findByTestId('email-row-fresh')
+
+    expect(
+      screen.getByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('step-choose')).toHaveAttribute('data-state', 'current')
+    expect(screen.getByTestId('step-folder')).toHaveAttribute('data-state', 'upcoming')
+    expect(screen.queryByTestId('open-drive-documents')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChooseScreen more actions', () => {
+  async function openMenuItem(rowId: string, item: string): Promise<void> {
+    const row = await screen.findByTestId(rowId)
+    fireEvent.click(within(row).getByRole('button', { name: 'Altre azioni' }))
+    fireEvent.click(await screen.findByRole('button', { name: item }))
+  }
+
+  it('saves a listed email on the computer with the saved preferences', async () => {
     const api = setup()
-    api.getDriveStatus.mockResolvedValue({ configured: true, connected: true })
+    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
     const { getState } = renderChoose()
 
-    fireEvent.click(await screen.findByTestId('open-drive-documents'))
+    await openMenuItem('email-row-fresh', 'Salva sul computer')
 
-    expect(getState().step).toBe('documents')
+    const banner = await screen.findByTestId('action-result')
+    expect(banner).toHaveTextContent('Salvato: documento.pdf')
+    expect(api.openListedEml).toHaveBeenCalledWith('fresh')
+    expect(api.exportDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ emailId: 'id-fresh.eml', format: 'pdf', includeAttachments: true })
+    )
+    expect(getState().files.map((file) => file.key)).toEqual(['listed-fresh'])
+    expect(getState().emailStep).toBe('choose')
   })
 
-  it('hides the documents button when Drive is not connected', async () => {
+  it('opens a new email with the document attached', async () => {
     const api = setup()
-    api.getDriveStatus.mockResolvedValue({ configured: true, connected: false })
+    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
     renderChoose()
 
-    await waitFor(() => expect(api.getDriveStatus).toHaveBeenCalled())
-    await screen.findByTestId('chip-downloads')
+    await openMenuItem('email-row-fresh', 'Invia per email')
 
-    expect(screen.queryByTestId('open-drive-documents')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('action-result')).toHaveTextContent(
+      'Si è aperta una nuova email con il documento allegato.'
+    )
+    expect(api.createEmailDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ emailId: 'id-fresh.eml' })
+    )
+  })
+
+  it('saves an added file without opening it again', async () => {
+    const api = setup()
+    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
+    renderChoose()
+    dropFiles([emlFile('a.eml')])
+    await waitFor(() =>
+      expect(screen.getByTestId('file-row-file-1')).toHaveAttribute('data-status', 'ready')
+    )
+
+    await openMenuItem('file-row-file-1', 'Salva sul computer')
+
+    expect(await screen.findByTestId('action-result')).toHaveTextContent('Salvato')
+    expect(api.openListedEml).not.toHaveBeenCalled()
+    expect(api.exportDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ emailId: 'id-a.eml' })
+    )
+  })
+
+  it('shows the failure of an action in a banner', async () => {
+    const api = setup()
+    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
+    api.exportDocument.mockResolvedValue({ ok: false, reason: 'doc-unavailable' })
+    renderChoose()
+
+    await openMenuItem('email-row-fresh', 'Salva sul computer')
+
+    expect(await screen.findByTestId('action-error')).toHaveTextContent('Microsoft Word')
+    expect(screen.queryByTestId('action-result')).not.toBeInTheDocument()
   })
 })

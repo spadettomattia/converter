@@ -13,7 +13,9 @@ describe('EditScreen', () => {
   it('renders the title, the subject and the body inside the editor', () => {
     renderScreen(EditScreen)
 
-    expect(screen.getByRole('heading', { name: 'Controlla il testo' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Modifica «Report mensile»', level: 2 })
+    ).toBeInTheDocument()
     const heading = within(editorElement()).getByRole('heading', { level: 1 })
     expect(heading).toHaveTextContent('Report mensile')
     expect(editorElement()).toHaveTextContent('Ciao Luca')
@@ -232,15 +234,15 @@ describe('EditScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Indietro' }))
 
-    expect(dispatch).toHaveBeenCalledWith({ type: 'step-set', step: 'choose' })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'choose' })
     expect(screen.getByText('Le modifiche si salvano da sole')).toBeInTheDocument()
   })
 
-  it('goes forward to the send step', () => {
+  it('goes forward to the folder step', () => {
     const { dispatch } = renderScreen(EditScreen)
 
-    fireEvent.click(screen.getByRole('button', { name: /Avanti: salva o invia/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Avanti: scegli la cartella/ }))
 
-    expect(dispatch).toHaveBeenCalledWith({ type: 'step-set', step: 'send' })
+    expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'folder' })
   })
 })

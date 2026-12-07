@@ -157,6 +157,7 @@ export const driveAttachmentsRequestSchema: z.ZodType<DriveAttachmentsRequest> =
 })
 
 const MAX_EMAIL_LENGTH = 254
+const MAX_SHARE_MESSAGE_LENGTH = 2000
 const DRIVE_PERMISSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 
 const driveFileIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN)
@@ -182,7 +183,8 @@ export const driveSharingChangeSchema: z.ZodType<DriveSharingChange> = z.discrim
       fileId: driveFileIdSchema,
       email: shareEmailSchema,
       role: driveShareRoleSchema,
-      notify: z.boolean()
+      notify: z.boolean(),
+      message: z.string().trim().max(MAX_SHARE_MESSAGE_LENGTH).optional()
     }),
     z.object({
       action: z.literal('update'),

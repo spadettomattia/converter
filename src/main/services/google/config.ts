@@ -3,6 +3,7 @@ export const GOOGLE_AUTH_URL_PREFIX = 'https://accounts.google.com/'
 export const DRIVE_FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 export const DRIVE_FILE_ID_PATTERN = /^[A-Za-z0-9_-]{10,200}$/
 export const DRIVE_FILE_URL_PREFIX = 'https://drive.google.com/file/d/'
+export const DRIVE_FOLDER_URL_PREFIX = 'https://drive.google.com/drive/folders/'
 
 export type GoogleConfig = {
   readonly clientId: string

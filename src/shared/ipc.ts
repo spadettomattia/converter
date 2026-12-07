@@ -114,6 +114,15 @@ export type DriveFolder = {
   readonly modifiedTime: string | null
 }
 
+export type DriveFileItem = {
+  readonly id: string
+  readonly name: string
+  readonly mimeType: string
+  readonly modifiedTime: string | null
+  readonly ownedByMe: boolean
+  readonly shared: boolean
+}
+
 export type DriveConnectResult =
   | { readonly ok: true }
   | {
@@ -125,7 +134,11 @@ export type DriveFolderListRequest =
   { readonly section: 'shared' | 'mine' } | { readonly parentId: string }
 
 export type DriveFolderListResult =
-  | { readonly ok: true; readonly folders: ReadonlyArray<DriveFolder> }
+  | {
+      readonly ok: true
+      readonly folders: ReadonlyArray<DriveFolder>
+      readonly files: ReadonlyArray<DriveFileItem>
+    }
   | {
       readonly ok: false
       readonly reason: 'not-configured' | 'auth-required' | 'folder-unavailable' | 'failed'
@@ -193,6 +206,7 @@ export type OpenAttachmentResult =
 
 export type DriveOpenFileRequest = {
   readonly fileId: string
+  readonly folder?: boolean
 }
 
 export type DrivePickFolderResult =
@@ -237,6 +251,7 @@ export type DriveSharingChange =
       readonly email: string
       readonly role: DriveShareRole
       readonly notify: boolean
+      readonly message?: string
     }
   | {
       readonly action: 'update'

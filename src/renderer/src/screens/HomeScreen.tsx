@@ -1,0 +1,114 @@
+import type { Dispatch } from 'react'
+
+import { Button } from '@renderer/components/ui/button'
+import { Icon } from '@renderer/components/ui/icon'
+import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
+import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
+import { isRecent } from '@renderer/lib/format'
+import { cn } from '@renderer/lib/utils'
+import type { AppAction } from '@renderer/state/app-state'
+
+type HomeScreenProps = {
+  dispatch: Dispatch<AppAction>
+}
+
+type ChoiceCardProps = {
+  testId: string
+  icon: string
+  tone: string
+  title: string
+  text: string
+  note: string | null
+  action: string
+  primary: boolean
+  disabled?: boolean
+  onClick: () => void
+}
+
+function ChoiceCard({
+  testId,
+  icon,
+  tone,
+  title,
+  text,
+  note,
+  action,
+  primary,
+  disabled = false,
+  onClick
+}: ChoiceCardProps): React.JSX.Element {
+  return (
+    <section
+      aria-label={title}
+      data-testid={testId}
+      className="flex flex-col gap-3.5 rounded-[28px] bg-surface-container-low p-7"
+    >
+      <span className={cn('flex size-[72px] items-center justify-center rounded-[22px]', tone)}>
+        <Icon name={icon} size={40} filled />
+      </span>
+      <h2 className="text-[22px] font-semibold">{title}</h2>
+      <p className="flex-1 text-[15px] leading-relaxed text-on-surface-variant">{text}</p>
+      {note && <p className="text-[13px] text-on-surface-variant">{note}</p>}
+      <Button
+        variant={primary ? 'filled' : 'tonal'}
+        size="xl"
+        disabled={disabled}
+        data-testid={`${testId}-go`}
+        onClick={onClick}
+      >
+        {action}
+        <Icon name="arrow_forward" size={22} />
+      </Button>
+    </section>
+  )
+}
+
+function newEmailsNote(count: number): string | null {
+  if (count === 0) {
+    return null
+  }
+  return count === 1 ? '1 email nuova nella cartella' : `${count} email nuove nella cartella`
+}
+
+export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
+  const folder = useEmlFolder()
+  const drive = useDriveConnection()
+  const recent = (folder.listing?.entries ?? []).filter((entry) => isRecent(entry.modifiedAt))
+  const driveMissing = drive.status?.configured === false
+
+  return (
+    <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 px-7 pb-10">
+      <div className="text-center">
+        <h2 className="text-[30px] font-semibold">Cosa vuoi fare?</h2>
+        <p className="mt-1.5 text-base text-on-surface-variant">
+          Puoi sempre passare dall&apos;una all&apos;altra con i pulsanti in alto.
+        </p>
+      </div>
+      <div className="grid w-full max-w-[880px] grid-cols-2 gap-5">
+        <ChoiceCard
+          testId="home-email"
+          icon="mail"
+          tone="bg-primary-container text-on-primary-container"
+          title="Mettere un'email su Drive"
+          text="Scegli un'email: la trasformo in documento e la metto nella cartella che vuoi."
+          note={newEmailsNote(recent.length)}
+          action="Scegli l'email"
+          primary
+          onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
+        />
+        <ChoiceCard
+          testId="home-drive"
+          icon="add_to_drive"
+          tone="bg-secondary-container text-on-secondary-container"
+          title="Guardare i documenti su Drive"
+          text="Apri le tue cartelle, creane di nuove e decidi chi può vederle."
+          note={driveMissing ? "Google Drive non è disponibile in questa versione dell'app." : null}
+          action="Apri Google Drive"
+          primary={false}
+          disabled={driveMissing}
+          onClick={() => dispatch({ type: 'view-set', view: 'drive' })}
+        />
+      </div>
+    </main>
+  )
+}

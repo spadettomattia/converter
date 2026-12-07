@@ -1,0 +1,59 @@
+import { DEFAULT_PREFERENCES, loadPreferences, savePreferences } from './preferences'
+
+function memoryStorage(initial: Record<string, string> = {}): Storage {
+  const values = new Map(Object.entries(initial))
+  return {
+    get length() {
+      return values.size
+    },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => void values.delete(key),
+    setItem: (key, value) => void values.set(key, value)
+  }
+}
+
+describe('preferences', () => {
+  it('returns the defaults when nothing was saved', () => {
+    expect(loadPreferences(memoryStorage())).toEqual(DEFAULT_PREFERENCES)
+  })
+
+  it('reads back what was saved', () => {
+    const storage = memoryStorage()
+    const saved = { format: 'docx', includeAttachments: false, askBeforeUpload: false } as const
+
+    savePreferences(saved, storage)
+
+    expect(loadPreferences(storage)).toEqual(saved)
+  })
+
+  it.each(['not json', '{"format":"exe"}', '[]', 'null'])(
+    'falls back to the defaults for the stored value %j',
+    (value) => {
+      expect(loadPreferences(memoryStorage({ 'converti.preferences': value }))).toEqual(
+        DEFAULT_PREFERENCES
+      )
+    }
+  )
+
+  it('keeps valid fields and fills the missing ones', () => {
+    const storage = memoryStorage({ 'converti.preferences': '{"format":"doc"}' })
+
+    expect(loadPreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES, format: 'doc' })
+  })
+
+  it('works without storage', () => {
+    expect(loadPreferences(undefined)).toEqual(DEFAULT_PREFERENCES)
+    expect(() => savePreferences(DEFAULT_PREFERENCES, undefined)).not.toThrow()
+  })
+
+  it('ignores a storage that refuses to write', () => {
+    const storage = memoryStorage()
+    storage.setItem = () => {
+      throw new Error('full')
+    }
+
+    expect(() => savePreferences(DEFAULT_PREFERENCES, storage)).not.toThrow()
+  })
+})

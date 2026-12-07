@@ -5,7 +5,9 @@ import {
   initialState,
   selectedReadyFile,
   toImportedFile,
+  type AppAction,
   type AppState,
+  type DriveUploadDone,
   type ImportedFile,
   type ReadyFile
 } from './app-state'
@@ -40,11 +42,19 @@ const failed: ImportedFile = {
   reason: 'extension'
 }
 
+const UPLOADED: DriveUploadDone = {
+  fileName: 'Subject.pdf',
+  fileId: 'file-1',
+  folderName: 'Condominio',
+  folderId: 'folder-1',
+  attachments: { uploaded: 0, failed: [] }
+}
+
 function stateWith(overrides: Partial<AppState>): AppState {
   return { ...initialState, ...overrides }
 }
 
-function expectUntouched(action: Parameters<typeof appReducer>[1], state: AppState): AppState {
+function expectUntouched(action: AppAction, state: AppState): AppState {
   const snapshot = structuredClone(state)
   const next = appReducer(state, action)
   expect(state).toEqual(snapshot)
@@ -52,193 +62,167 @@ function expectUntouched(action: Parameters<typeof appReducer>[1], state: AppSta
 }
 
 describe('appReducer', () => {
-  it('starts on the choose step with pdf and the attachments list enabled', () => {
+  it('starts on the home view with pdf, the attachments list and the upload question', () => {
     expect(initialState).toEqual({
-      step: 'choose',
+      view: 'home',
+      emailStep: 'choose',
       files: [],
       selectedKey: null,
-      format: 'pdf',
-      options: { includeAttachments: true },
+      preferences: { format: 'pdf', includeAttachments: true, askBeforeUpload: true },
       drafts: {},
-      sendResult: null
+      uploaded: null,
+      driveStart: null
     })
   })
 
-  it('appends files on files-added', () => {
-    const first = expectUntouched({ type: 'files-added', files: [loading] }, initialState)
-    const second = expectUntouched({ type: 'files-added', files: [ready, failed] }, first)
+  it('switches view without touching the email flow', () => {
+    const state = stateWith({ emailStep: 'folder', selectedKey: 'b', files: [ready] })
 
-    expect(second.files.map((file) => file.key)).toEqual(['a', 'b', 'c'])
-    expect(second.files).not.toBe(first.files)
+    const next = expectUntouched({ type: 'view-set', view: 'drive' }, state)
+
+    expect(next).toMatchObject({ view: 'drive', emailStep: 'folder', selectedKey: 'b' })
   })
 
-  it('replaces a loading file when it resolves', () => {
-    const state = stateWith({ files: [loading, failed] })
+  it('opens a ready file on the requested email step', () => {
+    const state = stateWith({ view: 'email', files: [ready] })
 
-    const next = expectUntouched({ type: 'file-resolved', file: { ...ready, key: 'a' } }, state)
-
-    expect(next.files[0]).toMatchObject({ key: 'a', status: 'ready' })
-    expect(next.files[1]).toBe(failed)
-  })
-
-  it('ignores a resolution for a file that was removed meanwhile', () => {
-    const state = stateWith({ files: [failed] })
-
-    expect(expectUntouched({ type: 'file-resolved', file: ready }, state)).toBe(state)
-  })
-
-  it('removes a file and clears the selection only when it was selected', () => {
-    const state = stateWith({ files: [ready, failed], selectedKey: 'b' })
-
-    const removedSelected = expectUntouched({ type: 'file-removed', key: 'b' }, state)
-    const removedOther = expectUntouched({ type: 'file-removed', key: 'c' }, state)
-
-    expect(removedSelected.files).toEqual([failed])
-    expect(removedSelected.selectedKey).toBeNull()
-    expect(removedOther.files).toEqual([ready])
-    expect(removedOther.selectedKey).toBe('b')
-  })
-
-  it('opens only ready files and moves to the edit step', () => {
-    const state = stateWith({ files: [ready, failed, loading] })
-
-    const next = expectUntouched({ type: 'file-opened', key: 'b' }, state)
-
-    expect(next.step).toBe('edit')
-    expect(next.selectedKey).toBe('b')
-    expect(expectUntouched({ type: 'file-opened', key: 'c' }, state)).toBe(state)
-    expect(expectUntouched({ type: 'file-opened', key: 'a' }, state)).toBe(state)
-    expect(expectUntouched({ type: 'file-opened', key: 'zzz' }, state)).toBe(state)
-  })
-
-  it('adds a listed file and opens it', () => {
-    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
-
-    const next = expectUntouched({ type: 'listed-file-opened', file: listed }, initialState)
-
-    expect(next.files).toEqual([listed])
-    expect(next.selectedKey).toBe('listed-1')
-    expect(next.step).toBe('edit')
-  })
-
-  it('replaces an already listed file keeping its draft', () => {
-    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
-    const reopened: ReadyFile = { ...listed, emailId: 'id-new' }
-    const draft = { type: 'doc', content: [{ type: 'paragraph' }] }
-    const state = stateWith({ files: [ready, listed], drafts: { 'listed-1': draft } })
-
-    const next = expectUntouched({ type: 'listed-file-opened', file: reopened }, state)
-
-    expect(next.files).toEqual([ready, reopened])
-    expect(next.drafts).toEqual({ 'listed-1': draft })
-  })
-
-  it('sets the step and clears the send result', () => {
-    const state = stateWith({
-      sendResult: { kind: 'saved', fileName: 'a.pdf', attachments: { saved: 0, failed: [] } }
+    expect(expectUntouched({ type: 'file-opened', key: 'b', next: 'edit' }, state)).toMatchObject({
+      emailStep: 'edit',
+      selectedKey: 'b',
+      uploaded: null
     })
-
-    const next = expectUntouched({ type: 'step-set', step: 'send' }, state)
-
-    expect(next.step).toBe('send')
-    expect(next.sendResult).toBeNull()
+    expect(appReducer(state, { type: 'file-opened', key: 'b', next: 'folder' })).toMatchObject({
+      emailStep: 'folder'
+    })
   })
 
-  it('stores and clears the send result', () => {
-    const stored = expectUntouched(
-      { type: 'send-succeeded', result: { kind: 'email', mode: 'draft' } },
+  it('ignores opening a file that is not ready', () => {
+    const state = stateWith({ view: 'email', files: [loading, failed] })
+
+    expect(appReducer(state, { type: 'file-opened', key: 'a', next: 'folder' })).toBe(state)
+    expect(appReducer(state, { type: 'file-opened', key: 'c', next: 'folder' })).toBe(state)
+  })
+
+  it('stores a listed file once, replacing an older copy', () => {
+    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
+    const state = stateWith({ files: [listed] })
+    const updated = { ...listed, emailId: 'id-new' }
+
+    const next = expectUntouched({ type: 'listed-file-stored', file: updated }, state)
+
+    expect(next.files).toEqual([updated])
+    expect(appReducer(stateWith({}), { type: 'listed-file-stored', file: listed }).files).toEqual([
+      listed
+    ])
+  })
+
+  it('adds, resolves and removes imported files', () => {
+    const added = appReducer(initialState, { type: 'files-added', files: [loading] })
+    const resolved = appReducer(added, {
+      type: 'file-resolved',
+      file: { ...ready, key: 'a' }
+    })
+    const removed = appReducer(
+      { ...resolved, selectedKey: 'a', drafts: { a: { type: 'doc' } } },
+      { type: 'file-removed', key: 'a' }
+    )
+
+    expect(resolved.files[0]).toMatchObject({ key: 'a', status: 'ready' })
+    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {} })
+  })
+
+  it('ignores a resolution for a file that was removed', () => {
+    const state = stateWith({ files: [] })
+
+    expect(appReducer(state, { type: 'file-resolved', file: ready })).toBe(state)
+  })
+
+  it('merges preference changes', () => {
+    const next = expectUntouched(
+      { type: 'preferences-set', preferences: { format: 'docx', askBeforeUpload: false } },
       initialState
     )
-    const cleared = expectUntouched({ type: 'send-result-cleared' }, stored)
 
-    expect(stored.sendResult).toEqual({ kind: 'email', mode: 'draft' })
-    expect(cleared.sendResult).toBeNull()
+    expect(next.preferences).toEqual({
+      format: 'docx',
+      includeAttachments: true,
+      askBeforeUpload: false
+    })
   })
 
-  it('sets the format', () => {
-    expect(expectUntouched({ type: 'format-set', format: 'docx' }, initialState).format).toBe(
-      'docx'
-    )
+  it('keeps drafts per file', () => {
+    const next = appReducer(initialState, {
+      type: 'draft-changed',
+      key: 'b',
+      content: { type: 'doc' }
+    })
+
+    expect(next.drafts).toEqual({ b: { type: 'doc' } })
   })
 
-  it('sets the attachments list option', () => {
-    const next = expectUntouched({ type: 'attachments-list-set', value: false }, initialState)
+  it('moves to the done step after an upload and keeps the result', () => {
+    const state = stateWith({ view: 'email', emailStep: 'folder' })
 
-    expect(next.options).toEqual({ includeAttachments: false })
-    expect(next.options).not.toBe(initialState.options)
+    expect(expectUntouched({ type: 'upload-succeeded', result: UPLOADED }, state)).toMatchObject({
+      emailStep: 'done',
+      uploaded: UPLOADED
+    })
+  })
+
+  it('starts a new email from the choose step and forgets the last upload', () => {
+    const state = stateWith({ view: 'email', emailStep: 'done', uploaded: UPLOADED })
+
+    expect(appReducer(state, { type: 'email-step-set', step: 'choose' })).toMatchObject({
+      emailStep: 'choose',
+      uploaded: null
+    })
+  })
+
+  it('keeps the current view when an upload ends after leaving the email section', () => {
+    const state = stateWith({ view: 'drive', emailStep: 'folder' })
+
+    expect(appReducer(state, { type: 'upload-succeeded', result: UPLOADED })).toMatchObject({
+      view: 'drive',
+      emailStep: 'done',
+      uploaded: UPLOADED
+    })
+  })
+
+  it('opens Drive from the root when switching section after showing a folder', () => {
+    const state = stateWith({ view: 'email', driveStart: { id: 'folder-1', name: 'Condominio' } })
+
+    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
+      view: 'drive',
+      driveStart: null
+    })
+  })
+
+  it('opens a folder in the Drive view', () => {
+    const folder = { id: 'folder-1', name: 'Condominio' }
+
+    expect(
+      expectUntouched({ type: 'drive-folder-shown', folder }, stateWith({ view: 'email' }))
+    ).toMatchObject({ view: 'drive', driveStart: folder })
   })
 })
 
 describe('selectedReadyFile', () => {
-  it('returns the selected ready file or null', () => {
+  it('returns the selected file only when it is ready', () => {
     expect(selectedReadyFile(stateWith({ files: [ready], selectedKey: 'b' }))).toBe(ready)
+    expect(selectedReadyFile(stateWith({ files: [loading], selectedKey: 'a' }))).toBeNull()
     expect(selectedReadyFile(stateWith({ files: [ready], selectedKey: null }))).toBeNull()
-    expect(selectedReadyFile(stateWith({ files: [failed], selectedKey: 'c' }))).toBeNull()
   })
 })
 
 describe('toImportedFile', () => {
-  it('maps successful and failed parse results', () => {
+  it('maps parse results to ready or error files', () => {
     expect(
-      toImportedFile('k', { name: 'a.eml', size: 3, ok: true, emailId: 'e', document: DOCUMENT })
-    ).toEqual({
+      toImportedFile('k', { name: 'x.eml', size: 1, ok: true, emailId: 'e', document: DOCUMENT })
+    ).toMatchObject({ key: 'k', status: 'ready', emailId: 'e' })
+    expect(toImportedFile('k', { name: 'x', size: 1, ok: false, reason: 'empty' })).toMatchObject({
       key: 'k',
-      name: 'a.eml',
-      size: 3,
-      status: 'ready',
-      emailId: 'e',
-      document: DOCUMENT
+      status: 'error',
+      reason: 'empty'
     })
-    expect(toImportedFile('k', { name: 'a.txt', size: 3, ok: false, reason: 'extension' })).toEqual(
-      {
-        key: 'k',
-        name: 'a.txt',
-        size: 3,
-        status: 'error',
-        reason: 'extension'
-      }
-    )
-  })
-})
-
-describe('drafts', () => {
-  const draftA = { type: 'doc', content: [{ type: 'paragraph' }] }
-  const draftB = { type: 'doc', content: [{ type: 'heading' }] }
-  const withDrafts = stateWith({ files: [ready], drafts: { b: draftA, other: draftB } })
-
-  it('starts without drafts', () => {
-    expect(initialState.drafts).toEqual({})
-  })
-
-  it('stores a draft by file key without mutating the previous state', () => {
-    const next = appReducer(initialState, { type: 'draft-changed', key: 'b', content: draftA })
-
-    expect(next.drafts).toEqual({ b: draftA })
-    expect(initialState.drafts).toEqual({})
-  })
-
-  it('replaces the draft of the same key and keeps the others', () => {
-    const next = appReducer(withDrafts, { type: 'draft-changed', key: 'b', content: draftB })
-
-    expect(next.drafts).toEqual({ b: draftB, other: draftB })
-    expect(withDrafts.drafts.b).toBe(draftA)
-  })
-
-  it('drops only the draft of a removed file', () => {
-    const next = appReducer(withDrafts, { type: 'file-removed', key: 'b' })
-
-    expect(next.drafts).toEqual({ other: draftB })
-  })
-
-  it('keeps drafts when the attachments list option changes', () => {
-    const next = appReducer(withDrafts, { type: 'attachments-list-set', value: false })
-
-    expect(next.drafts).toBe(withDrafts.drafts)
-  })
-
-  it('keeps drafts when the format changes', () => {
-    const format = appReducer(withDrafts, { type: 'format-set', format: 'docx' })
-
-    expect(format.drafts).toBe(withDrafts.drafts)
   })
 })

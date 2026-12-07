@@ -36,7 +36,8 @@ export function stateFor(
 ): AppState {
   return {
     ...initialState,
-    step: 'edit',
+    view: 'email',
+    emailStep: 'edit',
     files: [readyFile(document)],
     selectedKey: 'k1',
     ...overrides

@@ -1,40 +1,24 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { EmailDocument } from '@shared/email'
-import type {
-  DriveAttachmentsOutcome,
-  EmailDraftMode,
-  EmlFailureReason,
-  EmlParseResult,
-  SavedAttachments
-} from '@shared/ipc'
+import type { DriveAttachmentsOutcome, EmlFailureReason, EmlParseResult } from '@shared/ipc'
 import type { OutputFormat } from '@shared/output-format'
 
-import type { ShareOutcome } from '@renderer/lib/share-people'
+import { DEFAULT_PREFERENCES, type Preferences } from '@renderer/lib/preferences'
 
-export type StepId = 'choose' | 'edit' | 'send' | 'documents'
-export type { OutputFormat }
+export type ViewId = 'home' | 'email' | 'drive'
+export type EmailStepId = 'choose' | 'edit' | 'folder' | 'done'
+export type { OutputFormat, Preferences }
 
-export type ConversionOptions = {
-  readonly includeAttachments: boolean
+export type ChosenFolder = { readonly id: string; readonly name: string }
+
+export type DriveUploadDone = {
+  readonly fileName: string
+  readonly fileId: string
+  readonly folderName: string
+  readonly folderId: string
+  readonly attachments: DriveAttachmentsOutcome
 }
-
-export type SendResult =
-  | {
-      readonly kind: 'saved'
-      readonly fileName: string
-      readonly attachments: SavedAttachments
-    }
-  | { readonly kind: 'email'; readonly mode: EmailDraftMode }
-  | {
-      readonly kind: 'drive'
-      readonly fileName: string
-      readonly fileId: string
-      readonly folderName: string
-      readonly folderId: string
-      readonly attachments: DriveAttachmentsOutcome
-      readonly sharing?: ShareOutcome
-    }
 
 export type ImportedFile =
   | {
@@ -63,36 +47,38 @@ export type ImportedFile =
 export type ReadyFile = Extract<ImportedFile, { status: 'ready' }>
 
 export type AppState = {
-  readonly step: StepId
+  readonly view: ViewId
+  readonly emailStep: EmailStepId
   readonly files: ReadonlyArray<ImportedFile>
   readonly selectedKey: string | null
-  readonly format: OutputFormat
-  readonly options: ConversionOptions
+  readonly preferences: Preferences
   readonly drafts: Readonly<Record<string, JSONContent>>
-  readonly sendResult: SendResult | null
+  readonly uploaded: DriveUploadDone | null
+  readonly driveStart: ChosenFolder | null
 }
 
 export type AppAction =
+  | { readonly type: 'view-set'; readonly view: ViewId }
+  | { readonly type: 'email-step-set'; readonly step: EmailStepId }
   | { readonly type: 'files-added'; readonly files: ReadonlyArray<ImportedFile> }
   | { readonly type: 'file-resolved'; readonly file: ImportedFile }
   | { readonly type: 'file-removed'; readonly key: string }
-  | { readonly type: 'file-opened'; readonly key: string }
-  | { readonly type: 'listed-file-opened'; readonly file: ReadyFile }
-  | { readonly type: 'step-set'; readonly step: StepId }
-  | { readonly type: 'format-set'; readonly format: OutputFormat }
+  | { readonly type: 'file-opened'; readonly key: string; readonly next: 'edit' | 'folder' }
+  | { readonly type: 'listed-file-stored'; readonly file: ReadyFile }
+  | { readonly type: 'preferences-set'; readonly preferences: Partial<Preferences> }
   | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
-  | { readonly type: 'attachments-list-set'; readonly value: boolean }
-  | { readonly type: 'send-succeeded'; readonly result: SendResult }
-  | { readonly type: 'send-result-cleared' }
+  | { readonly type: 'upload-succeeded'; readonly result: DriveUploadDone }
+  | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
 
 export const initialState: AppState = {
-  step: 'choose',
+  view: 'home',
+  emailStep: 'choose',
   files: [],
   selectedKey: null,
-  format: 'pdf',
-  options: { includeAttachments: true },
+  preferences: DEFAULT_PREFERENCES,
   drafts: {},
-  sendResult: null
+  uploaded: null,
+  driveStart: null
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -111,17 +97,17 @@ export function toImportedFile(key: string, result: EmlParseResult): ImportedFil
     : { ...base, status: 'error', reason: result.reason }
 }
 
-function openFile(state: AppState, key: string): AppState {
+function openFile(state: AppState, key: string, next: 'edit' | 'folder'): AppState {
   const target = state.files.find((file) => file.key === key)
-  return target && isReady(target) ? { ...state, step: 'edit', selectedKey: key } : state
+  return target && isReady(target)
+    ? { ...state, view: 'email', emailStep: next, selectedKey: key, uploaded: null }
+    : state
 }
 
-function openListedFile(state: AppState, file: ReadyFile): AppState {
+function storeListedFile(state: AppState, file: ReadyFile): AppState {
   const exists = state.files.some((candidate) => candidate.key === file.key)
   return {
     ...state,
-    step: 'edit',
-    selectedKey: file.key,
     files: exists
       ? state.files.map((candidate) => (candidate.key === file.key ? file : candidate))
       : [...state.files, file]
@@ -149,8 +135,21 @@ function resolveFile(state: AppState, resolved: ImportedFile): AppState {
   }
 }
 
+function setEmailStep(state: AppState, step: EmailStepId): AppState {
+  return {
+    ...state,
+    view: 'email',
+    emailStep: step,
+    uploaded: step === 'done' ? state.uploaded : null
+  }
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
+    case 'view-set':
+      return { ...state, view: action.view, driveStart: null }
+    case 'email-step-set':
+      return setEmailStep(state, action.step)
     case 'files-added':
       return { ...state, files: [...state.files, ...action.files] }
     case 'file-resolved':
@@ -158,20 +157,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'file-removed':
       return removeFile(state, action.key)
     case 'file-opened':
-      return openFile(state, action.key)
-    case 'listed-file-opened':
-      return openListedFile(state, action.file)
-    case 'step-set':
-      return { ...state, step: action.step, sendResult: null }
-    case 'format-set':
-      return { ...state, format: action.format }
-    case 'attachments-list-set':
-      return { ...state, options: { ...state.options, includeAttachments: action.value } }
+      return openFile(state, action.key, action.next)
+    case 'listed-file-stored':
+      return storeListedFile(state, action.file)
+    case 'preferences-set':
+      return { ...state, preferences: { ...state.preferences, ...action.preferences } }
     case 'draft-changed':
       return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
-    case 'send-succeeded':
-      return { ...state, sendResult: action.result }
-    case 'send-result-cleared':
-      return { ...state, sendResult: null }
+    case 'upload-succeeded':
+      return { ...state, emailStep: 'done', uploaded: action.result }
+    case 'drive-folder-shown':
+      return { ...state, view: 'drive', driveStart: action.folder }
   }
 }

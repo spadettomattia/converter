@@ -528,6 +528,16 @@ describe('handleDriveOpenFile', () => {
     )
   })
 
+  it('opens a folder with the Drive folders URL', async () => {
+    const { deps, openExternal } = setup()
+
+    await handleDriveOpenFile({ fileId: '1AbC_dEf-123456', folder: true }, deps)
+
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://drive.google.com/drive/folders/1AbC_dEf-123456'
+    )
+  })
+
   it.each([
     'short',
     '../../etc/passwd/xxxxxxxx',

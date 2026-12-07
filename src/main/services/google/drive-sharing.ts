@@ -85,6 +85,7 @@ export type DrivePermissionsApi = {
         readonly allowFileDiscovery?: boolean
       }
       readonly sendNotificationEmail?: boolean
+      readonly emailMessage?: string
       readonly fields: string
     }
   ) => Promise<unknown>
@@ -198,6 +199,7 @@ export async function applySharingChange(
         fileId,
         requestBody: { type: 'user', role: change.role, emailAddress: change.email },
         sendNotificationEmail: change.notify,
+        ...(change.notify && change.message ? { emailMessage: change.message } : {}),
         fields: 'id',
         supportsAllDrives: true
       })

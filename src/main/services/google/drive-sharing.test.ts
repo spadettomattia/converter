@@ -179,6 +179,38 @@ describe('readSharing', () => {
 })
 
 describe('applySharingChange', () => {
+  it('sends the personal message with the Google notification', async () => {
+    const { permissions, create } = apis()
+
+    await applySharingChange(permissions, {
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'writer',
+      notify: true,
+      message: 'Ecco i documenti'
+    })
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ sendNotificationEmail: true, emailMessage: 'Ecco i documenti' })
+    )
+  })
+
+  it('drops the message when nobody is notified', async () => {
+    const { permissions, create } = apis()
+
+    await applySharingChange(permissions, {
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'writer',
+      notify: false,
+      message: 'Ecco i documenti'
+    })
+
+    expect(create.mock.calls[0][0]).not.toHaveProperty('emailMessage')
+  })
+
   it('adds a person with the chosen role and notification', async () => {
     const { permissions, create } = apis()
 

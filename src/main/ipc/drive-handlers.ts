@@ -15,7 +15,11 @@ import {
   type DriveUploadFailureReason,
   type DriveUploadResult
 } from '../../shared/ipc'
-import { DRIVE_FILE_ID_PATTERN, DRIVE_FILE_URL_PREFIX } from '../services/google/config'
+import {
+  DRIVE_FILE_ID_PATTERN,
+  DRIVE_FILE_URL_PREFIX,
+  DRIVE_FOLDER_URL_PREFIX
+} from '../services/google/config'
 import type { DriveService } from '../services/google/drive-service'
 import type { EmailStore } from '../services/email-store'
 import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
@@ -57,7 +61,10 @@ const SHARING_REJECTED: DriveSharingResult = { ok: false, reason: 'invalid' }
 const HISTORY_REJECTED: DriveHistoryResult = { ok: false, reason: 'failed' }
 const STATUS_REJECTED: DriveCloudStatusResult = { ok: false, reason: 'failed' }
 
-const openFileSchema = z.object({ fileId: z.string().regex(DRIVE_FILE_ID_PATTERN) })
+const openFileSchema = z.object({
+  fileId: z.string().regex(DRIVE_FILE_ID_PATTERN),
+  folder: z.boolean().optional()
+})
 
 const fail = (
   reason: DriveUploadFailureReason
@@ -168,7 +175,12 @@ export async function handleDriveOpenFile(
     return
   }
   try {
-    await openExternal(`${DRIVE_FILE_URL_PREFIX}${request.data.fileId}${DRIVE_FILE_VIEW_SUFFIX}`)
+    const { fileId, folder } = request.data
+    await openExternal(
+      folder
+        ? `${DRIVE_FOLDER_URL_PREFIX}${fileId}`
+        : `${DRIVE_FILE_URL_PREFIX}${fileId}${DRIVE_FILE_VIEW_SUFFIX}`
+    )
   } catch (error) {
     logError(error)
   }

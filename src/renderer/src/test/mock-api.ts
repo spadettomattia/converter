@@ -1,6 +1,6 @@
 import type { EmailDocument } from '@shared/email'
 import type { RendererApi } from '@shared/api'
-import type { DriveFolder, EmlFolderListing, EmlParseResult } from '@shared/ipc'
+import type { DriveFolder, DriveSharing, EmlFolderListing, EmlParseResult } from '@shared/ipc'
 
 export type MockApi = {
   [Key in keyof RendererApi]: ReturnType<typeof vi.fn<RendererApi[Key]>>
@@ -14,6 +14,24 @@ export const MOCK_DRIVE_FOLDER: DriveFolder = {
   canAddChildren: true,
   lastUsedAt: null,
   modifiedTime: null
+}
+
+export const MOCK_FILE_SHARING: DriveSharing = {
+  fileId: 'file-id-0001',
+  name: 'documento.pdf',
+  isFolder: false,
+  canShare: true,
+  permissions: [
+    {
+      id: 'p-owner',
+      kind: 'user',
+      role: 'owner',
+      email: 'io@example.com',
+      name: 'Io Stesso',
+      domain: null,
+      inherited: false
+    }
+  ]
 }
 
 export const EMPTY_FOLDER_LISTING: EmlFolderListing = {
@@ -71,6 +89,12 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     uploadAttachmentsToDrive: vi
       .fn<RendererApi['uploadAttachmentsToDrive']>()
       .mockResolvedValue({ ok: true, uploaded: 0, failed: [] }),
+    getDriveSharing: vi
+      .fn<RendererApi['getDriveSharing']>()
+      .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
+    changeDriveSharing: vi
+      .fn<RendererApi['changeDriveSharing']>()
+      .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
     openAttachment: vi.fn<RendererApi['openAttachment']>().mockResolvedValue({ ok: true }),
     getUpdateState: vi
       .fn<RendererApi['getUpdateState']>()

@@ -8,6 +8,9 @@ import type {
   DriveFolderListResult,
   DriveOpenFileRequest,
   DrivePickFolderResult,
+  DriveSharingChange,
+  DriveSharingRequest,
+  DriveSharingResult,
   DriveStatus,
   DriveUploadRequest,
   DriveUploadResult,
@@ -42,6 +45,8 @@ export interface RendererApi {
   disconnectDrive(): Promise<void>
   openDriveFile(request: DriveOpenFileRequest): Promise<void>
   uploadAttachmentsToDrive(request: DriveAttachmentsRequest): Promise<DriveAttachmentsResult>
+  getDriveSharing(request: DriveSharingRequest): Promise<DriveSharingResult>
+  changeDriveSharing(change: DriveSharingChange): Promise<DriveSharingResult>
   openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>

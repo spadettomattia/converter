@@ -19,8 +19,10 @@ import type { DriveService } from '../services/google/drive-service'
 import { createEmailStore } from '../services/email-store'
 import type { ParsedEmail } from '../services/eml-parser'
 import {
+  handleDriveChangeSharing,
   handleDriveCreateFolder,
   handleDriveListFolders,
+  handleDriveSharing,
   handleDriveOpenFile,
   handleDriveUpload,
   handleDriveUploadAttachments,
@@ -102,6 +104,8 @@ function setup(configured = true): Harness {
       attachments: { uploaded: 0, failed: [] }
     })),
     uploadAttachments: vi.fn(async () => ({ ok: true, uploaded: 1, failed: [] })),
+    readSharing: vi.fn(async () => ({ ok: true, sharing: SHARING })),
+    changeSharing: vi.fn(async () => ({ ok: true, sharing: SHARING })),
     cancelAuth: vi.fn(),
     disconnect: vi.fn(async () => undefined)
   }
@@ -133,6 +137,74 @@ function payload(emailId: string, format = 'pdf', folderId: unknown = KNOWN_FOLD
     includeAttachments: false
   }
 }
+
+const SHARE_FILE_ID = '1AbC_dEf-123456'
+const SHARING = {
+  fileId: SHARE_FILE_ID,
+  name: 'Report.pdf',
+  isFolder: false,
+  canShare: true,
+  permissions: []
+}
+
+describe('handleDriveSharing', () => {
+  it('reads the sharing of a valid file id', async () => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveSharing({ fileId: SHARE_FILE_ID }, deps)).toEqual({
+      ok: true,
+      sharing: SHARING
+    })
+    expect(service.readSharing).toHaveBeenCalledWith(SHARE_FILE_ID)
+  })
+
+  it('rejects an invalid file id without calling Drive', async () => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveSharing({ fileId: '../x' }, deps)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(service.readSharing).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDriveChangeSharing', () => {
+  it('passes a valid change with a normalised email', async () => {
+    const { deps, service } = setup()
+
+    await handleDriveChangeSharing(
+      {
+        action: 'add',
+        fileId: SHARE_FILE_ID,
+        email: ' Anna@Example.com',
+        role: 'commenter',
+        notify: true
+      },
+      deps
+    )
+
+    expect(service.changeSharing).toHaveBeenCalledWith({
+      action: 'add',
+      fileId: SHARE_FILE_ID,
+      email: 'anna@example.com',
+      role: 'commenter',
+      notify: true
+    })
+  })
+
+  it('rejects a change that asks for ownership', async () => {
+    const { deps, service } = setup()
+
+    expect(
+      await handleDriveChangeSharing(
+        { action: 'update', fileId: SHARE_FILE_ID, permissionId: 'p-anna', role: 'owner' },
+        deps
+      )
+    ).toEqual({ ok: false, reason: 'invalid' })
+    expect(service.changeSharing).not.toHaveBeenCalled()
+  })
+})
 
 describe('handleDriveUpload', () => {
   it('rejects an invalid payload', async () => {
@@ -522,7 +594,20 @@ describe('registerDriveHandlers', () => {
     await handlerFor(IPC_CHANNELS.driveCancelAuth)(evil)
     await handlerFor(IPC_CHANNELS.driveDisconnect)(evil)
     await handlerFor(IPC_CHANNELS.driveOpenFile)(evil, { fileId: '1AbC_dEf-123456' })
+    expect(await handlerFor(IPC_CHANNELS.driveSharing)(evil, { fileId: SHARE_FILE_ID })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(
+      await handlerFor(IPC_CHANNELS.driveChangeSharing)(evil, {
+        action: 'link',
+        fileId: SHARE_FILE_ID,
+        enabled: true
+      })
+    ).toEqual({ ok: false, reason: 'invalid' })
 
+    expect(service.readSharing).not.toHaveBeenCalled()
+    expect(service.changeSharing).not.toHaveBeenCalled()
     expect(service.status).not.toHaveBeenCalled()
     expect(service.pickFolder).not.toHaveBeenCalled()
     expect(service.connect).not.toHaveBeenCalled()
@@ -568,6 +653,16 @@ describe('registerDriveHandlers', () => {
     await handlerFor(IPC_CHANNELS.driveCancelAuth)(trusted)
     await handlerFor(IPC_CHANNELS.driveDisconnect)(trusted)
     await handlerFor(IPC_CHANNELS.driveOpenFile)(trusted, { fileId: '1AbC_dEf-123456' })
+    expect(await handlerFor(IPC_CHANNELS.driveSharing)(trusted, { fileId: SHARE_FILE_ID })).toEqual(
+      { ok: true, sharing: SHARING }
+    )
+    expect(
+      await handlerFor(IPC_CHANNELS.driveChangeSharing)(trusted, {
+        action: 'link',
+        fileId: SHARE_FILE_ID,
+        enabled: true
+      })
+    ).toEqual({ ok: true, sharing: SHARING })
 
     expect(service.cancelAuth).toHaveBeenCalledTimes(1)
     expect(service.disconnect).toHaveBeenCalledTimes(1)

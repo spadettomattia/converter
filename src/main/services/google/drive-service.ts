@@ -5,10 +5,20 @@ import type {
   DriveCreateFolderResult,
   DriveFolder,
   DriveFolderListRequest,
-  DriveFolderListResult
+  DriveFolderListResult,
+  DriveSharingChange,
+  DriveSharingFailureReason,
+  DriveSharingResult
 } from '../../../shared/ipc'
 import type { GoogleConfig } from './config'
 import { presentFolders, selectSection, toDriveFolder } from './drive-folders'
+import {
+  applySharingChange,
+  readSharing,
+  sharingFailureOf,
+  SharingRejectedError,
+  type DrivePermissionsApi
+} from './drive-sharing'
 import {
   createFolder,
   FolderRejectedError,
@@ -35,6 +45,7 @@ import type { TokenStore } from './token-store'
 export type GoogleClientPort = {
   readonly exchangeCode: (params: AuthorizationResult) => Promise<string | null>
   readonly files: (refreshToken: string) => DriveFilesApi
+  readonly permissions: (refreshToken: string) => DrivePermissionsApi
   readonly revoke: (refreshToken: string) => Promise<void>
 }
 
@@ -97,6 +108,8 @@ export interface DriveService {
     attachments: ReadonlyArray<DriveAttachmentInput>,
     folderId: string
   ) => Promise<DriveAttachmentsServiceOutcome>
+  readonly readSharing: (fileId: string) => Promise<DriveSharingResult>
+  readonly changeSharing: (change: DriveSharingChange) => Promise<DriveSharingResult>
   readonly cancelAuth: () => void
   readonly disconnect: () => Promise<void>
 }
@@ -104,6 +117,10 @@ export interface DriveService {
 type Authorized =
   | { readonly ok: true; readonly refreshToken: string; readonly folder: DriveFile | null }
   | { readonly ok: false; readonly reason: PickFailure }
+
+type DriveSession =
+  | { readonly ok: true; readonly client: GoogleClientPort; readonly token: string }
+  | { readonly ok: false; readonly reason: 'not-configured' | 'auth-required' }
 
 type DriveRun<T> =
   | { readonly ok: true; readonly value: T }
@@ -115,6 +132,8 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     session: null
   }
   const inFlight = { upload: false, createFolder: false }
+  const shareable = new Set<string>()
+  const session = { generation: 0 }
 
   async function exclusive<T>(
     operation: keyof typeof inFlight,
@@ -188,19 +207,68 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     return isParentUnavailableError(error) ? 'folder-unavailable' : 'failed'
   }
 
-  async function withDrive<T>(task: (files: DriveFilesApi) => Promise<T>): Promise<DriveRun<T>> {
+  async function sharingFailureFor(error: unknown): Promise<DriveSharingFailureReason> {
+    if (isInvalidGrantError(error)) {
+      await deps.tokenStore.clear()
+      return 'auth-required'
+    }
+    deps.logError(error)
+    if (error instanceof SharingRejectedError) {
+      return 'invalid'
+    }
+    const specific = sharingFailureOf(error)
+    if (specific) {
+      return specific
+    }
+    if (isPermissionDeniedError(error)) {
+      return 'access-denied'
+    }
+    return isParentUnavailableError(error) ? 'not-found' : 'failed'
+  }
+
+  async function openSession(): Promise<DriveSession> {
     const { config } = deps
     if (!config) {
       return { ok: false, reason: 'not-configured' }
     }
     const token = await deps.tokenStore.load()
-    if (!token) {
-      return { ok: false, reason: 'auth-required' }
+    return token
+      ? { ok: true, client: deps.createClient(config), token }
+      : { ok: false, reason: 'auth-required' }
+  }
+
+  async function withDrive<T>(task: (files: DriveFilesApi) => Promise<T>): Promise<DriveRun<T>> {
+    const session = await openSession()
+    if (!session.ok) {
+      return session
     }
     try {
-      return { ok: true, value: await task(deps.createClient(config).files(token)) }
+      return { ok: true, value: await task(session.client.files(session.token)) }
     } catch (error) {
       return { ok: false, reason: await failureFor(error) }
+    }
+  }
+
+  async function withSharing(
+    fileId: string,
+    change: DriveSharingChange | null
+  ): Promise<DriveSharingResult> {
+    if (!shareable.has(fileId)) {
+      return { ok: false, reason: 'invalid' }
+    }
+    const session = await openSession()
+    if (!session.ok) {
+      return session
+    }
+    const files = session.client.files(session.token)
+    const permissions = session.client.permissions(session.token)
+    try {
+      if (change) {
+        await applySharingChange(permissions, change)
+      }
+      return { ok: true, sharing: await readSharing(files, permissions, fileId) }
+    } catch (error) {
+      return { ok: false, reason: await sharingFailureFor(error) }
     }
   }
 
@@ -275,11 +343,15 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
         : run
     },
     async upload(input, folderId, attachments) {
+      const generation = session.generation
       const run = await exclusive('upload', () =>
         withDrive(async (files) => {
           const folder = await getFolder(files, folderId)
           requireUploadableFolder(folder)
           const uploaded = await uploadToFolder(files, folderId, input)
+          if (generation === session.generation) {
+            shareable.add(uploaded.fileId).add(folderId)
+          }
           await deps.recentStore.touch(folderId)
           return {
             ...uploaded,
@@ -302,6 +374,8 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       )
       return run.ok ? { ok: true, ...run.value } : run
     },
+    readSharing: (fileId) => withSharing(fileId, null),
+    changeSharing: (change) => withSharing(change.fileId, change),
     cancelAuth() {
       pending.session?.cancel()
     },
@@ -310,6 +384,8 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       if (token && deps.config) {
         await deps.createClient(deps.config).revoke(token).catch(deps.logError)
       }
+      session.generation += 1
+      shareable.clear()
       await deps.tokenStore.clear()
       await deps.recentStore.clear()
     }

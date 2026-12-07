@@ -8,6 +8,7 @@ import {
   type DriveCreateFolderResult,
   type DriveFolderListResult,
   type DrivePickFolderResult,
+  type DriveSharingResult,
   type DriveStatus,
   type DriveUploadFailureReason,
   type DriveUploadResult
@@ -20,7 +21,9 @@ import {
   driveAttachmentsRequestSchema,
   driveCreateFolderRequestSchema,
   driveFolderIdSchema,
-  driveFolderListRequestSchema
+  driveFolderListRequestSchema,
+  driveSharingChangeSchema,
+  driveSharingRequestSchema
 } from './schemas'
 import {
   documentFileFor,
@@ -47,6 +50,7 @@ const PICK_REJECTED: DrivePickFolderResult = { ok: false, reason: 'failed' }
 const CONNECT_REJECTED: DriveConnectResult = { ok: false, reason: 'failed' }
 const LIST_REJECTED: DriveFolderListResult = { ok: false, reason: 'failed' }
 const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' }
+const SHARING_REJECTED: DriveSharingResult = { ok: false, reason: 'invalid' }
 
 const openFileSchema = z.object({ fileId: z.string().regex(DRIVE_FILE_ID_PATTERN) })
 
@@ -122,6 +126,24 @@ export function handleDriveCreateFolder(
   return request.success ? service.createFolder(request.data) : Promise.resolve(CREATE_REJECTED)
 }
 
+export function handleDriveSharing(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveSharingResult> {
+  const request = driveSharingRequestSchema.safeParse(payload)
+  return request.success
+    ? service.readSharing(request.data.fileId)
+    : Promise.resolve(SHARING_REJECTED)
+}
+
+export function handleDriveChangeSharing(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveSharingResult> {
+  const change = driveSharingChangeSchema.safeParse(payload)
+  return change.success ? service.changeSharing(change.data) : Promise.resolve(SHARING_REJECTED)
+}
+
 export async function handleDriveOpenFile(
   payload: unknown,
   { openExternal, logError }: DriveHandlerDeps
@@ -172,6 +194,12 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
       await service.disconnect()
     }
   })
+  ipcMain.handle(IPC_CHANNELS.driveSharing, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveSharing(payload, config) : SHARING_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveChangeSharing, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveChangeSharing(payload, config) : SHARING_REJECTED
+  )
   ipcMain.handle(IPC_CHANNELS.driveOpenFile, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveOpenFile(payload, config) : undefined
   )

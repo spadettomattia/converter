@@ -14,3 +14,11 @@ Element.prototype.setPointerCapture = () => undefined
 Element.prototype.releasePointerCapture = () => undefined
 Element.prototype.scrollIntoView = () => undefined
 document.elementFromPoint = () => null
+
+class NoopResizeObserver {
+  observe = (): void => undefined
+  unobserve = (): void => undefined
+  disconnect = (): void => undefined
+}
+
+globalThis.ResizeObserver ??= NoopResizeObserver as unknown as typeof ResizeObserver

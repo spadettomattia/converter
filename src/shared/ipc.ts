@@ -18,6 +18,8 @@ export const IPC_CHANNELS = {
   driveDisconnect: 'drive:disconnect',
   driveOpenFile: 'drive:open-file',
   driveUploadAttachments: 'drive:upload-attachments',
+  driveSharing: 'drive:sharing',
+  driveChangeSharing: 'drive:change-sharing',
   openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
@@ -197,3 +199,62 @@ export type DrivePickFolderResult =
       readonly ok: false
       readonly reason: 'not-configured' | 'cancelled' | 'access-denied' | 'failed'
     }
+
+export const DRIVE_SHARE_ROLES = ['reader', 'commenter', 'writer'] as const
+
+export type DriveShareRole = (typeof DRIVE_SHARE_ROLES)[number]
+
+export type DriveAccessRole = DriveShareRole | 'owner' | 'organizer' | 'fileOrganizer'
+
+export type DrivePermission = {
+  readonly id: string
+  readonly kind: 'user' | 'group' | 'domain' | 'anyone'
+  readonly role: DriveAccessRole
+  readonly email: string | null
+  readonly name: string | null
+  readonly domain: string | null
+  readonly inherited: boolean
+}
+
+export type DriveSharing = {
+  readonly fileId: string
+  readonly name: string
+  readonly isFolder: boolean
+  readonly canShare: boolean
+  readonly permissions: ReadonlyArray<DrivePermission>
+}
+
+export type DriveSharingRequest = {
+  readonly fileId: string
+}
+
+export type DriveSharingChange =
+  | {
+      readonly action: 'add'
+      readonly fileId: string
+      readonly email: string
+      readonly role: DriveShareRole
+      readonly notify: boolean
+    }
+  | {
+      readonly action: 'update'
+      readonly fileId: string
+      readonly permissionId: string
+      readonly role: DriveShareRole
+    }
+  | { readonly action: 'remove'; readonly fileId: string; readonly permissionId: string }
+  | { readonly action: 'link'; readonly fileId: string; readonly enabled: boolean }
+
+export type DriveSharingFailureReason =
+  | 'invalid'
+  | 'not-configured'
+  | 'auth-required'
+  | 'not-found'
+  | 'access-denied'
+  | 'blocked-by-policy'
+  | 'invalid-recipient'
+  | 'failed'
+
+export type DriveSharingResult =
+  | { readonly ok: true; readonly sharing: DriveSharing }
+  | { readonly ok: false; readonly reason: DriveSharingFailureReason }

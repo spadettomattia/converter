@@ -25,6 +25,8 @@ const api: RendererApi = {
   openDriveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveOpenFile, request),
   uploadAttachmentsToDrive: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.driveUploadAttachments, request),
+  getDriveSharing: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveSharing, request),
+  changeDriveSharing: (change) => ipcRenderer.invoke(IPC_CHANNELS.driveChangeSharing, change),
   openAttachment: (request) => ipcRenderer.invoke(IPC_CHANNELS.openAttachment, request),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),

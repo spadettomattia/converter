@@ -9,6 +9,8 @@ import {
 import {
   driveAttachmentsRequestSchema,
   driveCreateFolderRequestSchema,
+  driveSharingChangeSchema,
+  driveSharingRequestSchema,
   driveFolderListRequestSchema,
   exportRequestSchema,
   openAttachmentRequestSchema,
@@ -274,5 +276,59 @@ describe('openAttachmentRequestSchema', () => {
     null
   ])('rejects %j', (value) => {
     expect(openAttachmentRequestSchema.safeParse(value).success).toBe(false)
+  })
+})
+
+describe('driveSharingRequestSchema', () => {
+  it('accepts a Drive file id and rejects anything else', () => {
+    expect(driveSharingRequestSchema.parse({ fileId: '1Known_abc-123' })).toEqual({
+      fileId: '1Known_abc-123'
+    })
+    expect(driveSharingRequestSchema.safeParse({ fileId: 'short' }).success).toBe(false)
+    expect(driveSharingRequestSchema.safeParse({ fileId: "x' or '1'='1_____" }).success).toBe(false)
+  })
+})
+
+describe('driveSharingChangeSchema', () => {
+  const FILE_ID = '1Known_abc-123'
+
+  it.each([
+    { action: 'add', fileId: FILE_ID, email: 'anna@example.com', role: 'writer', notify: true },
+    { action: 'update', fileId: FILE_ID, permissionId: '01234567890123456789', role: 'reader' },
+    { action: 'remove', fileId: FILE_ID, permissionId: 'anyoneWithLink' },
+    { action: 'link', fileId: FILE_ID, enabled: false }
+  ])('accepts %j', (value) => {
+    expect(driveSharingChangeSchema.parse(value)).toEqual(value)
+  })
+
+  it('trims and lowercases the email', () => {
+    const parsed = driveSharingChangeSchema.parse({
+      action: 'add',
+      fileId: FILE_ID,
+      email: '  Anna@Example.COM ',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(parsed).toMatchObject({ email: 'anna@example.com' })
+  })
+
+  it.each([
+    { action: 'add', fileId: FILE_ID, email: 'not-an-email', role: 'reader', notify: true },
+    { action: 'add', fileId: FILE_ID, email: 'anna@example.com', role: 'owner', notify: true },
+    {
+      action: 'add',
+      fileId: FILE_ID,
+      email: `${'a'.repeat(250)}@x.it`,
+      role: 'reader',
+      notify: true
+    },
+    { action: 'update', fileId: FILE_ID, permissionId: 'p/../x', role: 'reader' },
+    { action: 'update', fileId: FILE_ID, permissionId: 'p-anna', role: 'organizer' },
+    { action: 'remove', fileId: 'short', permissionId: 'p-anna' },
+    { action: 'link', fileId: FILE_ID, enabled: 'yes' },
+    { action: 'transfer', fileId: FILE_ID }
+  ])('rejects %j', (value) => {
+    expect(driveSharingChangeSchema.safeParse(value).success).toBe(false)
   })
 })

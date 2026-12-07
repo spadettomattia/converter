@@ -1,10 +1,13 @@
 import { z } from 'zod'
 
 import type { DocAttrs, DocMark, DocNode } from '../../shared/document'
+import { DRIVE_SHARE_ROLES } from '../../shared/ipc'
 import type {
   DriveAttachmentsRequest,
   DriveCreateFolderRequest,
   DriveFolderListRequest,
+  DriveSharingChange,
+  DriveSharingRequest,
   EmlFileEntry,
   ExportRequest,
   OpenAttachmentRequest
@@ -151,6 +154,43 @@ export const driveAttachmentsRequestSchema: z.ZodType<DriveAttachmentsRequest> =
   folderId: driveFolderIdSchema,
   attachmentIds: z.array(attachmentIdSchema).min(1).max(MAX_ATTACHMENT_IDS_PER_REQUEST)
 })
+
+const MAX_EMAIL_LENGTH = 254
+const DRIVE_PERMISSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
+
+const driveFileIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN)
+const drivePermissionIdSchema = z.string().regex(DRIVE_PERMISSION_ID_PATTERN)
+const driveShareRoleSchema = z.enum(DRIVE_SHARE_ROLES)
+const shareEmailSchema = z.string().trim().toLowerCase().max(MAX_EMAIL_LENGTH).pipe(z.email())
+
+export const driveSharingRequestSchema: z.ZodType<DriveSharingRequest> = z.object({
+  fileId: driveFileIdSchema
+})
+
+export const driveSharingChangeSchema: z.ZodType<DriveSharingChange> = z.discriminatedUnion(
+  'action',
+  [
+    z.object({
+      action: z.literal('add'),
+      fileId: driveFileIdSchema,
+      email: shareEmailSchema,
+      role: driveShareRoleSchema,
+      notify: z.boolean()
+    }),
+    z.object({
+      action: z.literal('update'),
+      fileId: driveFileIdSchema,
+      permissionId: drivePermissionIdSchema,
+      role: driveShareRoleSchema
+    }),
+    z.object({
+      action: z.literal('remove'),
+      fileId: driveFileIdSchema,
+      permissionId: drivePermissionIdSchema
+    }),
+    z.object({ action: z.literal('link'), fileId: driveFileIdSchema, enabled: z.boolean() })
+  ]
+)
 
 export const openAttachmentRequestSchema: z.ZodType<OpenAttachmentRequest> = z.object({
   emailId: z.uuid(),

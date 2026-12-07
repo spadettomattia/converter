@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createDriveService, type DriveService, type DriveServiceDeps } from './drive-service'
+import type { DrivePermissionsApi } from './drive-sharing'
 import type { DriveFilesApi } from './drive-upload'
 import {
   AuthCancelledError,
@@ -34,6 +35,12 @@ type Harness = {
     get: ReturnType<typeof vi.fn>
     create: ReturnType<typeof vi.fn>
     list: ReturnType<typeof vi.fn>
+  }
+  readonly permissions: {
+    list: ReturnType<typeof vi.fn>
+    create: ReturnType<typeof vi.fn>
+    update: ReturnType<typeof vi.fn>
+    delete: ReturnType<typeof vi.fn>
   }
   readonly exchangeCode: ReturnType<typeof vi.fn>
   readonly revoke: ReturnType<typeof vi.fn>
@@ -80,6 +87,12 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
         : { data: { id: 'file-1', name: requestBody.name } }
     )
   }
+  const permissions = {
+    list: vi.fn(async () => ({ data: { permissions: [] as unknown[] } })),
+    create: vi.fn(async () => ({ data: { id: 'permission-1' } })),
+    update: vi.fn(async () => ({ data: { id: 'permission-1' } })),
+    delete: vi.fn(async () => ({ data: {} }))
+  }
   const exchangeCode = vi.fn(async () => 'refresh-1')
   const revoke = vi.fn(async () => undefined)
   const cancel = vi.fn()
@@ -102,6 +115,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     createClient: () => ({
       exchangeCode,
       files: () => files as unknown as DriveFilesApi,
+      permissions: () => permissions as unknown as DrivePermissionsApi,
       revoke
     }),
     logError
@@ -112,6 +126,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     tokenStore,
     recentStore,
     files,
+    permissions,
     exchangeCode,
     revoke,
     startAuthorization,
@@ -816,6 +831,160 @@ describe('uploadAttachments', () => {
     release()
     await first
     expect(files.create).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('sharing', () => {
+  const FILE_ID = 'file-1-abcdef'
+
+  async function uploadedHarness(): Promise<Harness> {
+    const uploaded = harness()
+    uploaded.files.get.mockResolvedValueOnce({
+      data: {
+        id: FOLDER_ID,
+        name: 'Archivio',
+        mimeType: FOLDER_MIME,
+        capabilities: { canAddChildren: true }
+      }
+    })
+    uploaded.files.create.mockResolvedValueOnce({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await uploaded.service.upload(INPUT, FOLDER_ID, [])
+    uploaded.files.get.mockResolvedValue({
+      data: {
+        id: FILE_ID,
+        name: 'Report.pdf',
+        mimeType: 'application/pdf',
+        capabilities: { canShare: true }
+      }
+    })
+    return uploaded
+  }
+
+  it('refuses files and folders that were not uploaded in this session', async () => {
+    const { service, permissions } = harness()
+
+    await expect(service.readSharing(FILE_ID)).resolves.toEqual({ ok: false, reason: 'invalid' })
+    expect(permissions.list).not.toHaveBeenCalled()
+  })
+
+  it('reads the sharing of the uploaded document and of its folder', async () => {
+    const { service } = await uploadedHarness()
+
+    const file = await service.readSharing(FILE_ID)
+    const folder = await service.readSharing(FOLDER_ID)
+
+    expect(file).toEqual({
+      ok: true,
+      sharing: expect.objectContaining({ fileId: FILE_ID, name: 'Report.pdf', canShare: true })
+    })
+    expect(folder.ok).toBe(true)
+  })
+
+  it('applies a change and returns the updated sharing', async () => {
+    const { service, permissions } = await uploadedHarness()
+    permissions.list.mockResolvedValueOnce({
+      data: { permissions: [{ id: 'p-anna', type: 'user', role: 'reader' }] }
+    })
+
+    const result = await service.changeSharing({
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'anna@example.com',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(permissions.create).toHaveBeenCalledTimes(1)
+    expect(result.ok && result.sharing.permissions.map(({ id }) => id)).toEqual(['p-anna'])
+  })
+
+  it('explains when the organisation blocks sharing', async () => {
+    const { service, permissions, logError } = await uploadedHarness()
+    permissions.create.mockRejectedValueOnce(driveError(403, 'shareOutNotPermitted'))
+
+    const result = await service.changeSharing({
+      action: 'add',
+      fileId: FILE_ID,
+      email: 'esterno@example.org',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(result).toEqual({ ok: false, reason: 'blocked-by-policy' })
+    expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  it('maps missing permissions, a missing file and a revoked token', async () => {
+    const { service, permissions, tokenStore } = await uploadedHarness()
+    permissions.delete.mockRejectedValueOnce(driveError(403, 'insufficientFilePermissions'))
+    permissions.list
+      .mockResolvedValueOnce({
+        data: { permissions: [{ id: 'p-anna', type: 'user', role: 'reader' }] }
+      })
+      .mockRejectedValueOnce(driveError(404))
+
+    const removal = await service.changeSharing({
+      action: 'remove',
+      fileId: FILE_ID,
+      permissionId: 'p-anna'
+    })
+    const missing = await service.readSharing(FILE_ID)
+    permissions.list.mockRejectedValueOnce(new Error('invalid_grant'))
+    const revoked = await service.readSharing(FILE_ID)
+
+    expect(removal).toEqual({ ok: false, reason: 'access-denied' })
+    expect(missing).toEqual({ ok: false, reason: 'not-found' })
+    expect(revoked).toEqual({ ok: false, reason: 'auth-required' })
+    expect(tokenStore.token).toBeNull()
+  })
+
+  it('refuses a change to a protected permission as invalid', async () => {
+    const { service, permissions } = await uploadedHarness()
+    permissions.list.mockResolvedValueOnce({
+      data: { permissions: [{ id: 'anyoneWithLink', type: 'anyone', role: 'reader' }] }
+    })
+
+    const result = await service.changeSharing({
+      action: 'update',
+      fileId: FILE_ID,
+      permissionId: 'anyoneWithLink',
+      role: 'writer'
+    })
+
+    expect(result).toEqual({ ok: false, reason: 'invalid' })
+    expect(permissions.update).not.toHaveBeenCalled()
+  })
+
+  it('does not trust an upload that finishes after disconnecting', async () => {
+    const { service, files } = harness()
+    files.get.mockResolvedValueOnce({
+      data: {
+        id: FOLDER_ID,
+        name: 'Archivio',
+        mimeType: FOLDER_MIME,
+        capabilities: { canAddChildren: true }
+      }
+    })
+    let finishUpload: (value: unknown) => void = () => undefined
+    files.create.mockImplementationOnce(
+      () => new Promise((resolve) => (finishUpload = resolve)) as never
+    )
+
+    const upload = service.upload(INPUT, FOLDER_ID, [])
+    await vi.waitFor(() => expect(files.create).toHaveBeenCalled())
+    await service.disconnect()
+    finishUpload({ data: { id: FILE_ID, name: 'Report.pdf' } })
+    await upload
+
+    await expect(service.readSharing(FILE_ID)).resolves.toEqual({ ok: false, reason: 'invalid' })
+  })
+
+  it('forgets the shareable files after disconnecting', async () => {
+    const { service } = await uploadedHarness()
+
+    await service.disconnect()
+
+    await expect(service.readSharing(FILE_ID)).resolves.toEqual({ ok: false, reason: 'invalid' })
   })
 })
 

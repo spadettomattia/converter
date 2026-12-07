@@ -13,6 +13,7 @@ type DoneViewProps = {
   format: OutputFormat
   driveRetry: DriveAttachmentsRetry
   onOpenDriveFile: (fileId: string) => void
+  onShareDrive: () => void
   onBackToSend: () => void
   onConvertAnother: () => void
 }
@@ -131,6 +132,7 @@ export function DoneView({
   format,
   driveRetry,
   onOpenDriveFile,
+  onShareDrive,
   onBackToSend,
   onConvertAnother
 }: DoneViewProps): React.JSX.Element {
@@ -160,13 +162,19 @@ export function DoneView({
           {fileName}
         </span>
         {result.kind === 'drive' && (
-          <Button
-            variant="text"
-            data-testid="drive-open-file"
-            onClick={() => onOpenDriveFile(result.fileId)}
-          >
-            Apri in Drive
-          </Button>
+          <>
+            <Button variant="tonal" data-testid="drive-share" onClick={onShareDrive}>
+              <Icon name="person_add" size={20} />
+              Condividi
+            </Button>
+            <Button
+              variant="text"
+              data-testid="drive-open-file"
+              onClick={() => onOpenDriveFile(result.fileId)}
+            >
+              Apri in Drive
+            </Button>
+          </>
         )}
       </div>
       <div className="mt-[18px] flex items-center gap-3">

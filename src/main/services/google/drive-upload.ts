@@ -27,7 +27,10 @@ export type DriveFile = {
   readonly ownedByMe?: boolean | null
   readonly owners?: ReadonlyArray<{ readonly displayName?: string | null }> | null
   readonly sharingUser?: { readonly displayName?: string | null } | null
-  readonly capabilities?: { readonly canAddChildren?: boolean | null } | null
+  readonly capabilities?: {
+    readonly canAddChildren?: boolean | null
+    readonly canShare?: boolean | null
+  } | null
   readonly modifiedTime?: string | null
 }
 
@@ -203,7 +206,7 @@ function firstReason(errors: unknown): string | undefined {
   return typeof reason === 'string' ? reason : undefined
 }
 
-function reasonOf(error: unknown): string | undefined {
+export function driveErrorReason(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) {
     return undefined
   }
@@ -219,7 +222,7 @@ export function isParentUnavailableError(error: unknown): boolean {
 }
 
 export function isPermissionDeniedError(error: unknown): boolean {
-  const reason = reasonOf(error)
+  const reason = driveErrorReason(error)
   return (
     hasStatus(error, PERMISSION_DENIED_STATUS) &&
     reason !== undefined &&

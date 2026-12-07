@@ -389,6 +389,33 @@ describe('done view', () => {
     expect(api.openDriveFile).toHaveBeenCalledWith({ fileId: 'file-9' })
   })
 
+  it('opens the share dialog for the uploaded document and its folder', async () => {
+    const api = installMockApi()
+    renderScreen(
+      SendScreen,
+      sendState({
+        sendResult: {
+          kind: 'drive',
+          fileName: 'a.pdf',
+          fileId: 'file-id-0009',
+          folderName: 'Fatture',
+          folderId: 'folder-id-0001',
+          attachments: { uploaded: 1, failed: [] }
+        }
+      })
+    )
+
+    await click('drive-share')
+
+    expect(await screen.findByRole('dialog', { name: 'Condividi' })).toBeInTheDocument()
+    expect(api.getDriveSharing).toHaveBeenCalledWith({ fileId: 'file-id-0009' })
+    expect(api.getDriveSharing).toHaveBeenCalledWith({ fileId: 'folder-id-0001' })
+    await click('share-done')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Condividi' })).not.toBeInTheDocument()
+    )
+  })
+
   it('shows a generic icon for word documents', () => {
     renderScreen(
       SendScreen,

@@ -7,6 +7,7 @@ import {
   DriveFolderDialog,
   type DriveUploadSuccess
 } from '@renderer/components/drive/DriveFolderDialog'
+import { ShareDriveDialog } from '@renderer/components/drive/ShareDriveDialog'
 import { AttachmentsSection } from '@renderer/components/AttachmentsSection'
 import { DoneView } from '@renderer/components/DoneView'
 import { FormatPicker } from '@renderer/components/FormatPicker'
@@ -167,6 +168,7 @@ function Choices({
 export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Element {
   const file = selectedReadyFile(state)
   const [driveRequest, setDriveRequest] = useState<ExportRequest | null>(null)
+  const [sharingOpen, setSharingOpen] = useState(false)
   const documentName = documentFileName(file?.document.subject ?? '', state.format)
   const { sendResult } = state
 
@@ -204,9 +206,19 @@ export function SendScreen({ state, dispatch }: SendScreenProps): React.JSX.Elem
           format={state.format}
           driveRetry={driveRetry}
           onOpenDriveFile={(fileId) => void window.api.openDriveFile({ fileId })}
+          onShareDrive={() => setSharingOpen(true)}
           onBackToSend={() => dispatch({ type: 'send-result-cleared' })}
           onConvertAnother={() => goTo('choose')}
         />
+        {sharingOpen && sendResult.kind === 'drive' && (
+          <ShareDriveDialog
+            fileId={sendResult.fileId}
+            folderId={sendResult.folderId}
+            documentName={sendResult.fileName}
+            attachmentsUploaded={sendResult.attachments.uploaded}
+            onClose={() => setSharingOpen(false)}
+          />
+        )}
       </main>
     )
   }

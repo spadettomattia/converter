@@ -3,10 +3,27 @@ import { OAuth2Client } from 'google-auth-library'
 
 import type { GoogleConfig } from './config'
 import type { GoogleClientPort } from './drive-service'
+import type { DrivePermissionsApi } from './drive-sharing'
 import type { DriveFilesApi } from './drive-upload'
 
 function createOAuthClient(config: GoogleConfig): OAuth2Client {
   return new OAuth2Client({ clientId: config.clientId, clientSecret: config.clientSecret })
+}
+
+function authorizedClient(config: GoogleConfig, refreshToken: string): OAuth2Client {
+  const auth = createOAuthClient(config)
+  auth.setCredentials({ refresh_token: refreshToken })
+  return auth
+}
+
+function createPermissionsApi(auth: OAuth2Client): DrivePermissionsApi {
+  const { permissions } = drive({ version: 'v3', auth })
+  return {
+    list: (params) => permissions.list(params),
+    create: (params) => permissions.create({ ...params, requestBody: { ...params.requestBody } }),
+    update: (params) => permissions.update({ ...params, requestBody: { ...params.requestBody } }),
+    delete: (params) => permissions.delete(params)
+  }
 }
 
 function createFilesApi(auth: OAuth2Client): DriveFilesApi {
@@ -35,9 +52,10 @@ export function createGoogleClient(config: GoogleConfig): GoogleClientPort {
       return tokens.refresh_token ?? null
     },
     files(refreshToken) {
-      const auth = createOAuthClient(config)
-      auth.setCredentials({ refresh_token: refreshToken })
-      return createFilesApi(auth)
+      return createFilesApi(authorizedClient(config, refreshToken))
+    },
+    permissions(refreshToken) {
+      return createPermissionsApi(authorizedClient(config, refreshToken))
     },
     async revoke(refreshToken) {
       await createOAuthClient(config).revokeToken(refreshToken)

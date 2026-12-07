@@ -1,25 +1,61 @@
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/poppins-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/poppins-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/poppins-latin-600-normal.woff2') format('woff2');
+}
+
 :root {
-  --primary: #0a67d8;
-  --primary-hover: #0856b3;
-  --bg: #f5f8fc;
-  --surface: #ffffff;
-  --text: #14213d;
-  --muted: #55627a;
-  --border: #d6e0ef;
+  --primary: #415f91;
   --on-primary: #ffffff;
+  --primary-container: #d6e3ff;
+  --on-primary-container: #001b3e;
+  --secondary-container: #dae2f9;
+  --on-secondary-container: #3e4759;
+  --surface: #f9f9ff;
+  --surface-container-low: #f3f3fa;
+  --surface-container: #ededf4;
+  --on-surface: #191c20;
+  --on-surface-variant: #44474e;
+  --outline: #74777f;
+  --outline-variant: #c4c6d0;
+  --radius-md: 16px;
+  --radius-lg: 24px;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #4b9df2;
-    --primary-hover: #7fbaf7;
-    --bg: #0e1626;
-    --surface: #16213a;
-    --text: #e8eefb;
-    --muted: #a3b1cc;
-    --border: #28375a;
-    --on-primary: #08121f;
+    --primary: #aac7ff;
+    --on-primary: #0a305f;
+    --primary-container: #284777;
+    --on-primary-container: #d6e3ff;
+    --secondary-container: #3e4759;
+    --on-secondary-container: #dae2f9;
+    --surface: #111318;
+    --surface-container-low: #191c20;
+    --surface-container: #1d2024;
+    --on-surface: #e2e2e9;
+    --on-surface-variant: #c4c6d0;
+    --outline: #8e9099;
+    --outline-variant: #44474e;
   }
 }
 
@@ -29,100 +65,167 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  background: var(--surface);
+  color: var(--on-surface);
+  font-family: 'Poppins', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: var(--primary);
-}
-
-a:hover {
-  color: var(--primary-hover);
+  font-weight: 500;
+  text-underline-offset: 3px;
 }
 
 .wrap {
-  max-width: 44rem;
+  max-width: 52rem;
   margin: 0 auto;
-  padding: 3rem 1.25rem;
+  padding: 3.5rem 1.5rem 2.5rem;
 }
 
 .hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
 
 .hero img {
   width: 96px;
   height: 96px;
+  border-radius: var(--radius-lg);
 }
 
 h1 {
-  margin: 1rem 0 0.5rem;
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
-  line-height: 1.2;
+  margin: 1.25rem 0 0.5rem;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 h2 {
-  margin-top: 2rem;
-  font-size: 1.25rem;
+  margin: 2rem 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 600;
 }
 
 .lead {
-  color: var(--muted);
-  font-size: 1.1rem;
+  max-width: 38rem;
+  margin: 0.25rem 0 0;
+  color: var(--on-surface-variant);
+  font-size: 1.05rem;
   text-wrap: pretty;
 }
 
 .button {
-  display: inline-block;
-  margin: 1.5rem 0 0.5rem;
-  padding: 0.85rem 1.75rem;
-  border-radius: 0.5rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  margin-top: 2rem;
+  padding: 0 2rem;
+  border-radius: 999px;
   background: var(--primary);
   color: var(--on-primary);
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 500;
   text-decoration: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
 }
 
-.button:hover {
-  background: var(--primary-hover);
-  color: var(--on-primary);
+.button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.button:hover::after {
+  opacity: 0.08;
+}
+
+.button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.release {
+  margin: 0.75rem 0 0;
+  color: var(--on-surface-variant);
+  font-size: 0.85rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  padding: 1.5rem 1.4rem;
+  border-radius: var(--radius-lg);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.features strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.features span {
+  font-size: 0.9rem;
+  opacity: 0.9;
 }
 
 .note {
-  margin-top: 2rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.95rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 0.92rem;
 }
 
 .note strong {
-  color: var(--text);
+  color: var(--on-surface);
+  font-weight: 600;
 }
 
 nav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 0.5rem 1.75rem;
   margin-top: 2rem;
+  font-size: 0.95rem;
 }
 
 .doc {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 1.5rem 1.25rem;
+  padding: 2rem 1.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
 }
 
 .doc h1 {
   margin-top: 0;
-  font-size: 1.75rem;
+  font-size: 1.9rem;
+}
+
+.doc p,
+.doc li {
+  color: var(--on-surface-variant);
 }
 
 .doc ul {
@@ -136,17 +239,17 @@ nav {
 .doc hr {
   margin: 2.5rem 0;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--outline-variant);
 }
 
 .updated {
-  color: var(--muted);
-  font-size: 0.9rem;
+  margin-top: 0;
+  font-size: 0.85rem;
 }
 
 footer {
-  margin-top: 2rem;
-  color: var(--muted);
-  font-size: 0.9rem;
+  margin-top: 2.5rem;
+  color: var(--on-surface-variant);
+  font-size: 0.85rem;
   text-align: center;
 }

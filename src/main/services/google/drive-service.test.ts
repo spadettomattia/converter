@@ -933,11 +933,61 @@ describe('sharing', () => {
     return uploaded
   }
 
-  it('refuses files and folders that were not uploaded in this session', async () => {
-    const { service, permissions } = harness()
+  it('refuses files and folders the app did not upload', async () => {
+    const { service, permissions, historyStore } = harness()
+    historyStore.history = {
+      uploads: [
+        {
+          fileId: 'other-file-0001',
+          fileName: 'Altro.pdf',
+          folderId: 'other-folder-01',
+          folderName: 'Altro',
+          attachments: 0,
+          uploadedAt: '2026-12-01T10:00:00.000Z'
+        }
+      ],
+      recipients: []
+    }
 
     await expect(service.readSharing(FILE_ID)).resolves.toEqual({ ok: false, reason: 'invalid' })
     expect(permissions.list).not.toHaveBeenCalled()
+  })
+
+  it('shares a folder and a document kept in the upload history of earlier sessions', async () => {
+    const { service, files, permissions, historyStore } = harness()
+    historyStore.history = {
+      uploads: [
+        {
+          fileId: FILE_ID,
+          fileName: 'Report.pdf',
+          folderId: FOLDER_ID,
+          folderName: 'Archivio',
+          attachments: 0,
+          uploadedAt: '2026-12-01T10:00:00.000Z'
+        }
+      ],
+      recipients: []
+    }
+    files.get.mockResolvedValue({
+      data: {
+        id: FOLDER_ID,
+        name: 'Archivio',
+        mimeType: FOLDER_MIME,
+        capabilities: { canShare: true }
+      }
+    })
+
+    const result = await service.changeSharing({
+      action: 'add',
+      fileId: FOLDER_ID,
+      email: 'anna@example.com',
+      role: 'reader',
+      notify: true
+    })
+
+    expect(result).toMatchObject({ ok: true, sharing: { fileId: FOLDER_ID, isFolder: true } })
+    expect(permissions.create).toHaveBeenCalledWith(expect.objectContaining({ fileId: FOLDER_ID }))
+    await expect(service.readSharing(FILE_ID)).resolves.toMatchObject({ ok: true })
   })
 
   it('reads the sharing of the uploaded document and of its folder', async () => {

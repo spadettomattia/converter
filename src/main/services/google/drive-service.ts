@@ -286,11 +286,19 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
+  async function isShareable(fileId: string): Promise<boolean> {
+    if (shareable.has(fileId)) {
+      return true
+    }
+    const { uploads } = await deps.historyStore.load()
+    return uploads.some((entry) => entry.fileId === fileId || entry.folderId === fileId)
+  }
+
   async function withSharing(
     fileId: string,
     change: DriveSharingChange | null
   ): Promise<DriveSharingResult> {
-    if (!shareable.has(fileId)) {
+    if (!(await isShareable(fileId))) {
       return { ok: false, reason: 'invalid' }
     }
     const generation = session.generation

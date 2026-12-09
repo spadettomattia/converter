@@ -1,3 +1,6 @@
+import { useState } from 'react'
+
+import { GuideDialog } from '@renderer/components/guide/GuideDialog'
 import { Icon } from '@renderer/components/ui/icon'
 import { cn } from '@renderer/lib/utils'
 import type { ViewId } from '@renderer/state/app-state'
@@ -55,6 +58,7 @@ function SectionTab({
 }
 
 export function AppHeader({ view, onNavigate }: AppHeaderProps): React.JSX.Element {
+  const [guideOpen, setGuideOpen] = useState(false)
   return (
     <header className="shrink-0 border-b border-outline-variant bg-surface-container select-none">
       <div className="flex h-8 items-center pr-[calc(100vw_-_env(titlebar-area-width,100vw)_+_var(--spacing)*3)] pl-3 [-webkit-app-region:drag]">
@@ -66,6 +70,18 @@ export function AppHeader({ view, onNavigate }: AppHeaderProps): React.JSX.Eleme
           onClick={() => onNavigate('home')}
         >
           <h1 className="text-sm leading-5 font-semibold">Converti</h1>
+        </button>
+        <button
+          type="button"
+          data-testid="open-guide"
+          onClick={() => setGuideOpen(true)}
+          className={cn(
+            'state-layer ml-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-full pr-3 pl-2 text-[13px] font-medium text-on-surface-variant outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+            NO_DRAG
+          )}
+        >
+          <Icon name="help" size={18} />
+          Vai alla guida
         </button>
       </div>
       {view !== 'home' && (
@@ -80,6 +96,7 @@ export function AppHeader({ view, onNavigate }: AppHeaderProps): React.JSX.Eleme
           ))}
         </nav>
       )}
+      <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
     </header>
   )
 }

@@ -48,7 +48,7 @@ function DialogContent({
         data-slot="dialog-content"
         aria-describedby={description ? undefined : ''}
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[560px] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-surface-container-high p-6 text-on-surface shadow-[0_8px_28px_rgb(0_0_0/0.25)] outline-none [--field-bg:var(--surface-container-high)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+          'fixed top-[calc(50%+env(titlebar-area-height,0px)/2)] left-1/2 z-50 flex max-h-[calc(100vh-48px-env(titlebar-area-height,0px))] w-[560px] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-surface-container-high p-6 text-on-surface shadow-[0_8px_28px_rgb(0_0_0/0.25)] outline-none [--field-bg:var(--surface-container-high)] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
           className
         )}
         {...props}

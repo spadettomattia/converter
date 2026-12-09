@@ -150,6 +150,31 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-color: var(--outline-variant);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--outline);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
 }
 
 @utility border-hairline {

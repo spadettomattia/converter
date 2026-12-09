@@ -38,4 +38,28 @@ describe('AppHeader', () => {
     expect(within(screen.getByTestId('nav-email')).getByTestId('nav-indicator')).toBeVisible()
     expect(within(screen.getByTestId('nav-drive')).queryByTestId('nav-indicator')).toBeNull()
   })
+
+  it.each(['home', 'email', 'drive'] as const)(
+    'opens the guide in a dialog from the %s view',
+    (view) => {
+      const onNavigate = vi.fn()
+      render(<AppHeader view={view} onNavigate={onNavigate} />)
+
+      fireEvent.click(screen.getByTestId('open-guide'))
+
+      expect(screen.getByTestId('open-guide')).toHaveTextContent('Vai alla guida')
+      expect(screen.getByRole('dialog', { name: 'Guida a Converti' })).toBeVisible()
+      expect(onNavigate).not.toHaveBeenCalled()
+    }
+  )
+
+  it('closes the guide dialog and leaves the current view as it was', () => {
+    render(<AppHeader view="email" onNavigate={vi.fn()} />)
+
+    fireEvent.click(screen.getByTestId('open-guide'))
+    fireEvent.click(screen.getByTestId('guide-close'))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('nav-email')).toHaveAttribute('aria-current', 'page')
+  })
 })

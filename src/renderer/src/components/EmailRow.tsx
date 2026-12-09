@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { EmailRowMenu } from '@renderer/components/EmailRowMenu'
 import { Button } from '@renderer/components/ui/button'
 import {
   DATA_LIST_MAIN,
@@ -10,6 +9,7 @@ import {
   DataListSlot
 } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
+import { Tooltip } from '@renderer/components/ui/tooltip'
 import { hashIndex, initialsOf } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
@@ -85,10 +85,40 @@ function RemoveSlot({
   )
 }
 
+function RowIconAction({
+  icon,
+  label,
+  disabled,
+  onClick
+}: {
+  icon: string
+  label: string
+  disabled: boolean
+  onClick: () => void
+}): React.JSX.Element {
+  return (
+    <DataListSlot width={DATA_LIST_SLOT.icon}>
+      <Tooltip content={label}>
+        <Button
+          variant="text"
+          size="icon"
+          aria-label={label}
+          className="text-on-surface-variant"
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <Icon name={icon} size={22} />
+        </Button>
+      </Tooltip>
+    </DataListSlot>
+  )
+}
+
 export function EmailColumnsSpacer({ removeSlot }: { removeSlot: boolean }): React.JSX.Element {
   return (
     <>
       <DataListSlot width={DATA_LIST_SLOT.labelled} />
+      <DataListSlot width={DATA_LIST_SLOT.icon} />
       <DataListSlot width={DATA_LIST_SLOT.icon} />
       {removeSlot && <DataListSlot width={DATA_LIST_SLOT.icon} />}
     </>
@@ -128,9 +158,18 @@ export function EmailRow({
               onClick={onPutOnDrive}
             />
           </DataListSlot>
-          <DataListSlot width={DATA_LIST_SLOT.icon}>
-            <EmailRowMenu disabled={disabled} onSave={onSave} onSendEmail={onSendEmail} />
-          </DataListSlot>
+          <RowIconAction
+            icon="save"
+            label="Salva sul computer"
+            disabled={disabled}
+            onClick={onSave}
+          />
+          <RowIconAction
+            icon="forward_to_inbox"
+            label="Invia per email"
+            disabled={disabled}
+            onClick={onSendEmail}
+          />
           <RemoveSlot show={removeSlot} onRemove={onRemove} />
         </>
       }
@@ -191,6 +230,7 @@ export function StatusRow({
       actions={
         <>
           <DataListSlot width={DATA_LIST_SLOT.labelled} />
+          <DataListSlot width={DATA_LIST_SLOT.icon} />
           <DataListSlot width={DATA_LIST_SLOT.icon} />
           <RemoveSlot show={removeSlot} onRemove={onRemove} />
         </>

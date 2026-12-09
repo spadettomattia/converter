@@ -63,8 +63,7 @@ test('adds an eml from the email section and saves it as a PDF', async () => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath })
   }, savePath)
 
-  await row.getByRole('button', { name: 'Altre azioni' }).click()
-  await page.getByRole('button', { name: 'Salva sul computer' }).click()
+  await row.getByRole('button', { name: 'Salva sul computer' }).click()
   await expect(page.getByTestId('action-result')).toContainText(`Salvato: ${SAVED_FILE_NAME}`)
 
   const saved = await readFile(savePath)

@@ -264,7 +264,7 @@ describe('ChooseScreen mailbox source', () => {
     expect(screen.queryByTestId('mailbox-error')).not.toBeInTheDocument()
   })
 
-  it('changes folder from the source menu with Italian folder names', async () => {
+  it('changes folder from the folders column with Italian folder names', async () => {
     const api = setup()
     api.listMailboxFolders.mockResolvedValue({
       ok: true,
@@ -282,10 +282,13 @@ describe('ChooseScreen mailbox source', () => {
     await openMailbox()
     await screen.findByTestId('mailbox-row-m1')
 
-    fireEvent.click(screen.getByTestId('mailbox-menu'))
-
-    expect(await screen.findByTestId('mailbox-folder-INBOX')).toHaveTextContent('Posta in arrivo')
+    const folders = await screen.findByRole('navigation', { name: 'Cartelle della casella' })
+    expect(await within(folders).findByTestId('mailbox-folder-INBOX')).toHaveTextContent(
+      'Posta in arrivo'
+    )
+    expect(screen.getByTestId('mailbox-folder-INBOX')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByTestId('mailbox-folder-Sent')).toHaveTextContent('Posta inviata')
+    expect(screen.getByTestId('mailbox-folder-Sent')).not.toHaveAttribute('aria-current')
     fireEvent.click(screen.getByTestId('mailbox-folder-Segnalazioni'))
     await waitFor(() =>
       expect(api.selectMailboxFolder).toHaveBeenCalledWith({ folderPath: 'Segnalazioni' })
@@ -299,7 +302,6 @@ describe('ChooseScreen mailbox source', () => {
     await openMailbox()
     await screen.findByTestId('mailbox-row-m1')
 
-    fireEvent.click(screen.getByTestId('mailbox-menu'))
     fireEvent.click(await screen.findByTestId('mailbox-disconnect'))
     expect(await screen.findByTestId('disconnect-mailbox-dialog')).toBeInTheDocument()
     expect(api.disconnectMailbox).not.toHaveBeenCalled()
@@ -308,6 +310,103 @@ describe('ChooseScreen mailbox source', () => {
     await waitFor(() => expect(api.disconnectMailbox).toHaveBeenCalledTimes(1))
     expect(await screen.findByTestId('email-row-fresh')).toBeInTheDocument()
     expect(screen.getByTestId('chip-mailbox')).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('ChooseScreen mailbox call to action', () => {
+  it('invites to connect the mailbox above the list when none is connected', async () => {
+    setup({ connected: false })
+    renderChoose()
+
+    const cta = await screen.findByTestId('mailbox-connect-cta')
+    expect(cta).toHaveTextContent('Collega la tua casella email')
+
+    fireEvent.click(within(cta).getByRole('button', { name: 'Collega la casella' }))
+
+    expect(await screen.findByTestId('connect-mailbox-dialog')).toBeInTheDocument()
+  })
+
+  it('hides the invitation when a mailbox is already connected', async () => {
+    setup()
+    renderChoose()
+
+    await screen.findByTestId('mailbox-row-m1')
+
+    expect(screen.queryByTestId('mailbox-connect-cta')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChooseScreen mailbox folders column', () => {
+  it('shows the account and its folders beside the list only for the mailbox source', async () => {
+    const api = setup()
+    api.listMailboxFolders.mockResolvedValue({
+      ok: true,
+      folders: [{ path: 'INBOX', name: 'INBOX', specialUse: 'inbox' }]
+    })
+    renderChoose()
+    await openMailbox()
+
+    const folders = await screen.findByRole('navigation', { name: 'Cartelle della casella' })
+    expect(folders).toHaveTextContent(MOCK_MAIL_ACCOUNT.address)
+    expect(await within(folders).findByTestId('mailbox-folder-INBOX')).toBeVisible()
+
+    fireEvent.click(screen.getByTestId('chip-downloads'))
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Cartelle della casella' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('reloads the list from the refresh button in the column', async () => {
+    const api = setup()
+    renderChoose()
+    await openMailbox()
+    await screen.findByTestId('mailbox-row-m1')
+
+    fireEvent.click(screen.getByTestId('mailbox-refresh'))
+
+    await waitFor(() => expect(api.listMailbox).toHaveBeenCalledTimes(2))
+  })
+
+  it('tells why the folders could not be read and offers to try again', async () => {
+    const api = setup()
+    api.listMailboxFolders.mockResolvedValueOnce({ ok: false, reason: 'failed' })
+    api.listMailboxFolders.mockResolvedValueOnce({
+      ok: true,
+      folders: [{ path: 'INBOX', name: 'INBOX', specialUse: 'inbox' }]
+    })
+    renderChoose()
+    await openMailbox()
+
+    expect(await screen.findByTestId('mailbox-folders-status')).toBeVisible()
+    fireEvent.click(screen.getByTestId('mailbox-folders-retry'))
+
+    expect(await screen.findByTestId('mailbox-folder-INBOX')).toBeVisible()
+    expect(api.listMailboxFolders).toHaveBeenCalledTimes(2)
+  })
+
+  it('reloads the folders after moving to another folder', async () => {
+    const api = setup()
+    api.listMailboxFolders.mockResolvedValue({
+      ok: true,
+      folders: [
+        { path: 'INBOX', name: 'INBOX', specialUse: 'inbox' },
+        { path: 'Sent', name: 'Sent', specialUse: 'sent' }
+      ]
+    })
+    api.selectMailboxFolder.mockResolvedValue({
+      ok: true,
+      account: { ...MOCK_MAIL_ACCOUNT, folderPath: 'Sent' }
+    })
+    renderChoose()
+    await openMailbox()
+
+    fireEvent.click(await screen.findByTestId('mailbox-folder-Sent'))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('mailbox-folder-Sent')).toHaveAttribute('aria-current', 'page')
+    )
+    expect(screen.getByTestId('mailbox-folder-INBOX')).not.toHaveAttribute('aria-current')
   })
 })
 
@@ -340,8 +439,7 @@ describe('ChooseScreen mailbox rows', () => {
     renderChoose()
     const row = await openRow('mailbox-row-m1')
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Altre azioni' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Salva sul computer' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Salva sul computer' }))
 
     expect(await screen.findByTestId('action-result')).toHaveTextContent('Salvato')
     expect(screen.queryByRole('region', { name: 'Aggiunti da te' })).not.toBeInTheDocument()

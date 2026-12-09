@@ -1,9 +1,12 @@
-import type { Dispatch } from 'react'
+import { useState, type Dispatch } from 'react'
 
+import { ConnectMailboxDialog } from '@renderer/components/mailbox/ConnectMailboxDialog'
+import { MailboxConnectCta } from '@renderer/components/mailbox/MailboxConnectCta'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
+import { useMailbox } from '@renderer/hooks/use-mailbox'
 import { isRecent } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 import type { AppAction } from '@renderer/state/app-state'
@@ -63,7 +66,10 @@ function ChoiceCard({
   )
 }
 
-function newEmailsNote(count: number): string | null {
+function emailNote(mailboxAddress: string | null, count: number): string | null {
+  if (mailboxAddress) {
+    return `Dalla casella ${mailboxAddress}`
+  }
   if (count === 0) {
     return null
   }
@@ -75,6 +81,10 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
   const drive = useDriveConnection()
   const recent = (folder.listing?.entries ?? []).filter((entry) => isRecent(entry.modifiedAt))
   const driveMissing = drive.status?.configured === false
+  const mailbox = useMailbox(false)
+  const [connecting, setConnecting] = useState(false)
+  const mailboxAddress = mailbox.status?.connected ? mailbox.status.account.address : null
+  const chooseEmail = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
 
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 px-7 pb-10">
@@ -84,6 +94,11 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
           Puoi sempre passare dall&apos;una all&apos;altra con i pulsanti in alto.
         </p>
       </div>
+      {mailbox.status?.connected === false && (
+        <div className="w-full max-w-[880px]">
+          <MailboxConnectCta testId="home-mailbox" large onConnect={() => setConnecting(true)} />
+        </div>
+      )}
       <div className="grid w-full max-w-[880px] grid-cols-2 gap-5">
         <ChoiceCard
           testId="home-email"
@@ -91,10 +106,10 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
           tone="bg-primary-container text-on-primary-container"
           title="Mettere un'email su Drive"
           text="Scegli un'email: la trasformo in documento e la metto nella cartella che vuoi."
-          note={newEmailsNote(recent.length)}
+          note={emailNote(mailboxAddress, recent.length)}
           action="Scegli l'email"
           primary
-          onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
+          onClick={chooseEmail}
         />
         <ChoiceCard
           testId="home-drive"
@@ -109,6 +124,14 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
           onClick={() => dispatch({ type: 'view-set', view: 'drive' })}
         />
       </div>
+      {connecting && (
+        <ConnectMailboxDialog
+          initialAccount={null}
+          connect={mailbox.connect}
+          onClose={() => setConnecting(false)}
+          onConnected={chooseEmail}
+        />
+      )}
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { EMPTY_FOLDER_LISTING, installMockApi } from '@renderer/test/mock-api'
+import { EMPTY_FOLDER_LISTING, installMockApi, MOCK_MAIL_ACCOUNT } from '@renderer/test/mock-api'
 
 import { HomeScreen } from './HomeScreen'
 
@@ -45,5 +45,48 @@ describe('HomeScreen', () => {
     render(<HomeScreen dispatch={vi.fn()} />)
 
     await waitFor(() => expect(screen.getByTestId('home-drive-go')).toBeDisabled())
+  })
+
+  it('puts connecting the mailbox first when none is connected', async () => {
+    installMockApi()
+    render(<HomeScreen dispatch={vi.fn()} />)
+
+    const cta = await screen.findByTestId('home-mailbox')
+    expect(cta).toHaveTextContent('Collega la tua casella email')
+
+    fireEvent.click(screen.getByTestId('home-mailbox-go'))
+
+    expect(await screen.findByTestId('connect-mailbox-dialog')).toBeInTheDocument()
+  })
+
+  it('opens the email list once the mailbox is connected from home', async () => {
+    const api = installMockApi()
+    const dispatch = vi.fn()
+    render(<HomeScreen dispatch={dispatch} />)
+    fireEvent.click(await screen.findByTestId('home-mailbox-go'))
+    await screen.findByTestId('connect-mailbox-dialog')
+
+    fireEvent.change(screen.getByTestId('mailbox-address'), {
+      target: { value: MOCK_MAIL_ACCOUNT.address }
+    })
+    fireEvent.change(screen.getByTestId('mailbox-password'), {
+      target: { value: 'Password-Casella-77' }
+    })
+    fireEvent.click(screen.getByTestId('mailbox-connect-submit'))
+
+    await waitFor(() =>
+      expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'choose' })
+    )
+    expect(api.connectMailbox).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the connected mailbox instead of the call to connect it', async () => {
+    installMockApi({
+      getMailboxStatus: vi.fn().mockResolvedValue({ connected: true, account: MOCK_MAIL_ACCOUNT })
+    })
+    render(<HomeScreen dispatch={vi.fn()} />)
+
+    expect(await screen.findByText(`Dalla casella ${MOCK_MAIL_ACCOUNT.address}`)).toBeVisible()
+    expect(screen.queryByTestId('home-mailbox')).not.toBeInTheDocument()
   })
 })

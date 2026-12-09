@@ -442,9 +442,20 @@ describe('ChooseScreen page', () => {
 describe('ChooseScreen more actions', () => {
   async function openMenuItem(rowId: string, item: string): Promise<void> {
     const row = await screen.findByTestId(rowId)
-    fireEvent.click(within(row).getByRole('button', { name: 'Altre azioni' }))
-    fireEvent.click(await screen.findByRole('button', { name: item }))
+    fireEvent.click(within(row).getByRole('button', { name: item }))
   }
+
+  it('shows save and send next to Metti su Drive, without a hidden menu', async () => {
+    setup()
+    renderChoose()
+
+    const row = await screen.findByTestId('email-row-fresh')
+
+    expect(within(row).getByRole('button', { name: 'Metti su Drive' })).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Salva sul computer' })).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Invia per email' })).toBeVisible()
+    expect(within(row).queryByRole('button', { name: 'Altre azioni' })).toBeNull()
+  })
 
   it('saves a listed email on the computer with the saved preferences', async () => {
     const api = setup()

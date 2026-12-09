@@ -8,7 +8,9 @@ import { EmailSources } from '@renderer/components/EmailSources'
 import { EmptyState, LoadingState } from '@renderer/components/EmailListStates'
 import { EmailColumnsSpacer, EmailRow, StatusRow } from '@renderer/components/EmailRow'
 import { MailboxBanner } from '@renderer/components/mailbox/MailboxBanner'
+import { MailboxConnectCta } from '@renderer/components/mailbox/MailboxConnectCta'
 import { MailboxDialogs } from '@renderer/components/mailbox/MailboxDialogs'
+import { MailboxFolderNav } from '@renderer/components/mailbox/MailboxFolderNav'
 import { MailboxList } from '@renderer/components/mailbox/MailboxList'
 import { MailboxSourceChip } from '@renderer/components/mailbox/MailboxSourceChip'
 import { UploadChoiceDialog } from '@renderer/components/UploadChoiceDialog'
@@ -223,6 +225,9 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         onShowFolder={source.showFolder}
         onChooseFolder={chooseFolder}
       />
+      {mailbox.status?.connected === false && (
+        <MailboxConnectCta testId="mailbox-connect-cta" onConnect={source.select} />
+      )}
       {rows.notice && (
         <Banner className="mb-3" variant={rows.notice.variant} data-testid={rows.notice.testId}>
           {rows.notice.message}
@@ -252,18 +257,30 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           {LIST_FAILED_MESSAGE}
         </Banner>
       )}
-      <div className="@container min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
-        {source.active ? (
-          <MailboxList
-            mailbox={mailbox}
-            query={query}
-            rows={rows}
-            added={addedSection}
-            hasAdded={addedFiles.length > 0}
+      <div className="flex min-h-0 flex-1 gap-3">
+        {source.active && source.account && (
+          <MailboxFolderNav
+            address={source.account.address}
+            currentPath={source.account.folderPath}
+            listFolders={mailbox.listFolders}
+            onSelectFolder={(folderPath) => void mailbox.selectFolder(folderPath)}
+            onRefresh={mailbox.refresh}
+            onDisconnect={source.askDisconnect}
           />
-        ) : (
-          renderFolderList()
         )}
+        <div className="@container min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
+          {source.active ? (
+            <MailboxList
+              mailbox={mailbox}
+              query={query}
+              rows={rows}
+              added={addedSection}
+              hasAdded={addedFiles.length > 0}
+            />
+          ) : (
+            renderFolderList()
+          )}
+        </div>
       </div>
       <DropArea
         onFilesDropped={(files) => void importFiles(files)}

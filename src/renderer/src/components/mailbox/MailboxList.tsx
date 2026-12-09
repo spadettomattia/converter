@@ -45,7 +45,7 @@ function MailboxEmptyState(): React.JSX.Element {
       <Icon name="inbox" size={48} className="text-on-surface-variant" />
       <p className="text-lg font-medium">Non ci sono email in questa cartella</p>
       <p className="max-w-[460px] text-sm leading-relaxed text-on-surface-variant">
-        Scegli un&apos;altra cartella dal menu accanto a <b>Casella email</b>.
+        Scegli un&apos;altra cartella nella colonna a sinistra.
       </p>
     </div>
   )

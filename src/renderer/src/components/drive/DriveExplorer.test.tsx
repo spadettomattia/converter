@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import type { DriveExplorerControl, ExplorerFolder } from '@renderer/hooks/use-drive-explorer'
-import { installMockApi } from '@renderer/test/mock-api'
+import { installMockApi, MOCK_DRIVE_FOLDER } from '@renderer/test/mock-api'
 
 const CONDOMINIO: ExplorerFolder = {
   id: 'folder-condominio',
@@ -74,6 +74,46 @@ describe('DriveExplorer', () => {
     fireEvent.click(within(screen.getByTestId('explorer-breadcrumb')).getByRole('button'))
 
     expect(goTo.mock.calls).toEqual([[0], [0]])
+  })
+
+  it('keeps the Drive picker at the bottom, outside the scrolling list', () => {
+    installMockApi()
+    renderExplorer({
+      ...control([]),
+      content: { status: 'root', mine: [MOCK_DRIVE_FOLDER], shared: [] }
+    })
+
+    const list = screen.getByTestId('explorer-root-list')
+    expect(within(list).getByText(MOCK_DRIVE_FOLDER.name)).toBeInTheDocument()
+    expect(list).not.toContainElement(screen.getByTestId('explorer-pick'))
+  })
+
+  it('names the sharing column of the list', () => {
+    renderExplorer(control([CONDOMINIO]))
+
+    expect(screen.getByTestId('data-list-columns')).toHaveTextContent('Chi può vederlo')
+  })
+
+  it('adds a folder from the last row of a folder the user can write to', () => {
+    const onCreateFolder = vi.fn()
+    render(
+      <DriveExplorer
+        control={control([CONDOMINIO])}
+        onPickFromDrive={vi.fn()}
+        onCreateFolder={onCreateFolder}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('explorer-new-folder'))
+
+    expect(onCreateFolder).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no new folder row in a read-only folder', () => {
+    renderExplorer(control([{ ...CONDOMINIO, canAddChildren: false }]))
+
+    expect(screen.getByTestId('explorer-empty-folder')).toBeInTheDocument()
+    expect(screen.queryByTestId('explorer-new-folder')).not.toBeInTheDocument()
   })
 
   it('still opens the folder on the Drive website', () => {

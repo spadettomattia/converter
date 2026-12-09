@@ -40,7 +40,7 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
 
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col px-7 pt-1 pb-4">
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-4">
         <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
           Modifica «{subject}»
         </h2>

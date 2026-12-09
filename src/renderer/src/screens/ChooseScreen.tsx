@@ -3,11 +3,12 @@ import { useMemo, useState, type Dispatch } from 'react'
 import type { EmlFolderEntry, EmlFolderListing } from '@shared/ipc'
 
 import { DropArea } from '@renderer/components/DropArea'
-import { EmptyState, GroupTitle, LoadingState } from '@renderer/components/EmailListStates'
-import { EmailRow, StatusRow } from '@renderer/components/EmailRow'
+import { EmptyState, LoadingState } from '@renderer/components/EmailListStates'
+import { EmailColumnsSpacer, EmailRow, StatusRow } from '@renderer/components/EmailRow'
 import { UploadChoiceDialog } from '@renderer/components/UploadChoiceDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { Chip } from '@renderer/components/ui/chip'
+import { DataListColumns, DataListGroupTitle } from '@renderer/components/ui/data-list'
 import { SearchField } from '@renderer/components/ui/search-field'
 import { useEmailRowActions, type EmailTarget } from '@renderer/hooks/use-email-row-actions'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
@@ -144,6 +145,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           status={file.status}
           name={file.name}
           message={loading ? 'Lettura in corso…' : FAILURE_MESSAGES[file.reason]}
+          removeSlot
           onRemove={loading ? undefined : () => removeAdded(file)}
         />
       )
@@ -161,6 +163,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         primary={index === 0}
         busy={rows.busyKey === file.key}
         disabled={busy}
+        removeSlot
         onRemove={() => removeAdded(file)}
         {...targetHandlers({ kind: 'added', file })}
       />
@@ -181,13 +184,14 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         primary={addedFiles.length === 0 && index === 0}
         busy={rows.busyKey === entry.id}
         disabled={busy}
+        removeSlot={addedFiles.length > 0}
         {...targetHandlers({ kind: 'listed', entry })}
       />
     )
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col px-7 pt-1">
+    <main className="flex min-h-0 flex-1 flex-col px-7 pt-5">
       <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
         Quale email vuoi mettere su Drive?
       </h2>
@@ -222,22 +226,25 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           {LIST_FAILED_MESSAGE}
         </Banner>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg bg-surface-container-low p-2">
+      <div className="@container min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
+        {(addedFiles.length > 0 || entries.length > 0) && (
+          <DataListColumns
+            name="Email"
+            detail="Ricevuta"
+            actions={<EmailColumnsSpacer removeSlot={addedFiles.length > 0} />}
+          />
+        )}
         {folder.loading && listing === null && <LoadingState />}
         {addedFiles.length > 0 && (
           <section aria-label="Aggiunti da te">
-            <GroupTitle>Aggiunti da te</GroupTitle>
-            <ul data-testid="added-list" className="divide-y divide-outline-variant/40">
-              {addedFiles.map(renderAdded)}
-            </ul>
+            <DataListGroupTitle>Aggiunti da te</DataListGroupTitle>
+            <ul data-testid="added-list">{addedFiles.map(renderAdded)}</ul>
           </section>
         )}
         {entries.length > 0 && (
           <section aria-label="Email scaricate">
-            {addedFiles.length > 0 && <GroupTitle>Nella cartella</GroupTitle>}
-            <ul data-testid="email-list" className="divide-y divide-outline-variant/40">
-              {entries.map(renderEntry)}
-            </ul>
+            {addedFiles.length > 0 && <DataListGroupTitle>Nella cartella</DataListGroupTitle>}
+            <ul data-testid="email-list">{entries.map(renderEntry)}</ul>
           </section>
         )}
         {showNoMatch && (

@@ -31,20 +31,9 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
   const drive = useDrivePanel(state.driveStart, accessKey)
   const { control, access } = drive
   const { current } = control
-  const canCreate = current === null || current.canAddChildren
 
   const actions = (
     <>
-      {canCreate && (
-        <Button
-          variant="tonal"
-          data-testid="drive-new-folder"
-          onClick={() => setDialog({ kind: 'new-folder' })}
-        >
-          <Icon name="create_new_folder" size={20} />
-          Nuova cartella
-        </Button>
-      )}
       {current && access.canShare && (
         <Button
           data-testid="drive-share"
@@ -63,7 +52,7 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
   )
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-4 px-7 pb-6">
+    <main className="flex min-h-0 flex-1 flex-col gap-4 px-7 pt-5 pb-6">
       <div>
         <h2 className="text-[26px] font-semibold">I tuoi documenti su Drive</h2>
         <p className="mt-1 text-[15px] text-on-surface-variant">

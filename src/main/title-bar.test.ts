@@ -5,17 +5,17 @@ import { describe, expect, it, type Mock, vi } from 'vitest'
 import { syncTitleBarWithTheme, TITLE_BAR_HEIGHT, titleBarOverlayFor } from './title-bar'
 
 describe('titleBarOverlayFor', () => {
-  it('uses the light surface colors of the app theme', () => {
+  it('uses the light header colors of the app theme', () => {
     expect(titleBarOverlayFor(false)).toEqual({
-      color: '#f9f9ff',
+      color: '#ededf4',
       symbolColor: '#44474e',
       height: TITLE_BAR_HEIGHT
     })
   })
 
-  it('uses the dark surface colors of the app theme', () => {
+  it('uses the dark header colors of the app theme', () => {
     expect(titleBarOverlayFor(true)).toEqual({
-      color: '#111318',
+      color: '#1d2024',
       symbolColor: '#c4c6d0',
       height: TITLE_BAR_HEIGHT
     })

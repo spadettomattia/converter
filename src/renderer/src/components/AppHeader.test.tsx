@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { AppHeader } from './AppHeader'
 
@@ -23,11 +23,19 @@ describe('AppHeader', () => {
     expect(onNavigate.mock.calls).toEqual([['drive'], ['home']])
   })
 
-  it('shows each section as a large tab with what it is for', () => {
+  it('shows the sections as tabs in the app bar, not as page content', () => {
     render(<AppHeader view="drive" onNavigate={vi.fn()} />)
 
-    expect(screen.getByTestId('nav-email')).toHaveTextContent('Converti e carica le email')
-    expect(screen.getByTestId('nav-drive')).toHaveTextContent('Cartelle, file e condivisioni')
+    const tabs = screen.getByRole('navigation', { name: 'Sezioni' })
+    expect(screen.getByRole('banner')).toContainElement(tabs)
+    expect(screen.getByTestId('nav-drive')).toHaveTextContent(/^add_to_driveGoogle Drive$/)
     expect(screen.getByTestId('nav-drive')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('draws the active indicator only under the current section', () => {
+    render(<AppHeader view="email" onNavigate={vi.fn()} />)
+
+    expect(within(screen.getByTestId('nav-email')).getByTestId('nav-indicator')).toBeVisible()
+    expect(within(screen.getByTestId('nav-drive')).queryByTestId('nav-indicator')).toBeNull()
   })
 })

@@ -4,8 +4,8 @@ export const TITLE_BAR_HEIGHT = 32
 
 type ThemeColors = { readonly surface: string; readonly onSurfaceVariant: string }
 
-const LIGHT_COLORS: ThemeColors = { surface: '#f9f9ff', onSurfaceVariant: '#44474e' }
-const DARK_COLORS: ThemeColors = { surface: '#111318', onSurfaceVariant: '#c4c6d0' }
+const LIGHT_COLORS: ThemeColors = { surface: '#ededf4', onSurfaceVariant: '#44474e' }
+const DARK_COLORS: ThemeColors = { surface: '#1d2024', onSurfaceVariant: '#c4c6d0' }
 
 type ThemeSource = {
   readonly shouldUseDarkColors: boolean

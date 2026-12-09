@@ -3,9 +3,15 @@ import type { ReactNode } from 'react'
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
 import { DriveExplorerHeader } from '@renderer/components/drive/DriveExplorerHeader'
-import { FileRow, FolderRow, RowActionsSpacer } from '@renderer/components/drive/DriveExplorerRows'
+import {
+  FileRow,
+  FolderRow,
+  NewFolderRow,
+  RowActionsSpacer
+} from '@renderer/components/drive/DriveExplorerRows'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
+import { DataListColumns, DataListGroupTitle } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
 import {
   toExplorerFolder,
@@ -31,12 +37,16 @@ function openFile(file: DriveFileItem): void {
   void window.api.openDriveFile({ fileId: file.id }).catch(() => undefined)
 }
 
-function GroupTitle({ icon, children }: { icon: string; children: string }): React.JSX.Element {
+function Columns({
+  onShareItem,
+  onTrashItem
+}: Pick<DriveExplorerProps, 'onShareItem' | 'onTrashItem'>): React.JSX.Element {
   return (
-    <h3 className="flex items-center gap-2 px-3 pt-3 pb-1 text-[13px] font-semibold text-on-surface-variant">
-      <Icon name={icon} size={18} />
-      {children}
-    </h3>
+    <DataListColumns
+      name="Nome"
+      detail="Chi può vederlo"
+      actions={<RowActionsSpacer share={Boolean(onShareItem)} trash={Boolean(onTrashItem)} />}
+    />
   )
 }
 
@@ -63,7 +73,12 @@ function EmptyRoot({ onPickFromDrive, onCreateFolder }: ContentProps): React.JSX
           <Icon name="add_link" size={20} />
           Aggiungi una cartella da Drive
         </Button>
-        <Button variant="outlined" size="lg" onClick={onCreateFolder}>
+        <Button
+          variant="outlined"
+          size="lg"
+          data-testid="explorer-new-folder"
+          onClick={onCreateFolder}
+        >
           <Icon name="create_new_folder" size={20} />
           Crea una cartella nuova
         </Button>
@@ -80,7 +95,7 @@ function EmptyRoot({ onPickFromDrive, onCreateFolder }: ContentProps): React.JSX
 }
 
 function RootContent(props: ContentProps): React.JSX.Element {
-  const { content, control, onPickFromDrive, onShareItem, onTrashItem } = props
+  const { content, control, onPickFromDrive, onCreateFolder, onShareItem, onTrashItem } = props
   if (content.status !== 'root') {
     return <></>
   }
@@ -89,11 +104,12 @@ function RootContent(props: ContentProps): React.JSX.Element {
   }
   const open = (folder: DriveFolder): void => control.openFolder(toExplorerFolder(folder))
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      {content.mine.length > 0 && (
+    <>
+      <div data-testid="explorer-root-list" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <Columns {...{ onShareItem, onTrashItem }} />
         <section aria-label="Il mio Drive">
-          <GroupTitle icon="person">Il mio Drive</GroupTitle>
-          <ul className="divide-y divide-outline-variant/40">
+          <DataListGroupTitle>Il mio Drive</DataListGroupTitle>
+          <ul>
             {content.mine.map((folder) => (
               <FolderRow
                 key={folder.id}
@@ -103,35 +119,38 @@ function RootContent(props: ContentProps): React.JSX.Element {
                 onTrash={onTrashItem}
               />
             ))}
+            <NewFolderRow onCreate={onCreateFolder} />
           </ul>
         </section>
-      )}
-      {content.shared.length > 0 && (
-        <section aria-label="Condivisi con me">
-          <GroupTitle icon="folder_shared">Condivisi con me</GroupTitle>
-          <ul className="divide-y divide-outline-variant/40">
-            {content.shared.map((folder) => (
-              <FolderRow
-                key={folder.id}
-                folder={folder}
-                onOpen={open}
-                onShare={onShareItem}
-                onTrash={onTrashItem}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-      <button
-        type="button"
-        data-testid="explorer-pick"
-        onClick={onPickFromDrive}
-        className="state-layer mt-2 flex w-full cursor-pointer items-center gap-3 rounded-md border-2 border-dashed border-outline-variant p-3 text-left text-[14px] font-medium text-primary"
-      >
-        <Icon name="add_link" size={22} />
-        Non vedi una cartella? Aggiungila da Google Drive (serve una volta sola)
-      </button>
-    </div>
+        {content.shared.length > 0 && (
+          <section aria-label="Condivisi con me">
+            <DataListGroupTitle>Condivisi con me</DataListGroupTitle>
+            <ul>
+              {content.shared.map((folder) => (
+                <FolderRow
+                  key={folder.id}
+                  folder={folder}
+                  onOpen={open}
+                  onShare={onShareItem}
+                  onTrash={onTrashItem}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <div className="shrink-0 p-3">
+        <button
+          type="button"
+          data-testid="explorer-pick"
+          onClick={onPickFromDrive}
+          className="state-layer flex w-full cursor-pointer items-center gap-3 rounded-md border-2 border-dashed border-outline-variant p-3 text-left text-sm font-medium text-primary"
+        >
+          <Icon name="add_link" size={22} />
+          Non vedi una cartella? Aggiungila da Google Drive (serve una volta sola)
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -139,6 +158,7 @@ function FolderContent({
   content,
   control,
   highlightedFileId,
+  onCreateFolder,
   onShareItem,
   onTrashItem
 }: ContentProps): React.JSX.Element {
@@ -146,24 +166,20 @@ function FolderContent({
     return <></>
   }
   const empty = content.folders.length === 0 && content.files.length === 0
+  const canCreate = control.current?.canAddChildren === true
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <div className="flex border-b border-outline-variant text-xs font-semibold text-on-surface-variant">
-        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_150px] gap-3 px-3 py-2">
-          <span>Nome</span>
-          <span>Ultima modifica</span>
-        </div>
-        <RowActionsSpacer share={Boolean(onShareItem)} trash={Boolean(onTrashItem)} />
-      </div>
-      {empty ? (
+      <Columns {...{ onShareItem, onTrashItem }} />
+      {empty && (
         <p
           data-testid="explorer-empty-folder"
           className="px-4 py-10 text-center text-sm text-on-surface-variant"
         >
           Questa cartella è vuota.
         </p>
-      ) : (
-        <ul className="divide-y divide-outline-variant/40">
+      )}
+      {(!empty || canCreate) && (
+        <ul>
           {content.folders.map((folder) => (
             <FolderRow
               key={folder.id}
@@ -183,6 +199,7 @@ function FolderContent({
               onTrash={onTrashItem}
             />
           ))}
+          {canCreate && <NewFolderRow onCreate={onCreateFolder} />}
         </ul>
       )}
     </div>
@@ -197,7 +214,7 @@ export function DriveExplorer(props: DriveExplorerProps): React.JSX.Element {
     <section
       aria-label="Google Drive"
       data-testid="drive-explorer"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface-container-low"
+      className="@container flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface-container-low"
     >
       <DriveExplorerHeader control={control} actions={actions} accessLine={accessLine} />
       {content.status === 'loading' && (

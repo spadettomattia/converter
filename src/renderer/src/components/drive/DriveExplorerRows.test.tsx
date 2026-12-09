@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
-import { FileRow, FolderRow } from '@renderer/components/drive/DriveExplorerRows'
+import { FileRow, FolderRow, NewFolderRow } from '@renderer/components/drive/DriveExplorerRows'
 import { MOCK_ACCESS, MOCK_DRIVE_FOLDER } from '@renderer/test/mock-api'
 
 const SHARED_FOLDER: DriveFolder = {
@@ -24,6 +24,22 @@ function renderInList(row: React.JSX.Element): void {
 }
 
 describe('FolderRow', () => {
+  it('shows who sees the folder in its own column instead of the last change', () => {
+    renderInList(
+      <FolderRow
+        folder={{ ...SHARED_FOLDER, modifiedTime: '2026-12-05T10:00:00Z' }}
+        onOpen={vi.fn()}
+      />
+    )
+
+    expect(screen.getByTestId(`explorer-access-${SHARED_FOLDER.id}`)).toHaveTextContent(
+      'Anche Mario Rossi'
+    )
+    expect(screen.getByTestId(`explorer-folder-${SHARED_FOLDER.id}`)).not.toHaveTextContent(
+      /Modificata/
+    )
+  })
+
   it('tells who sees the folder', () => {
     renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={vi.fn()} />)
 
@@ -49,13 +65,14 @@ describe('FolderRow', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('opens the folder from its explicit Apri button', () => {
+  it('opens the folder by clicking the row, without a separate Apri button', () => {
     const onOpen = vi.fn()
     renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={onOpen} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apri «Archivio»' }))
+    fireEvent.click(screen.getByTestId(`explorer-folder-${SHARED_FOLDER.id}`))
 
     expect(onOpen).toHaveBeenCalledWith(SHARED_FOLDER)
+    expect(screen.queryByRole('button', { name: 'Apri «Archivio»' })).not.toBeInTheDocument()
   })
 
   it('shows no actions when Drive does not allow them', () => {
@@ -85,5 +102,16 @@ describe('FileRow', () => {
 
     expect(onShare).toHaveBeenCalledWith({ id: FILE.id, name: FILE.name, isFolder: false })
     expect(screen.queryByRole('button', { name: /Elimina/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('NewFolderRow', () => {
+  it('reads as an action that adds a folder here', () => {
+    const onCreate = vi.fn()
+    renderInList(<NewFolderRow onCreate={onCreate} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi una nuova cartella' }))
+
+    expect(onCreate).toHaveBeenCalledTimes(1)
   })
 })

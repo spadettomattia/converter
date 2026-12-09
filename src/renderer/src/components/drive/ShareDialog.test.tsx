@@ -70,12 +70,25 @@ function setup(result: DriveSharingResult = folderSharing()): Setup {
   return { api, onClose, onChanged }
 }
 
+const SEPARATOR_KEYS: ReadonlyArray<string> = ['{Enter}', ',', ' ']
+
+async function typeAddresses(
+  user: ReturnType<typeof userEvent.setup>,
+  input: HTMLElement,
+  text: string
+): Promise<void> {
+  await user.click(input)
+  for (const part of text.split(/(\{Enter\}|,| )/).filter(Boolean)) {
+    await (SEPARATOR_KEYS.includes(part) ? user.keyboard(part) : user.paste(part))
+  }
+}
+
 async function addPeople(
   user: ReturnType<typeof userEvent.setup>,
   text: string
 ): Promise<HTMLElement> {
   const input = await screen.findByTestId('share-invite-input')
-  await user.type(input, text)
+  await typeAddresses(user, input, text)
   return input
 }
 
@@ -101,7 +114,7 @@ describe('ShareDialog', () => {
     setup()
 
     const input = await addPeople(user, 'laura@example.com{Enter}giorgio@studio.it,')
-    await user.type(input, 'luca@example.org ')
+    await typeAddresses(user, input, 'luca@example.org ')
 
     expect(screen.getAllByTestId('share-chip').map((chip) => chip.textContent)).toEqual([
       'laura@example.com',

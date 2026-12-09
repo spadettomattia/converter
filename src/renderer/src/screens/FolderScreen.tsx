@@ -28,21 +28,6 @@ type FolderScreenProps = {
 
 type FolderStepProps = FolderScreenProps & { file: ReadyFile }
 
-function NewFolderButton({
-  disabled,
-  onClick
-}: {
-  disabled: boolean
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <Button variant="outlined" data-testid="folder-new" disabled={disabled} onClick={onClick}>
-      <Icon name="create_new_folder" size={20} />
-      Nuova cartella
-    </Button>
-  )
-}
-
 function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Element {
   const drive = useDrivePanel()
   const { control, access } = drive
@@ -55,7 +40,7 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
 
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col px-7 pt-1 pb-3">
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-3">
         <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
           Dove lo metto su Drive?
         </h2>
@@ -87,12 +72,6 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
               <DriveExplorer
                 control={control}
                 accessLine={access.sentence}
-                actions={
-                  <NewFolderButton
-                    disabled={current !== null && !current.canAddChildren}
-                    onClick={() => setCreating(true)}
-                  />
-                }
                 onPickFromDrive={() => void drive.pickFromDrive()}
                 onCreateFolder={() => setCreating(true)}
               />

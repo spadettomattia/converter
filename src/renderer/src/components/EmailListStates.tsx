@@ -34,11 +34,3 @@ export function LoadingState(): React.JSX.Element {
     </div>
   )
 }
-
-export function GroupTitle({ children }: { children: string }): React.JSX.Element {
-  return (
-    <h3 className="px-[18px] pt-2 pb-1 text-[13px] font-semibold text-on-surface-variant">
-      {children}
-    </h3>
-  )
-}

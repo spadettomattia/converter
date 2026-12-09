@@ -74,7 +74,7 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
   const failed = uploaded.attachments.failed
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pt-1 pb-6">
+    <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pt-5 pb-6">
       <div className="mt-8 flex flex-col items-center gap-4 text-center">
         <span className="flex size-20 items-center justify-center rounded-full bg-success-container text-success">
           <Icon name="check" size={48} filled />

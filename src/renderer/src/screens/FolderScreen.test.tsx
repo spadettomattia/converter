@@ -219,7 +219,7 @@ describe('FolderScreen folders', () => {
     renderFolder()
     await openFolder('mine-1')
 
-    await user.click(await screen.findByRole('button', { name: /Nuova cartella/ }))
+    await user.click(await screen.findByTestId('explorer-new-folder'))
     await user.type(await screen.findByTestId('new-folder-name'), 'Nuova{Enter}')
 
     expect(api.createDriveFolder).toHaveBeenCalledWith({ parentId: 'mine-1', name: 'Nuova' })

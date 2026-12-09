@@ -53,7 +53,7 @@ describe('DriveScreen', () => {
     const api = installMockApi({ getDriveStatus: vi.fn().mockResolvedValue(CONNECTED) })
     renderScreen()
 
-    fireEvent.click(await screen.findByTestId('drive-new-folder'))
+    fireEvent.click(await screen.findByTestId('explorer-new-folder'))
     fireEvent.change(screen.getByTestId('new-folder-name'), { target: { value: 'Nuova' } })
     fireEvent.click(screen.getByTestId('new-folder-create'))
 

@@ -81,7 +81,7 @@ export function DriveExplorerHeader({
 }: DriveExplorerHeaderProps): React.JSX.Element {
   const { current } = control
   return (
-    <div className="border-b border-outline-variant px-4 pt-3 pb-2.5">
+    <div className="px-4 pt-3 pb-2.5">
       <div data-testid="explorer-header" className="flex min-h-12 items-center gap-3">
         <BackButton control={control} />
         <div className="min-w-0 flex-1">

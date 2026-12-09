@@ -15,11 +15,11 @@ function removeControlCharacters(value: string): string {
     .join('')
 }
 
-export function safeFileName(subject: string): string {
+export function safeFileName(subject: string, fallback: string = FALLBACK_FILE_NAME): string {
   const cleaned = removeControlCharacters(subject)
     .replace(FORBIDDEN_CHARACTERS, '')
     .replace(EDGE_DOTS_AND_SPACES, '')
     .slice(0, MAX_FILE_NAME_LENGTH)
     .replace(EDGE_DOTS_AND_SPACES, '')
-  return cleaned === '' || RESERVED_DEVICE_NAME.test(cleaned) ? FALLBACK_FILE_NAME : cleaned
+  return cleaned === '' || RESERVED_DEVICE_NAME.test(cleaned) ? fallback : cleaned
 }

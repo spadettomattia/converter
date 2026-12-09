@@ -13,13 +13,15 @@ type EmailRowMenuProps = {
 type MenuEntryProps = {
   icon: string
   label: string
+  testId?: string
   onSelect: () => void
 }
 
-function MenuEntry({ icon, label, onSelect }: MenuEntryProps): React.JSX.Element {
+export function MenuEntry({ icon, label, testId, onSelect }: MenuEntryProps): React.JSX.Element {
   return (
     <button
       type="button"
+      data-testid={testId}
       className="state-layer flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
       onClick={onSelect}
     >

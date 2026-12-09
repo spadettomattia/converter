@@ -5,7 +5,8 @@ export const FAILURE_MESSAGES: Readonly<Record<EmlFailureReason, string>> = {
   empty: 'Il file è vuoto.',
   'too-large': 'Il file supera i 50 MB.',
   parse: 'Impossibile leggere questa email.',
-  invalid: 'File non valido.'
+  invalid: 'File non valido.',
+  unavailable: "Non riesco a scaricare l'email dalla casella. Riprova."
 }
 
 export const DOC_UNAVAILABLE_MESSAGE =

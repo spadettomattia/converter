@@ -20,7 +20,7 @@ function failure(name: string, size: number, reason: EmlFailureReason): EmlParse
   return { name, size, ok: false, reason }
 }
 
-async function processEntry(
+export async function processEmlBytes(
   name: string,
   data: Uint8Array,
   store: EmailStore
@@ -70,7 +70,7 @@ export async function handleParseRequest(
     const file = emlFileEntrySchema.safeParse(entry)
     results.push(
       file.success
-        ? await processEntry(file.data.name, file.data.data, store)
+        ? await processEmlBytes(file.data.name, file.data.data, store)
         : failure(entryName(entry), 0, 'invalid')
     )
   }
@@ -90,7 +90,7 @@ async function processPath(
     return failure(name, 0, extension.reason)
   }
   const read = await readEmlFile(emlReadFs, path, expected)
-  return read.ok ? processEntry(name, read.bytes, store) : failure(name, 0, read.reason)
+  return read.ok ? processEmlBytes(name, read.bytes, store) : failure(name, 0, read.reason)
 }
 
 export function handleListedEntry(

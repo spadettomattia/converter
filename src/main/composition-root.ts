@@ -34,13 +34,25 @@ import {
   createEmlFolderService,
   type EmlFolderService
 } from './services/eml-folder/eml-folder-service'
+import { createAtomicTextFile } from './services/google/atomic-text-file'
+import { createEntryIdDeriver } from './services/mailbox/entry-id'
+import { createImapFlowClient } from './services/mailbox/imap-client'
+import { createImapSession, IMAP_IDLE_TIMEOUT_MS } from './services/mailbox/imap-session'
+import {
+  createMailAccountStore,
+  MAX_MAIL_ACCOUNT_FILE_BYTES
+} from './services/mailbox/mail-account-store'
+import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
 const LEGACY_FOLDER_FILE_NAME = 'drive-folder.json'
 const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
 const UPLOAD_HISTORY_FILE_NAME = 'drive-history.json'
+const MAIL_ACCOUNT_FILE_NAME = 'mail-account.json'
+const MAIL_PASSWORD_FILE_NAME = 'mail-password.bin'
 const STATE_BYTES = 32
+const ENTRY_ID_SECRET_BYTES = 32
 
 const logError = (label: string) => (error: unknown) => logSafeError(label, error)
 
@@ -153,5 +165,38 @@ export function createAppEmlFolderService(): EmlFolderService {
     listFolder: (folder) => listEmlFiles(listingDeps, folder),
     folderName: basename,
     newId: randomUUID
+  })
+}
+
+export function createAppMailboxService(): MailboxService {
+  const logMailboxError = logError('Mailbox failed')
+  const accounts = createMailAccountStore({
+    file: createAtomicTextFile({
+      ...userDataTextFile(MAIL_ACCOUNT_FILE_NAME, 'Mailbox account store failed'),
+      maxBytes: MAX_MAIL_ACCOUNT_FILE_BYTES
+    }),
+    passwords: createTokenStore({
+      filePath: join(app.getPath('userData'), MAIL_PASSWORD_FILE_NAME),
+      safeStorage,
+      fs: { readFile, writeFile, rm: (path) => rm(path, { force: true }) },
+      logError: logError('Mailbox password store failed')
+    }),
+    isEncryptionAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+    logError: logError('Mailbox password store failed')
+  })
+  const session = createImapSession({
+    createClient: createImapFlowClient,
+    idleTimeoutMs: IMAP_IDLE_TIMEOUT_MS,
+    timers: {
+      set: (callback, delayMs) => setTimeout(callback, delayMs).unref(),
+      clear: (handle) => clearTimeout(handle as NodeJS.Timeout)
+    },
+    logError: logMailboxError
+  })
+  return createMailboxService({
+    accounts,
+    session,
+    entryId: createEntryIdDeriver(randomBytes(ENTRY_ID_SECRET_BYTES)),
+    logError: logMailboxError
   })
 }

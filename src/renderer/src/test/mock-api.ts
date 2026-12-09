@@ -7,6 +7,7 @@ import type {
   EmlFolderListing,
   EmlParseResult
 } from '@shared/ipc'
+import type { MailAccountSummary, MailboxEntry, MailboxListing } from '@shared/mailbox'
 
 export type MockApi = {
   [Key in keyof RendererApi]: ReturnType<typeof vi.fn<RendererApi[Key]>>
@@ -52,6 +53,31 @@ export const EMPTY_FOLDER_LISTING: EmlFolderListing = {
   folderLabel: 'Download',
   isDownloads: true,
   entries: []
+}
+
+export const MOCK_MAIL_ACCOUNT: MailAccountSummary = {
+  address: 'segnalazioni@guardieperlambiente.it',
+  server: { host: 'imaps.aruba.it', port: 993, security: 'tls' },
+  folderPath: 'INBOX',
+  passwordRemembered: true
+}
+
+export const EMPTY_MAILBOX_LISTING: MailboxListing = {
+  folderPath: 'INBOX',
+  folderName: 'INBOX',
+  total: 0,
+  entries: []
+}
+
+export function mailboxEntry(overrides: Partial<MailboxEntry> & { id: string }): MailboxEntry {
+  return {
+    subject: `Messaggio ${overrides.id}`,
+    from: { name: 'Lucia Verdi', address: 'lucia@example.com' },
+    date: '2026-12-05T09:00:00.000Z',
+    size: 52 * 1024,
+    seen: true,
+    ...overrides
+  }
 }
 
 export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
@@ -121,7 +147,26 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .fn<RendererApi['getUpdateState']>()
       .mockResolvedValue({ readyVersion: null }),
     installUpdate: vi.fn<RendererApi['installUpdate']>().mockResolvedValue(undefined),
-    onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined)
+    onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined),
+    getMailboxStatus: vi
+      .fn<RendererApi['getMailboxStatus']>()
+      .mockResolvedValue({ connected: false }),
+    connectMailbox: vi
+      .fn<RendererApi['connectMailbox']>()
+      .mockResolvedValue({ ok: true, account: MOCK_MAIL_ACCOUNT }),
+    disconnectMailbox: vi.fn<RendererApi['disconnectMailbox']>().mockResolvedValue(undefined),
+    listMailboxFolders: vi
+      .fn<RendererApi['listMailboxFolders']>()
+      .mockResolvedValue({ ok: true, folders: [] }),
+    selectMailboxFolder: vi
+      .fn<RendererApi['selectMailboxFolder']>()
+      .mockResolvedValue({ ok: true, account: MOCK_MAIL_ACCOUNT }),
+    listMailbox: vi
+      .fn<RendererApi['listMailbox']>()
+      .mockResolvedValue({ ok: true, listing: EMPTY_MAILBOX_LISTING }),
+    openMailboxMessage: vi
+      .fn<RendererApi['openMailboxMessage']>()
+      .mockResolvedValue({ name: '', size: 0, ok: false, reason: 'invalid' })
   }
   Object.assign(api, overrides)
   window.api = api

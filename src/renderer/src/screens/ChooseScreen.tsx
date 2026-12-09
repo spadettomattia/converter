@@ -1,18 +1,23 @@
 import { useMemo, useState, type Dispatch } from 'react'
 
-import type { EmlFolderEntry, EmlFolderListing } from '@shared/ipc'
+import type { EmlFolderEntry } from '@shared/ipc'
+import { INBOX_PATH } from '@shared/mailbox'
 
 import { DropArea } from '@renderer/components/DropArea'
+import { EmailSources } from '@renderer/components/EmailSources'
 import { EmptyState, LoadingState } from '@renderer/components/EmailListStates'
 import { EmailColumnsSpacer, EmailRow, StatusRow } from '@renderer/components/EmailRow'
+import { MailboxBanner } from '@renderer/components/mailbox/MailboxBanner'
+import { MailboxDialogs } from '@renderer/components/mailbox/MailboxDialogs'
+import { MailboxList } from '@renderer/components/mailbox/MailboxList'
+import { MailboxSourceChip } from '@renderer/components/mailbox/MailboxSourceChip'
 import { UploadChoiceDialog } from '@renderer/components/UploadChoiceDialog'
 import { Banner } from '@renderer/components/ui/banner'
-import { Chip } from '@renderer/components/ui/chip'
 import { DataListColumns, DataListGroupTitle } from '@renderer/components/ui/data-list'
-import { SearchField } from '@renderer/components/ui/search-field'
-import { useEmailRowActions, type EmailTarget } from '@renderer/hooks/use-email-row-actions'
+import { useEmailRowActions } from '@renderer/hooks/use-email-row-actions'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
 import { useEmlImport } from '@renderer/hooks/use-eml-import'
+import { useMailboxSource, type MailboxSource } from '@renderer/hooks/use-mailbox-source'
 import { FAILURE_MESSAGES } from '@renderer/lib/failure-messages'
 import {
   formatKilobytes,
@@ -21,6 +26,7 @@ import {
   formatSenderName,
   isRecent
 } from '@renderer/lib/format'
+import { mailboxFolderLabel } from '@renderer/lib/mailbox-messages'
 import {
   isReady,
   type AppAction,
@@ -45,47 +51,22 @@ function matchesQuery(entry: EmlFolderEntry, query: string): boolean {
   )
 }
 
-type SourcesProps = {
-  listing: EmlFolderListing | null
-  query: string
-  onQueryChange: (query: string) => void
-  onDownloads: () => void
-  onChooseFolder: () => void
-}
-
-function Sources({
-  listing,
-  query,
-  onQueryChange,
-  onDownloads,
-  onChooseFolder
-}: SourcesProps): React.JSX.Element {
+function Subtitle({ source }: { source: MailboxSource }): React.JSX.Element {
+  const { account } = source
+  const folderPath = account?.folderPath ?? INBOX_PATH
+  const folderName = source.mailbox.listing?.folderName ?? folderPath
   return (
-    <div className="mt-5 mb-3.5 flex items-center gap-3">
-      <Chip
-        icon="download"
-        selected={listing?.isDownloads ?? true}
-        data-testid="chip-downloads"
-        onClick={onDownloads}
-      >
-        Cartella Download
-      </Chip>
-      {listing && !listing.isDownloads && (
-        <Chip selected data-testid="chip-custom-folder">
-          {listing.folderLabel}
-        </Chip>
-      )}
-      <Chip icon="folder_open" data-testid="chip-choose-folder" onClick={onChooseFolder}>
-        Scegli un&apos;altra cartella…
-      </Chip>
-      <SearchField
-        containerClassName="ml-auto w-[340px]"
-        aria-label="Cerca per oggetto o mittente"
-        placeholder="Cerca per oggetto o mittente"
-        value={query}
-        onChange={(event) => onQueryChange(event.target.value)}
-      />
-    </div>
+    <p data-testid="choose-subtitle" className="mt-1.5 text-base text-on-surface-variant">
+      {source.active && account ? (
+        <>
+          Queste sono le email della casella <b>{account.address}</b>, cartella{' '}
+          {mailboxFolderLabel({ path: folderPath, name: folderName })}.
+        </>
+      ) : (
+        'Queste sono le email scaricate sul computer.'
+      )}{' '}
+      Premi <b>Metti su Drive</b> su quella che ti serve.
+    </p>
   )
 }
 
@@ -93,7 +74,13 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
   const folder = useEmlFolder()
   const { importFiles, browseFiles } = useEmlImport(dispatch)
   const [query, setQuery] = useState('')
-  const rows = useEmailRowActions({ state, dispatch, refreshFolder: () => void folder.refresh() })
+  const rows = useEmailRowActions({
+    state,
+    dispatch,
+    refresh: { listed: () => void folder.refresh(), mailbox: () => source.mailbox.refresh() }
+  })
+  const source = useMailboxSource(rows.busyKey !== null)
+  const { mailbox } = source
 
   const addedFiles = useMemo(
     () => state.files.filter((file) => !(isReady(file) && file.listed)),
@@ -110,6 +97,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
   const busy = rows.busyKey !== null
 
   function selectDownloads(): void {
+    source.showFolder()
     if (listing?.isDownloads === false) {
       void folder.useDownloads()
     }
@@ -122,16 +110,9 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
     }
   }
 
-  function targetHandlers(target: EmailTarget): {
-    onPutOnDrive: () => void
-    onSave: () => void
-    onSendEmail: () => void
-  } {
-    return {
-      onPutOnDrive: () => void rows.putOnDrive(target),
-      onSave: () => void rows.runAction('save', target),
-      onSendEmail: () => void rows.runAction('email', target)
-    }
+  function chooseFolder(): void {
+    source.showFolder()
+    void folder.chooseFolder()
   }
 
   function renderAdded(file: ImportedFile, index: number): React.JSX.Element {
@@ -165,7 +146,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         disabled={busy}
         removeSlot
         onRemove={() => removeAdded(file)}
-        {...targetHandlers({ kind: 'added', file })}
+        {...rows.handlersFor({ kind: 'added', file })}
       />
     )
   }
@@ -185,48 +166,21 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         busy={rows.busyKey === entry.id}
         disabled={busy}
         removeSlot={addedFiles.length > 0}
-        {...targetHandlers({ kind: 'listed', entry })}
+        {...rows.handlersFor({ kind: 'listed', entry })}
       />
     )
   }
 
-  return (
-    <main className="flex min-h-0 flex-1 flex-col px-7 pt-5">
-      <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
-        Quale email vuoi mettere su Drive?
-      </h2>
-      <p className="mt-1.5 text-base text-on-surface-variant">
-        Queste sono le email scaricate sul computer. Premi <b>Metti su Drive</b> su quella che ti
-        serve.
-      </p>
-      <Sources
-        listing={listing}
-        query={query}
-        onQueryChange={setQuery}
-        onDownloads={selectDownloads}
-        onChooseFolder={() => void folder.chooseFolder()}
-      />
-      {rows.notice && (
-        <Banner className="mb-3" variant={rows.notice.variant} data-testid={rows.notice.testId}>
-          {rows.notice.message}
-        </Banner>
-      )}
-      {rows.actionError && (
-        <Banner className="mb-3" data-testid="action-error">
-          {rows.actionError.message}
-        </Banner>
-      )}
-      {folder.failed && (
-        <Banner
-          className="mb-3"
-          actionLabel="Riprova"
-          onAction={() => void folder.refresh()}
-          data-testid="list-error"
-        >
-          {LIST_FAILED_MESSAGE}
-        </Banner>
-      )}
-      <div className="@container min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
+  const addedSection = addedFiles.length > 0 && (
+    <section aria-label="Aggiunti da te">
+      <DataListGroupTitle>Aggiunti da te</DataListGroupTitle>
+      <ul data-testid="added-list">{addedFiles.map(renderAdded)}</ul>
+    </section>
+  )
+
+  function renderFolderList(): React.JSX.Element {
+    return (
+      <>
         {(addedFiles.length > 0 || entries.length > 0) && (
           <DataListColumns
             name="Email"
@@ -235,12 +189,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           />
         )}
         {folder.loading && listing === null && <LoadingState />}
-        {addedFiles.length > 0 && (
-          <section aria-label="Aggiunti da te">
-            <DataListGroupTitle>Aggiunti da te</DataListGroupTitle>
-            <ul data-testid="added-list">{addedFiles.map(renderAdded)}</ul>
-          </section>
-        )}
+        {addedSection}
         {entries.length > 0 && (
           <section aria-label="Email scaricate">
             {addedFiles.length > 0 && <DataListGroupTitle>Nella cartella</DataListGroupTitle>}
@@ -253,11 +202,74 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           </p>
         )}
         {showEmpty && <EmptyState />}
+      </>
+    )
+  }
+
+  return (
+    <main className="flex min-h-0 flex-1 flex-col px-7 pt-5">
+      <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
+        Quale email vuoi mettere su Drive?
+      </h2>
+      <Subtitle source={source} />
+      <EmailSources
+        listing={listing}
+        mailboxActive={source.active}
+        mailboxFirst={source.first}
+        mailboxChip={<MailboxSourceChip source={source} />}
+        query={query}
+        onQueryChange={setQuery}
+        onDownloads={selectDownloads}
+        onShowFolder={source.showFolder}
+        onChooseFolder={chooseFolder}
+      />
+      {rows.notice && (
+        <Banner className="mb-3" variant={rows.notice.variant} data-testid={rows.notice.testId}>
+          {rows.notice.message}
+        </Banner>
+      )}
+      {rows.actionError && (
+        <Banner className="mb-3" data-testid="action-error">
+          {rows.actionError.message}
+        </Banner>
+      )}
+      {source.selected && mailbox.failure && (
+        <MailboxBanner
+          failure={mailbox.failure}
+          onRetry={mailbox.refresh}
+          onUpdatePassword={source.reconnect}
+          onReconnect={source.reconnect}
+          onOpenInbox={() => void mailbox.selectFolder(INBOX_PATH)}
+        />
+      )}
+      {!source.active && folder.failed && (
+        <Banner
+          className="mb-3"
+          actionLabel="Riprova"
+          onAction={() => void folder.refresh()}
+          data-testid="list-error"
+        >
+          {LIST_FAILED_MESSAGE}
+        </Banner>
+      )}
+      <div className="@container min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
+        {source.active ? (
+          <MailboxList
+            mailbox={mailbox}
+            query={query}
+            rows={rows}
+            added={addedSection}
+            hasAdded={addedFiles.length > 0}
+          />
+        ) : (
+          renderFolderList()
+        )}
       </div>
       <DropArea
         onFilesDropped={(files) => void importFiles(files)}
         onBrowse={() => void browseFiles()}
       />
+      <MailboxDialogs source={source} />
       {rows.choiceFile && (
         <UploadChoiceDialog
           file={rows.choiceFile}

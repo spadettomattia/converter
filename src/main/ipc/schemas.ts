@@ -26,8 +26,13 @@ import {
   MAX_HREF_LENGTH,
   MAX_TABLE_SPAN
 } from '../../shared/limits'
+import type { MailboxListRequest, MailboxSelectFolderRequest } from '../../shared/mailbox'
 import { OUTPUT_FORMATS } from '../../shared/output-format'
 import { DRIVE_FILE_ID_PATTERN } from '../services/google/config'
+import {
+  mailAccountInputSchema,
+  mailFolderPathSchema
+} from '../services/mailbox/mail-account-schema'
 import { isWithinDocLimits } from './doc-tree-limits'
 
 export const parseRequestSchema = z.array(z.unknown()).max(MAX_FILES_PER_REQUEST)
@@ -42,6 +47,18 @@ export const emlFileEntrySchema: z.ZodType<EmlFileEntry> = z.object({
 export const removeRequestSchema = z.object({ emailId: z.uuid() })
 
 export const openListedRequestSchema = z.object({ entryId: z.uuid() })
+
+export const mailboxConnectRequestSchema = mailAccountInputSchema
+
+export const mailboxSelectFolderRequestSchema: z.ZodType<MailboxSelectFolderRequest> = z.object({
+  folderPath: mailFolderPathSchema
+})
+
+export const mailboxListRequestSchema: z.ZodType<MailboxListRequest> = z.object({
+  count: z.number().int()
+})
+
+export const mailboxOpenRequestSchema = openListedRequestSchema
 
 const NODE_TYPES = [
   'doc',

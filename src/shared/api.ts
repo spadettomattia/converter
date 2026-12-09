@@ -28,6 +28,15 @@ import type {
   OpenAttachmentRequest,
   OpenAttachmentResult
 } from './ipc'
+import type {
+  MailAccountInput,
+  MailboxConnectResult,
+  MailboxFoldersResult,
+  MailboxListRequest,
+  MailboxListResult,
+  MailboxSelectFolderRequest,
+  MailboxStatus
+} from './mailbox'
 import type { UpdateReadyInfo, UpdateState } from './update'
 
 export interface RendererApi {
@@ -56,6 +65,13 @@ export interface RendererApi {
   getDriveHistory(): Promise<DriveHistoryResult>
   getDriveCloudStatus(request: DriveCloudStatusRequest): Promise<DriveCloudStatusResult>
   openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>
+  getMailboxStatus(): Promise<MailboxStatus>
+  connectMailbox(input: MailAccountInput): Promise<MailboxConnectResult>
+  disconnectMailbox(): Promise<void>
+  listMailboxFolders(): Promise<MailboxFoldersResult>
+  selectMailboxFolder(request: MailboxSelectFolderRequest): Promise<MailboxConnectResult>
+  listMailbox(request: MailboxListRequest): Promise<MailboxListResult>
+  openMailboxMessage(entryId: string): Promise<EmlParseResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void

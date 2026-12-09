@@ -9,6 +9,7 @@ import { runBestEffort } from './best-effort'
 import {
   createAppDriveService,
   createAppEmlFolderService,
+  createAppMailboxService,
   createDraftDeps,
   createOpenAttachmentDeps,
   removeLegacyDriveFolderFile
@@ -20,6 +21,7 @@ import { electronExportBytes } from './ipc/electron-export-bytes'
 import { registerEmailDraftHandlers } from './ipc/email-draft-handlers'
 import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
+import { registerMailboxHandlers } from './ipc/mailbox-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
@@ -125,6 +127,14 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
+  const mailboxService = createAppMailboxService()
+  registerMailboxHandlers({
+    service: mailboxService,
+    store,
+    logError: (error) => logSafeError('Mailbox failed', error),
+    rendererDevUrl,
+    rendererFilePath
+  })
   registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
 
   const draftDeps = createDraftDeps()
@@ -172,7 +182,11 @@ app.whenReady().then(() => {
     event.preventDefault()
     void runBestEffort(
       () =>
-        Promise.all([cleanupDrafts(), removeAttachmentsRoot(attachmentDeps)]).then(() => undefined),
+        Promise.all([
+          cleanupDrafts(),
+          removeAttachmentsRoot(attachmentDeps),
+          mailboxService.close()
+        ]).then(() => undefined),
       QUIT_CLEANUP_TIMEOUT_MS
     ).finally(() => app.quit())
   })

@@ -1,6 +1,7 @@
 import { useCallback, useState, type Dispatch } from 'react'
 
-import type { EmlFolderEntry } from '@shared/ipc'
+import type { EmlFolderEntry, EmlParseResult } from '@shared/ipc'
+import type { MailboxEntry } from '@shared/mailbox'
 
 import {
   useDocumentActions,
@@ -21,6 +22,17 @@ import {
 export type EmailTarget =
   | { readonly kind: 'listed'; readonly entry: EmlFolderEntry }
   | { readonly kind: 'added'; readonly file: ReadyFile }
+  | { readonly kind: 'mailbox'; readonly entry: MailboxEntry }
+
+type RemoteTarget = Exclude<EmailTarget, { kind: 'added' }>
+
+export type SourceRefreshers = Readonly<Record<RemoteTarget['kind'], () => void>>
+
+export type RowHandlers = {
+  readonly onPutOnDrive: () => void
+  readonly onSave: () => void
+  readonly onSendEmail: () => void
+}
 
 export type RowNotice = {
   readonly message: string
@@ -36,10 +48,17 @@ export type EmailRowActions = {
   readonly closeChoice: () => void
   readonly putOnDrive: (target: EmailTarget) => Promise<void>
   readonly runAction: (kind: ActionKind, target: EmailTarget) => Promise<void>
+  readonly handlersFor: (target: EmailTarget) => RowHandlers
 }
 
-const LISTED_KEY_PREFIX = 'listed-'
-const CHANGED_MESSAGE = "Il file è cambiato nel frattempo: l'elenco è stato aggiornato, riprova."
+const KEY_PREFIXES: Readonly<Record<RemoteTarget['kind'], string>> = {
+  listed: 'listed-',
+  mailbox: 'mailbox-'
+}
+const CHANGED_MESSAGES: Readonly<Record<RemoteTarget['kind'], string>> = {
+  listed: "Il file è cambiato nel frattempo: l'elenco è stato aggiornato, riprova.",
+  mailbox: "Questa email non è più nella casella: l'elenco è stato aggiornato, riprova."
+}
 const OPEN_FAILED_MESSAGE = 'Non sono riuscito ad aprire questa email. Riprova.'
 const DRAFT_MESSAGE = 'Si è aperta una nuova email con il documento allegato.'
 const MAILTO_MESSAGE =
@@ -60,17 +79,30 @@ function successMessage(result: ActionSuccess): string {
   return `Salvato: ${result.fileName}${extra}.${missing}`
 }
 
-function targetKey(target: EmailTarget): string {
-  return target.kind === 'listed' ? target.entry.id : target.file.key
+export function targetKey(target: EmailTarget): string {
+  switch (target.kind) {
+    case 'added':
+      return target.file.key
+    case 'listed':
+      return target.entry.id
+    case 'mailbox':
+      return `${KEY_PREFIXES.mailbox}${target.entry.id}`
+  }
+}
+
+function openRemote(target: RemoteTarget): Promise<EmlParseResult> {
+  return target.kind === 'listed'
+    ? window.api.openListedEml(target.entry.id)
+    : window.api.openMailboxMessage(target.entry.id)
 }
 
 type Options = {
   state: AppState
   dispatch: Dispatch<AppAction>
-  refreshFolder: () => void
+  refresh: SourceRefreshers
 }
 
-export function useEmailRowActions({ state, dispatch, refreshFolder }: Options): EmailRowActions {
+export function useEmailRowActions({ state, dispatch, refresh }: Options): EmailRowActions {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<RowNotice | null>(null)
   const [choiceFile, setChoiceFile] = useState<ReadyFile | null>(null)
@@ -81,18 +113,18 @@ export function useEmailRowActions({ state, dispatch, refreshFolder }: Options):
   )
   const actions = useDocumentActions(state, onSuccess)
 
-  async function openListed(entry: EmlFolderEntry): Promise<ReadyFile | null> {
+  async function openListed(target: RemoteTarget): Promise<ReadyFile | null> {
     try {
-      const result = await window.api.openListedEml(entry.id)
-      const file = toImportedFile(`${LISTED_KEY_PREFIX}${entry.id}`, result)
+      const result = await openRemote(target)
+      const file = toImportedFile(`${KEY_PREFIXES[target.kind]}${target.entry.id}`, result)
       if (isReady(file)) {
         const listed: ReadyFile = { ...file, listed: true }
         dispatch({ type: 'listed-file-stored', file: listed })
         return listed
       }
       if (!result.ok && result.reason === 'invalid') {
-        setNotice(openNotice(CHANGED_MESSAGE, 'info'))
-        refreshFolder()
+        setNotice(openNotice(CHANGED_MESSAGES[target.kind], 'info'))
+        refresh[target.kind]()
         return null
       }
       setNotice(openNotice(result.ok ? OPEN_FAILED_MESSAGE : FAILURE_MESSAGES[result.reason]))
@@ -113,7 +145,7 @@ export function useEmailRowActions({ state, dispatch, refreshFolder }: Options):
     actions.clearError()
     setBusyKey(targetKey(target))
     try {
-      const file = target.kind === 'added' ? target.file : await openListed(target.entry)
+      const file = target.kind === 'added' ? target.file : await openListed(target)
       if (file) {
         await action(file)
       }
@@ -130,13 +162,22 @@ export function useEmailRowActions({ state, dispatch, refreshFolder }: Options):
     dispatch({ type: 'file-opened', key: file.key, next: 'folder' })
   }
 
+  const putOnDrive = (target: EmailTarget): Promise<void> => withTarget(target, startUpload)
+  const runAction = (kind: ActionKind, target: EmailTarget): Promise<void> =>
+    withTarget(target, (file) => actions.run(kind, file))
+
   return {
     busyKey,
     notice,
     actionError: actions.error,
     choiceFile,
     closeChoice: () => setChoiceFile(null),
-    putOnDrive: (target) => withTarget(target, startUpload),
-    runAction: (kind, target) => withTarget(target, (file) => actions.run(kind, file))
+    putOnDrive,
+    runAction,
+    handlersFor: (target) => ({
+      onPutOnDrive: () => void putOnDrive(target),
+      onSave: () => void runAction('save', target),
+      onSendEmail: () => void runAction('email', target)
+    })
   }
 }

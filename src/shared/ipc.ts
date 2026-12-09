@@ -30,7 +30,14 @@ export const IPC_CHANNELS = {
   openListedEml: 'eml:open-listed',
   updateReady: 'update:ready',
   updateState: 'update:state',
-  updateInstall: 'update:install'
+  updateInstall: 'update:install',
+  mailboxStatus: 'mailbox:status',
+  mailboxConnect: 'mailbox:connect',
+  mailboxDisconnect: 'mailbox:disconnect',
+  mailboxFolders: 'mailbox:folders',
+  mailboxSelectFolder: 'mailbox:select-folder',
+  mailboxList: 'mailbox:list',
+  mailboxOpen: 'mailbox:open'
 } as const
 
 export type EmlFileEntry = {
@@ -38,7 +45,8 @@ export type EmlFileEntry = {
   readonly data: Uint8Array
 }
 
-export type EmlFailureReason = 'extension' | 'empty' | 'too-large' | 'parse' | 'invalid'
+export type EmlFailureReason =
+  'extension' | 'empty' | 'too-large' | 'parse' | 'invalid' | 'unavailable'
 
 export type EmlParseResult = {
   readonly name: string

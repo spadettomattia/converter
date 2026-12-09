@@ -1,7 +1,6 @@
 import { useCallback, useState, type Dispatch } from 'react'
 
 import { ShareDialog } from '@renderer/components/drive/ShareDialog'
-import { EmailStepper } from '@renderer/components/EmailStepper'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
@@ -76,7 +75,6 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pt-1 pb-6">
-      <EmailStepper step="done" />
       <div className="mt-8 flex flex-col items-center gap-4 text-center">
         <span className="flex size-20 items-center justify-center rounded-full bg-success-container text-success">
           <Icon name="check" size={48} filled />

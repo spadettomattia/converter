@@ -41,12 +41,21 @@ describe('FolderRow', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Condividi «Archivio»' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Sposta «Archivio» nel cestino' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina «Archivio»' }))
 
     const item = { id: SHARED_FOLDER.id, name: 'Archivio', isFolder: true }
     expect(onShare).toHaveBeenCalledWith(item)
     expect(onTrash).toHaveBeenCalledWith(item)
     expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('opens the folder from its explicit Apri button', () => {
+    const onOpen = vi.fn()
+    renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={onOpen} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apri «Archivio»' }))
+
+    expect(onOpen).toHaveBeenCalledWith(SHARED_FOLDER)
   })
 
   it('shows no actions when Drive does not allow them', () => {
@@ -60,7 +69,7 @@ describe('FolderRow', () => {
     )
 
     expect(screen.queryByRole('button', { name: /Condividi/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /cestino/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Elimina/ })).not.toBeInTheDocument()
   })
 })
 
@@ -75,6 +84,6 @@ describe('FileRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Condividi «Verbale.pdf»' }))
 
     expect(onShare).toHaveBeenCalledWith({ id: FILE.id, name: FILE.name, isFolder: false })
-    expect(screen.queryByRole('button', { name: /cestino/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Elimina/ })).not.toBeInTheDocument()
   })
 })

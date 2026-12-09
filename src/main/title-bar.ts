@@ -1,6 +1,6 @@
 import type { TitleBarOverlayOptions } from 'electron'
 
-export const TITLE_BAR_HEIGHT = 64
+export const TITLE_BAR_HEIGHT = 32
 
 type ThemeColors = { readonly surface: string; readonly onSurfaceVariant: string }
 

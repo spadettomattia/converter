@@ -132,7 +132,7 @@ describe('DriveScreen', () => {
     }))
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sposta «Archivio» nel cestino' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina «Archivio»' }))
     const dialog = await screen.findByTestId('trash-dialog')
     expect(dialog).toHaveTextContent('30 giorni')
     const listed = api.listDriveFolders.mock.calls.length
@@ -155,7 +155,7 @@ describe('DriveScreen', () => {
     }))
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Sposta «Archivio» nel cestino' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Elimina «Archivio»' }))
     fireEvent.click(await screen.findByTestId('trash-confirm'))
 
     expect(await screen.findByTestId('trash-error')).toHaveTextContent('permesso')

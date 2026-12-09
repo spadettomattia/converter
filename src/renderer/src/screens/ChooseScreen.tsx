@@ -5,7 +5,6 @@ import type { EmlFolderEntry, EmlFolderListing } from '@shared/ipc'
 import { DropArea } from '@renderer/components/DropArea'
 import { EmptyState, GroupTitle, LoadingState } from '@renderer/components/EmailListStates'
 import { EmailRow, StatusRow } from '@renderer/components/EmailRow'
-import { EmailStepper } from '@renderer/components/EmailStepper'
 import { UploadChoiceDialog } from '@renderer/components/UploadChoiceDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { Chip } from '@renderer/components/ui/chip'
@@ -189,8 +188,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
 
   return (
     <main className="flex min-h-0 flex-1 flex-col px-7 pt-1">
-      <EmailStepper step="choose" />
-      <h2 className="mt-4 text-[30px] leading-tight font-semibold tracking-tight text-balance">
+      <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
         Quale email vuoi mettere su Drive?
       </h2>
       <p className="mt-1.5 text-base text-on-surface-variant">
@@ -229,13 +227,17 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         {addedFiles.length > 0 && (
           <section aria-label="Aggiunti da te">
             <GroupTitle>Aggiunti da te</GroupTitle>
-            <ul data-testid="added-list">{addedFiles.map(renderAdded)}</ul>
+            <ul data-testid="added-list" className="divide-y divide-outline-variant/40">
+              {addedFiles.map(renderAdded)}
+            </ul>
           </section>
         )}
         {entries.length > 0 && (
           <section aria-label="Email scaricate">
             {addedFiles.length > 0 && <GroupTitle>Nella cartella</GroupTitle>}
-            <ul data-testid="email-list">{entries.map(renderEntry)}</ul>
+            <ul data-testid="email-list" className="divide-y divide-outline-variant/40">
+              {entries.map(renderEntry)}
+            </ul>
           </section>
         )}
         {showNoMatch && (

@@ -426,7 +426,7 @@ describe('ChooseScreen added files', () => {
 })
 
 describe('ChooseScreen page', () => {
-  it('shows the email stepper, the new title and no Drive documents button', async () => {
+  it('shows no stepper, the new title and no Drive documents button', async () => {
     setup()
     renderChoose()
     await screen.findByTestId('email-row-fresh')
@@ -434,8 +434,7 @@ describe('ChooseScreen page', () => {
     expect(
       screen.getByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
     ).toBeInTheDocument()
-    expect(screen.getByTestId('step-choose')).toHaveAttribute('data-state', 'current')
-    expect(screen.getByTestId('step-folder')).toHaveAttribute('data-state', 'upcoming')
+    expect(screen.queryByTestId('step-choose')).not.toBeInTheDocument()
     expect(screen.queryByTestId('open-drive-documents')).not.toBeInTheDocument()
   })
 })

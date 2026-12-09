@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
 import { DriveExplorerHeader } from '@renderer/components/drive/DriveExplorerHeader'
-import { FileRow, FolderRow } from '@renderer/components/drive/DriveExplorerRows'
+import { FileRow, FolderRow, RowActionsSpacer } from '@renderer/components/drive/DriveExplorerRows'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
@@ -13,7 +13,6 @@ import {
   type ExplorerContent,
   type ExplorerItem
 } from '@renderer/hooks/use-drive-explorer'
-import { cn } from '@renderer/lib/utils'
 
 type DriveExplorerProps = {
   control: DriveExplorerControl
@@ -94,7 +93,7 @@ function RootContent(props: ContentProps): React.JSX.Element {
       {content.mine.length > 0 && (
         <section aria-label="Il mio Drive">
           <GroupTitle icon="person">Il mio Drive</GroupTitle>
-          <ul>
+          <ul className="divide-y divide-outline-variant/40">
             {content.mine.map((folder) => (
               <FolderRow
                 key={folder.id}
@@ -110,9 +109,15 @@ function RootContent(props: ContentProps): React.JSX.Element {
       {content.shared.length > 0 && (
         <section aria-label="Condivisi con me">
           <GroupTitle icon="folder_shared">Condivisi con me</GroupTitle>
-          <ul>
+          <ul className="divide-y divide-outline-variant/40">
             {content.shared.map((folder) => (
-              <FolderRow key={folder.id} folder={folder} onOpen={open} onShare={onShareItem} />
+              <FolderRow
+                key={folder.id}
+                folder={folder}
+                onOpen={open}
+                onShare={onShareItem}
+                onTrash={onTrashItem}
+              />
             ))}
           </ul>
         </section>
@@ -141,17 +146,14 @@ function FolderContent({
     return <></>
   }
   const empty = content.folders.length === 0 && content.files.length === 0
-  const withActions = Boolean(onShareItem ?? onTrashItem)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <div
-        className={cn(
-          'grid grid-cols-[minmax(0,1fr)_170px_32px] gap-3 border-b border-outline-variant px-3 py-2 text-xs font-semibold text-on-surface-variant',
-          withActions && 'mr-[88px]'
-        )}
-      >
-        <span>Nome</span>
-        <span>Ultima modifica</span>
+      <div className="flex border-b border-outline-variant text-xs font-semibold text-on-surface-variant">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_150px] gap-3 px-3 py-2">
+          <span>Nome</span>
+          <span>Ultima modifica</span>
+        </div>
+        <RowActionsSpacer share={Boolean(onShareItem)} trash={Boolean(onTrashItem)} />
       </div>
       {empty ? (
         <p
@@ -161,7 +163,7 @@ function FolderContent({
           Questa cartella è vuota.
         </p>
       ) : (
-        <ul>
+        <ul className="divide-y divide-outline-variant/40">
           {content.folders.map((folder) => (
             <FolderRow
               key={folder.id}

@@ -30,7 +30,7 @@ function BackButton({ control }: { control: DriveExplorerControl }): React.JSX.E
       aria-label={label}
       title={label}
       data-testid="explorer-back"
-      className="mt-1 size-11"
+      className="size-11"
       onClick={() => goTo(trail.length - 1)}
     >
       <Icon name="arrow_back" size={24} />
@@ -82,35 +82,38 @@ export function DriveExplorerHeader({
   const { current } = control
   return (
     <div className="border-b border-outline-variant px-4 pt-3 pb-2.5">
-      <div data-testid="explorer-header" className="flex items-start gap-3">
+      <div data-testid="explorer-header" className="flex min-h-12 items-center gap-3">
         <BackButton control={control} />
         <div className="min-w-0 flex-1">
           <Path control={control} />
-          <h3 className="flex min-w-0 items-center gap-2 text-xl font-semibold">
+          <h3 className="flex min-w-0 items-center gap-2 text-xl leading-7 font-semibold">
             <Icon
               name={current ? 'folder_open' : 'add_to_drive'}
-              size={26}
+              size={24}
               filled
               className="shrink-0 text-primary"
             />
             <span className="truncate">{current ? current.name : DRIVE_NAME}</span>
           </h3>
         </div>
-        <div className="flex shrink-0 items-center gap-2 pt-1">{actions}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {current && (
+            <Button
+              variant="outlined"
+              data-testid="explorer-open-in-drive"
+              onClick={() => openInDrive(current.id)}
+            >
+              <Icon name="open_in_new" size={20} />
+              Apri in Drive
+            </Button>
+          )}
+          {actions}
+        </div>
       </div>
       {current && (
         <div className="mt-1.5 flex min-h-8 items-center gap-2 text-[13px] text-on-surface-variant">
           <Icon name="group" size={18} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">{accessLine}</span>
-          <Button
-            variant="text"
-            size="sm"
-            data-testid="explorer-open-in-drive"
-            onClick={() => openInDrive(current.id)}
-          >
-            <Icon name="open_in_new" size={18} />
-            Apri in Drive
-          </Button>
         </div>
       )}
     </div>

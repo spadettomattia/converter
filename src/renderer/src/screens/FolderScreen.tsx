@@ -4,7 +4,6 @@ import { DocumentCard } from '@renderer/components/DocumentCard'
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
-import { EmailStepper } from '@renderer/components/EmailStepper'
 import { FolderFooter } from '@renderer/components/FolderFooter'
 import { ScreenFooter } from '@renderer/components/ScreenFooter'
 import { Banner } from '@renderer/components/ui/banner'
@@ -57,8 +56,7 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
   return (
     <>
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-1 pb-3">
-        <EmailStepper step="folder" />
-        <h2 className="mt-4 text-[30px] leading-tight font-semibold tracking-tight text-balance">
+        <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
           Dove lo metto su Drive?
         </h2>
         <p className="mt-1.5 text-base text-on-surface-variant">

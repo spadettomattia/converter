@@ -127,14 +127,16 @@ export function ShareAccessList({
     <div className="flex flex-col gap-5">
       <section aria-label="Chi ha già accesso" data-testid="share-people">
         <h3 className="mb-1 text-sm font-semibold text-on-surface-variant">Chi ha già accesso</h3>
-        {people.map((permission) => (
-          <PersonRow
-            key={permission.id}
-            permission={permission}
-            pending={pending}
-            onChange={onChange}
-          />
-        ))}
+        <div className="divide-y divide-outline-variant/40">
+          {people.map((permission) => (
+            <PersonRow
+              key={permission.id}
+              permission={permission}
+              pending={pending}
+              onChange={onChange}
+            />
+          ))}
+        </div>
       </section>
       <LinkAccess permissions={permissions} pending={pending} onChange={onChange} />
     </div>

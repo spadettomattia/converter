@@ -22,4 +22,12 @@ describe('AppHeader', () => {
 
     expect(onNavigate.mock.calls).toEqual([['drive'], ['home']])
   })
+
+  it('shows each section as a large tab with what it is for', () => {
+    render(<AppHeader view="drive" onNavigate={vi.fn()} />)
+
+    expect(screen.getByTestId('nav-email')).toHaveTextContent('Converti e carica le email')
+    expect(screen.getByTestId('nav-drive')).toHaveTextContent('Cartelle, file e condivisioni')
+    expect(screen.getByTestId('nav-drive')).toHaveAttribute('aria-current', 'page')
+  })
 })

@@ -10,7 +10,7 @@ import { formatRelativeDay } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
 const ROW_CLASS =
-  'state-layer grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_170px_32px] items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
+  'grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_150px] items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
 
 const FILE_ICONS: ReadonlyArray<{
   readonly match: RegExp
@@ -74,42 +74,80 @@ function AccessLine({
   )
 }
 
+const SLOT_CLASS = {
+  open: 'w-24',
+  share: 'w-[136px]',
+  trash: 'w-[120px]'
+} as const
+
+type ActionSlots = {
+  share: boolean
+  trash: boolean
+}
+
+function Slot({ width, children }: { width: string; children?: ReactNode }): React.JSX.Element {
+  return <span className={cn('flex shrink-0 justify-end', width)}>{children}</span>
+}
+
+export function RowActionsSpacer({ share, trash }: ActionSlots): React.JSX.Element {
+  return (
+    <span aria-hidden className="flex shrink-0 gap-2 pr-2">
+      <Slot width={SLOT_CLASS.open} />
+      {share && <Slot width={SLOT_CLASS.share} />}
+      {trash && <Slot width={SLOT_CLASS.trash} />}
+    </span>
+  )
+}
+
 function RowActions({
   item,
   access,
+  onOpen,
   onShare,
   onTrash
-}: ItemActions & { item: ExplorerItem; access: DriveItemAccess }): React.JSX.Element | null {
-  if (!onShare && !onTrash) {
-    return null
-  }
-  const share = onShare && access.canShare ? onShare : null
-  const trash = onTrash && access.canTrash ? onTrash : null
+}: ItemActions & {
+  item: ExplorerItem
+  access: DriveItemAccess
+  onOpen: () => void
+}): React.JSX.Element {
   return (
-    <span className="flex w-[88px] shrink-0 items-center justify-end gap-0.5 pr-1">
-      {share && (
-        <Button
-          variant="text"
-          size="icon"
-          aria-label={`Condividi «${item.name}»`}
-          title="Condividi"
-          className="text-on-surface-variant"
-          onClick={() => share(item)}
-        >
-          <Icon name="person_add" size={22} />
+    <span className="flex shrink-0 items-center gap-2 pr-2">
+      <Slot width={SLOT_CLASS.open}>
+        <Button variant="outlined" size="sm" aria-label={`Apri «${item.name}»`} onClick={onOpen}>
+          <Icon name={item.isFolder ? 'folder_open' : 'open_in_new'} size={18} />
+          Apri
         </Button>
+      </Slot>
+      {onShare && (
+        <Slot width={SLOT_CLASS.share}>
+          {access.canShare && (
+            <Button
+              variant="outlined"
+              size="sm"
+              aria-label={`Condividi «${item.name}»`}
+              onClick={() => onShare(item)}
+            >
+              <Icon name="person_add" size={18} />
+              Condividi
+            </Button>
+          )}
+        </Slot>
       )}
-      {trash && (
-        <Button
-          variant="text"
-          size="icon"
-          aria-label={`Sposta «${item.name}» nel cestino`}
-          title="Sposta nel cestino"
-          className="text-on-surface-variant"
-          onClick={() => trash(item)}
-        >
-          <Icon name="delete" size={22} />
-        </Button>
+      {onTrash && (
+        <Slot width={SLOT_CLASS.trash}>
+          {access.canTrash && (
+            <Button
+              variant="outlined"
+              size="sm"
+              aria-label={`Elimina «${item.name}»`}
+              className="text-error"
+              onClick={() => onTrash(item)}
+            >
+              <Icon name="delete" size={18} />
+              Elimina
+            </Button>
+          )}
+        </Slot>
       )}
     </span>
   )
@@ -125,7 +163,12 @@ function RowShell({
   highlighted?: boolean
 }): React.JSX.Element {
   return (
-    <li className={cn('flex items-center rounded-md', highlighted && 'bg-success-container')}>
+    <li
+      className={cn(
+        'state-layer flex items-center rounded-md',
+        highlighted && 'bg-success-container'
+      )}
+    >
       {children}
       {actions}
     </li>
@@ -142,7 +185,11 @@ export function FolderRow({ folder, onOpen, ...actions }: FolderRowProps): React
   const item = { id: folder.id, name: folder.name, isFolder: true }
 
   return (
-    <RowShell actions={<RowActions item={item} access={folder.access} {...actions} />}>
+    <RowShell
+      actions={
+        <RowActions item={item} access={folder.access} onOpen={() => onOpen(folder)} {...actions} />
+      }
+    >
       <button
         type="button"
         data-testid={`explorer-folder-${folder.id}`}
@@ -167,7 +214,6 @@ export function FolderRow({ folder, onOpen, ...actions }: FolderRowProps): React
             folder.lastUsedAt ?? folder.modifiedTime
           )}
         </span>
-        <Icon name="chevron_right" size={24} className="text-on-surface-variant" />
       </button>
     </RowShell>
   )
@@ -192,7 +238,9 @@ export function FileRow({
   return (
     <RowShell
       highlighted={highlighted}
-      actions={<RowActions item={item} access={file.access} {...actions} />}
+      actions={
+        <RowActions item={item} access={file.access} onOpen={() => onOpen(file)} {...actions} />
+      }
     >
       <button
         type="button"
@@ -217,7 +265,6 @@ export function FileRow({
         <span className="text-[13px] text-on-surface-variant">
           {dayText(who, file.modifiedTime)}
         </span>
-        <Icon name="open_in_new" size={22} className="text-on-surface-variant" />
       </button>
     </RowShell>
   )

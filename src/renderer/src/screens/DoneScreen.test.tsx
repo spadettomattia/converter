@@ -58,7 +58,6 @@ describe('DoneScreen', () => {
     renderDone()
 
     expect(screen.getByRole('heading', { name: "Fatto! L'email è su Drive" })).toBeInTheDocument()
-    expect(screen.getByTestId('step-done')).toHaveAttribute('data-state', 'done')
     const sentence = screen.getByTestId('done-sentence')
     expect(sentence).toHaveTextContent("L'ho messa nella cartella «Contratti».")
     await waitFor(() => expect(sentence).toHaveTextContent('Per ora la vedi solo tu.'))

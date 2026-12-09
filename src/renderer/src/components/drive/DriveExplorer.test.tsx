@@ -80,7 +80,10 @@ describe('DriveExplorer', () => {
     const api = installMockApi()
     renderExplorer(control([CONDOMINIO]))
 
-    fireEvent.click(screen.getByTestId('explorer-open-in-drive'))
+    const openInDrive = within(screen.getByTestId('explorer-header')).getByTestId(
+      'explorer-open-in-drive'
+    )
+    fireEvent.click(openInDrive)
 
     expect(api.openDriveFile).toHaveBeenCalledWith({ fileId: CONDOMINIO.id, folder: true })
   })

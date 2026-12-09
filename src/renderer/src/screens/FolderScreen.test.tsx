@@ -46,13 +46,11 @@ async function openFolder(id: string): Promise<void> {
 }
 
 describe('FolderScreen page', () => {
-  it('shows the stepper, the title and the document card', async () => {
+  it('shows the title and the document card', async () => {
     setup()
     renderFolder()
 
     expect(screen.getByRole('heading', { name: 'Dove lo metto su Drive?' })).toBeInTheDocument()
-    expect(screen.getByTestId('step-folder')).toHaveAttribute('data-state', 'current')
-    expect(screen.getByTestId('step-choose')).toHaveAttribute('data-state', 'done')
     const card = screen.getByTestId('document-card')
     expect(card).toHaveTextContent('Report mensile.pdf')
     expect(card).toHaveTextContent('Lo salvo come PDF')

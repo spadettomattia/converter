@@ -57,7 +57,7 @@ export function DocumentPreview({
     <>
       <div
         inert
-        className="relative overflow-hidden rounded-[4px] bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
+        className="relative overflow-hidden rounded-[4px] bg-white text-black paper shadow-[0_1px_3px_rgb(0_0_0/0.15)]"
         style={{ width: THUMBNAIL_WIDTH, height: THUMBNAIL_HEIGHT }}
       >
         <div
@@ -84,7 +84,7 @@ export function DocumentPreview({
             }
           >
             <div className="flex justify-center rounded-lg bg-surface-container p-4">
-              <div className="w-full max-w-[794px] rounded-[4px] bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.12)]">
+              <div className="w-full max-w-[794px] rounded-[4px] bg-white text-black paper shadow-[0_1px_3px_rgb(0_0_0/0.12)]">
                 <ReadOnlyDocument content={content} testId="document-full" />
               </div>
             </div>

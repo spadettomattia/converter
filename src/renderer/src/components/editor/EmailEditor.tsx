@@ -33,10 +33,10 @@ export function EmailEditor({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3.5">
       <EditorToolbar editor={editor} />
-      <div className="flex min-h-0 flex-1 justify-center overflow-y-auto rounded-lg bg-surface-container pt-5">
+      <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-lg bg-surface-container pt-5">
         <EditorContent
           editor={editor}
-          className="min-h-full w-full max-w-[860px] rounded-t-[6px] bg-white text-black shadow-[0_1px_3px_rgb(0_0_0/0.12)] [&>.tiptap]:min-h-full"
+          className="flex min-h-full w-full max-w-[860px] flex-col rounded-t-[6px] bg-white text-black paper shadow-[0_1px_3px_rgb(0_0_0/0.12)] [&>.tiptap]:flex-1"
         />
       </div>
     </div>

@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-:root {
+:root,
+.paper {
   --primary: #415f91;
   --on-primary: #ffffff;
   --primary-container: #d6e3ff;
@@ -209,6 +210,10 @@
   &[aria-disabled='true']::after {
     opacity: 0;
   }
+}
+
+.paper {
+  color-scheme: light;
 }
 
 .tiptap {

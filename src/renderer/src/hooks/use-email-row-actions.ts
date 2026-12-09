@@ -29,6 +29,7 @@ type RemoteTarget = Exclude<EmailTarget, { kind: 'added' }>
 export type SourceRefreshers = Readonly<Record<RemoteTarget['kind'], () => void>>
 
 export type RowHandlers = {
+  readonly onOpen: () => void
   readonly onPutOnDrive: () => void
   readonly onSave: () => void
   readonly onSendEmail: () => void
@@ -46,6 +47,8 @@ export type EmailRowActions = {
   readonly actionError: DocumentActions['error']
   readonly choiceFile: ReadyFile | null
   readonly closeChoice: () => void
+  readonly previewFile: ReadyFile | null
+  readonly closePreview: () => void
   readonly putOnDrive: (target: EmailTarget) => Promise<void>
   readonly runAction: (kind: ActionKind, target: EmailTarget) => Promise<void>
   readonly handlersFor: (target: EmailTarget) => RowHandlers
@@ -106,6 +109,7 @@ export function useEmailRowActions({ state, dispatch, refresh }: Options): Email
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<RowNotice | null>(null)
   const [choiceFile, setChoiceFile] = useState<ReadyFile | null>(null)
+  const [previewFile, setPreviewFile] = useState<ReadyFile | null>(null)
   const onSuccess = useCallback(
     (result: ActionSuccess) =>
       setNotice({ message: successMessage(result), variant: 'info', testId: 'action-result' }),
@@ -162,7 +166,12 @@ export function useEmailRowActions({ state, dispatch, refresh }: Options): Email
     dispatch({ type: 'file-opened', key: file.key, next: 'folder' })
   }
 
-  const putOnDrive = (target: EmailTarget): Promise<void> => withTarget(target, startUpload)
+  const putOnDrive = (target: EmailTarget): Promise<void> =>
+    withTarget(target, (file) => {
+      setPreviewFile(null)
+      startUpload(file)
+    })
+  const openPreview = (target: EmailTarget): Promise<void> => withTarget(target, setPreviewFile)
   const runAction = (kind: ActionKind, target: EmailTarget): Promise<void> =>
     withTarget(target, (file) => actions.run(kind, file))
 
@@ -172,9 +181,12 @@ export function useEmailRowActions({ state, dispatch, refresh }: Options): Email
     actionError: actions.error,
     choiceFile,
     closeChoice: () => setChoiceFile(null),
+    previewFile,
+    closePreview: () => setPreviewFile(null),
     putOnDrive,
     runAction,
     handlersFor: (target) => ({
+      onOpen: () => void openPreview(target),
       onPutOnDrive: () => void putOnDrive(target),
       onSave: () => void runAction('save', target),
       onSendEmail: () => void runAction('email', target)

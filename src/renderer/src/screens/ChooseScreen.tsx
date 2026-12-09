@@ -4,6 +4,7 @@ import type { EmlFolderEntry } from '@shared/ipc'
 import { INBOX_PATH } from '@shared/mailbox'
 
 import { DropArea } from '@renderer/components/DropArea'
+import { EmailReader } from '@renderer/components/EmailReader'
 import { EmailSources } from '@renderer/components/EmailSources'
 import { EmptyState, LoadingState } from '@renderer/components/EmailListStates'
 import { EmailColumnsSpacer, EmailRow, StatusRow } from '@renderer/components/EmailRow'
@@ -33,7 +34,8 @@ import {
   isReady,
   type AppAction,
   type AppState,
-  type ImportedFile
+  type ImportedFile,
+  type ReadyFile
 } from '@renderer/state/app-state'
 
 type ChooseScreenProps = {
@@ -98,11 +100,25 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
   const showNoMatch = !folder.loading && hasEntries && entries.length === 0
   const busy = rows.busyKey !== null
 
-  function selectDownloads(): void {
+  function showFolderSource(): void {
+    rows.closePreview()
     source.showFolder()
+  }
+
+  function selectDownloads(): void {
+    showFolderSource()
     if (listing?.isDownloads === false) {
       void folder.useDownloads()
     }
+  }
+
+  function previewHandlers(file: ReadyFile): {
+    onPutOnDrive: () => void
+    onSave: () => void
+    onSendEmail: () => void
+  } {
+    const { onPutOnDrive, onSave, onSendEmail } = rows.handlersFor({ kind: 'added', file })
+    return { onPutOnDrive, onSave, onSendEmail }
   }
 
   function removeAdded(file: ImportedFile): void {
@@ -113,7 +129,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
   }
 
   function chooseFolder(): void {
-    source.showFolder()
+    showFolderSource()
     void folder.chooseFolder()
   }
 
@@ -210,7 +226,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
 
   return (
     <main className="flex min-h-0 flex-1 flex-col px-7 pt-5">
-      <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
+      <h2 className="text-[24px] leading-tight font-semibold tracking-tight text-balance">
         Quale email vuoi mettere su Drive?
       </h2>
       <Subtitle source={source} />
@@ -218,11 +234,19 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         listing={listing}
         mailboxActive={source.active}
         mailboxFirst={source.first}
-        mailboxChip={<MailboxSourceChip source={source} />}
+        mailboxChip={
+          <MailboxSourceChip
+            source={source}
+            onSelect={() => {
+              rows.closePreview()
+              source.select()
+            }}
+          />
+        }
         query={query}
         onQueryChange={setQuery}
         onDownloads={selectDownloads}
-        onShowFolder={source.showFolder}
+        onShowFolder={showFolderSource}
         onChooseFolder={chooseFolder}
       />
       {mailbox.status?.connected === false && (
@@ -263,7 +287,10 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
             address={source.account.address}
             currentPath={source.account.folderPath}
             listFolders={mailbox.listFolders}
-            onSelectFolder={(folderPath) => void mailbox.selectFolder(folderPath)}
+            onSelectFolder={(folderPath) => {
+              rows.closePreview()
+              void mailbox.selectFolder(folderPath)
+            }}
             onRefresh={mailbox.refresh}
             onDisconnect={source.askDisconnect}
           />
@@ -287,6 +314,14 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         onBrowse={() => void browseFiles()}
       />
       <MailboxDialogs source={source} />
+      {rows.previewFile && (
+        <EmailReader
+          file={rows.previewFile}
+          busy={busy}
+          onClose={rows.closePreview}
+          {...previewHandlers(rows.previewFile)}
+        />
+      )}
       {rows.choiceFile && (
         <UploadChoiceDialog
           file={rows.choiceFile}

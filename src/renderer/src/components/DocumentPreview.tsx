@@ -15,9 +15,14 @@ const THUMBNAIL_SCALE = THUMBNAIL_WIDTH / PAGE_WIDTH
 type ReadOnlyDocumentProps = {
   content: JSONContent
   testId: string
+  className?: string
 }
 
-function ReadOnlyDocument({ content, testId }: ReadOnlyDocumentProps): React.JSX.Element | null {
+export function ReadOnlyDocument({
+  content,
+  testId,
+  className = 'px-16 py-12 text-[15.5px] leading-[1.7]'
+}: ReadOnlyDocumentProps): React.JSX.Element | null {
   const editor = useEditor(
     {
       extensions: editorExtensions,
@@ -26,7 +31,7 @@ function ReadOnlyDocument({ content, testId }: ReadOnlyDocumentProps): React.JSX
       shouldRerenderOnTransaction: false,
       editorProps: {
         attributes: {
-          class: 'tiptap px-16 py-12 text-[15.5px] leading-[1.7]',
+          class: `tiptap ${className}`,
           'data-testid': testId
         }
       }

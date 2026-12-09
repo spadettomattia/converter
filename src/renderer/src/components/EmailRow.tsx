@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-
+import { Avatar, SenderAvatar } from '@renderer/components/SenderAvatar'
 import { Button } from '@renderer/components/ui/button'
 import {
   DATA_LIST_MAIN,
@@ -10,14 +9,7 @@ import {
 } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
 import { Tooltip } from '@renderer/components/ui/tooltip'
-import { hashIndex, initialsOf } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
-
-const AVATAR_TONES = [
-  'bg-primary-container text-on-primary-container',
-  'bg-tertiary-container text-on-tertiary-container',
-  'bg-success-container text-success'
-] as const
 
 type EmailRowProps = {
   testId: string
@@ -31,30 +23,11 @@ type EmailRowProps = {
   busy?: boolean
   disabled?: boolean
   removeSlot?: boolean
+  onOpen: () => void
   onPutOnDrive: () => void
   onSave: () => void
   onSendEmail: () => void
   onRemove?: () => void
-}
-
-function Avatar({
-  className,
-  children
-}: {
-  className: string
-  children: ReactNode
-}): React.JSX.Element {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'flex size-11 shrink-0 items-center justify-center rounded-full text-base font-semibold',
-        className
-      )}
-    >
-      {children}
-    </span>
-  )
 }
 
 function RemoveSlot({
@@ -137,6 +110,7 @@ export function EmailRow({
   busy = false,
   disabled = false,
   removeSlot = false,
+  onOpen,
   onPutOnDrive,
   onSave,
   onSendEmail,
@@ -174,11 +148,19 @@ export function EmailRow({
         </>
       }
     >
-      <div className={DATA_LIST_MAIN}>
+      <button
+        type="button"
+        data-testid={`${testId}-open`}
+        title="Leggi l'email"
+        disabled={disabled}
+        className={cn(
+          DATA_LIST_MAIN,
+          'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-default'
+        )}
+        onClick={onOpen}
+      >
         <span className="flex min-w-0 items-center gap-3">
-          <Avatar className={AVATAR_TONES[hashIndex(avatarLabel, AVATAR_TONES.length)]}>
-            {initialsOf(avatarLabel)}
-          </Avatar>
+          <SenderAvatar label={avatarLabel} />
           <span className="min-w-0">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-base font-medium">{title}</span>
@@ -201,7 +183,7 @@ export function EmailRow({
         <span className="truncate text-sm text-on-surface-variant">
           {dateText} · {sizeText}
         </span>
-      </div>
+      </button>
     </DataListRow>
   )
 }

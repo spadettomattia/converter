@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="Poppins, 'Segoe UI', sans-serif">
+  <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
+  <rect x="24" y="24" width="592" height="312" rx="16" fill="#ffffff" stroke="#c4c6d0"/>
+  <text x="48" y="64" font-size="17" font-weight="600" fill="#191c20">Seleziona una cartella</text>
+  <rect x="48" y="80" width="140" height="28" rx="14" fill="#dae2f9"/>
+  <text x="118" y="99" font-size="12" fill="#3e4759" text-anchor="middle">Il mio Drive</text>
+  <rect x="196" y="80" width="160" height="28" rx="14" fill="#ffffff" stroke="#c4c6d0"/>
+  <text x="276" y="99" font-size="12" fill="#44474e" text-anchor="middle">Condivisi con me</text>
+  <g font-size="14">
+    <path d="M64 132 h14 l4 5 h22 v18 h-40 z" fill="#74777f"/>
+    <text x="120" y="150" fill="#191c20">Fatture</text>
+    <rect x="44" y="170" width="552" height="44" rx="10" fill="#d6e3ff" stroke="#415f91" stroke-width="3"/>
+    <path d="M64 182 h14 l4 5 h22 v18 h-40 z" fill="#415f91"/>
+    <text x="120" y="199" font-weight="600" fill="#001b3e">Ufficio 2026</text>
+    <path d="M64 230 h14 l4 5 h22 v18 h-40 z" fill="#74777f"/>
+    <text x="120" y="248" fill="#191c20">Preventivi</text>
+  </g>
+  <rect x="368" y="280" width="104" height="40" rx="20" fill="#ffffff" stroke="#74777f"/>
+  <text x="420" y="305" font-size="14" fill="#415f91" text-anchor="middle">Annulla</text>
+  <rect x="484" y="280" width="112" height="40" rx="20" fill="#415f91"/>
+  <text x="540" y="305" font-size="14" font-weight="500" fill="#ffffff" text-anchor="middle">Seleziona</text>
+  <g transform="translate(566 304)"><path d="M0 0 l0 30 l8 -7 l6 13 l6 -3 l-6 -12 l10 -1 z" fill="#191c20" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></g>
+</svg>

@@ -6,59 +6,189 @@
     <title>Converti</title>
     <meta
       name="description"
-      content="Converti importa file .eml, li modifica e li esporta in PDF, DOCX o DOC, anche come bozza email o su Google Drive."
+      content="Converti trasforma le tue email in documenti PDF o Word e le mette su Google Drive, nella cartella che scegli tu. Gratis per Windows 10 e 11."
     />
-    <link rel="icon" type="image/png" href="icon.png" />
+    <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main class="wrap">
-      <header class="hero">
-        <img src="icon.png" alt="Icona di Converti" width="96" height="96" />
-        <h1>Converti</h1>
-        <p class="lead">
-          Importa i tuoi file .eml, modificali in un editor semplice ed esportali in PDF, DOCX o
-          DOC. Puoi salvare il documento sul computer, inviarlo come bozza email oppure caricarlo
-          su Google Drive nella cartella che scegli tu.
-        </p>
-        <a
-          class="button"
-          data-download
-          href="https://github.com/spadettomattia/converter/releases/latest"
-          >Scarica per Windows</a
+    <header class="appbar">
+      <div class="appbar-inner">
+        <a class="brand" href="index.html"
+          ><img src="img/logo.svg" alt="" width="32" height="32" /><span>Converti</span></a
         >
-        <p class="release" data-release>Windows 10 e 11</p>
-      </header>
+        <nav class="tabs" aria-label="Sezioni">
+          <a href="#cosa-fa">Cosa fa</a>
+          <a href="#installa">Installa</a>
+          <a href="guida.html">Guida</a>
+        </nav>
+      </div>
+    </header>
 
-      <ul class="features" aria-label="Cosa puoi fare">
-        <li>
-          <strong>Salva sul computer</strong>
-          <span>Esporta in PDF, Word o Word 97–2003 nella cartella che scegli.</span>
-        </li>
-        <li>
-          <strong>Invia per email</strong>
-          <span>Si apre una nuova email con il documento già allegato.</span>
-        </li>
-        <li>
-          <strong>Carica su Google Drive</strong>
-          <span>Scegli la cartella o creane una nuova, condividila con chi vuoi e guarda cosa succede ai tuoi documenti.</span>
-        </li>
-      </ul>
+    <main class="page">
+      <section class="showcase">
+        <div class="hero">
+          <img src="img/logo.svg" alt="Logo di Converti" width="88" height="88" />
+          <h1>Le tue email, diventate documenti.</h1>
+          <p class="lead">
+            Scegli un'email, Converti la trasforma in un documento PDF o Word e la mette su
+            Google Drive, nella cartella che vuoi tu. Senza copiare e incollare nulla.
+          </p>
+          <div class="actions">
+            <a
+              class="button"
+              data-download
+              href="https://github.com/spadettomattia/converter/releases/latest"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Scarica per Windows</a
+            >
+            <a class="button tonal" href="guida.html">Vai alla guida</a>
+          </div>
+          <p class="release" data-release>Gratis · Windows 10 e 11</p>
+        </div>
 
-      <aside class="note">
-        <strong>Avviso di Windows SmartScreen.</strong> L'app non è ancora firmata con un
-        certificato a pagamento, quindi Windows può mostrare l'avviso "Windows ha protetto il
-        PC". Per procedere clicca su <strong>Ulteriori informazioni</strong> e poi su
-        <strong>Esegui comunque</strong>.
-      </aside>
+        <div class="mock" aria-hidden="true">
+          <div class="mock-bar">Converti<span>– ▢ ✕</span></div>
+          <div class="mock-body">
+            <p class="mock-title">Cosa vuoi fare?</p>
+            <div class="mock-grid">
+              <div class="mock-card">
+                <span class="mock-icon"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg
+                ></span>
+                <b>Mettere un'email su Drive</b>
+                <small>Scegli un'email: la trasformo in documento e la metto nella cartella che vuoi.</small>
+                <span class="pill">Scegli l'email →</span>
+              </div>
+              <div class="mock-card">
+                <span class="mock-icon alt"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg
+                ></span>
+                <b>Guardare i documenti su Drive</b>
+                <small>Apri le tue cartelle, creane di nuove e decidi chi può vederle.</small>
+                <span class="pill tonal">Apri Google Drive →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <nav aria-label="Link utili">
-        <a href="privacy.html">Informativa sulla privacy</a>
-        <a href="https://github.com/spadettomattia/converter">Codice sorgente su GitHub</a>
-      </nav>
+      <section class="section" id="cosa-fa">
+        <h2>Cosa puoi fare</h2>
+        <p class="section-lead">
+          Pensata per chi non vuole perdere tempo: pochi pulsanti grandi, sempre spiegati.
+        </p>
+        <ul class="features">
+          <li>
+            <span class="icon"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg
+            ></span>
+            <strong>Collega la tua posta</strong>
+            <span>Vedi le email della tua casella, con le sue cartelle, direttamente in Converti. Gmail, Libero, iCloud e altre.</span>
+          </li>
+          <li>
+            <span class="icon"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18zM12 15V9m-3 3 3-3 3 3" /></svg
+            ></span>
+            <strong>Mettila su Google Drive</strong>
+            <span>Scegli la cartella, o creane una nuova, e decidi chi può vedere i documenti.</span>
+          </li>
+          <li>
+            <span class="icon"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 13h6M9 17h4" /></svg
+            ></span>
+            <strong>Salvala come PDF o Word</strong>
+            <span>Il documento finisce sul computer, nella cartella che scegli. Gli allegati arrivano con lui.</span>
+          </li>
+          <li>
+            <span class="icon"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" /></svg
+            ></span>
+            <strong>Correggi prima di salvare</strong>
+            <span>Togli firme, saluti o parti che non servono in un editor semplice come un foglio.</span>
+          </li>
+          <li>
+            <span class="icon"
+              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 16-8-6 16-3-6z" /></svg
+            ></span>
+            <strong>Inviala a qualcuno</strong>
+            <span>Si apre una nuova email con il documento già allegato: scrivi il destinatario e invia.</span>
+          </li>
+        </ul>
+      </section>
 
-      <footer>
-        <p>&copy; Converti</p>
+      <section class="section" id="installa">
+        <h2>Installala in 3 passi</h2>
+        <p class="section-lead">
+          Ci vuole un minuto. Non serve essere esperti: segui le figure, una alla volta.
+        </p>
+        <ol class="steps">
+          <li class="step">
+            <div>
+              <h3>Premi «Scarica per Windows»</h3>
+              <p>Il pulsante blu qui sopra scarica il programma di installazione, un file che si chiama <b>Converti-Setup</b>.</p>
+              <p>Quando ha finito, il browser lo mostra in alto a destra (o in basso): premi <span class="key">Apri file</span>.</p>
+              <p>Non lo vedi? Lo trovi nella cartella <b>Download</b> del computer.</p>
+            </div>
+            <img src="img/guida/installa-1-scarica.svg" alt="Il pulsante Scarica per Windows e il file Converti-Setup.exe con la voce Apri file" width="640" height="360" loading="lazy" />
+          </li>
+          <li class="step">
+            <div>
+              <h3>Se Windows ti avvisa, va bene così</h3>
+              <p>Può comparire una finestra blu: <b>«Windows ha protetto il PC»</b>. Succede perché l'app è nuova e Windows non la conosce ancora.</p>
+              <p>Premi <span class="key">Ulteriori informazioni</span> e poi <span class="key">Esegui comunque</span>.</p>
+            </div>
+            <img src="img/guida/installa-2-smartscreen.svg" alt="La finestra Windows ha protetto il PC, con evidenziati Ulteriori informazioni e Esegui comunque" width="640" height="360" loading="lazy" />
+          </li>
+          <li class="step">
+            <div>
+              <h3>Fatto: Converti si apre da sola</h3>
+              <p>L'installazione non fa domande. Dopo qualche secondo l'app si apre e ti chiede <b>«Cosa vuoi fare?»</b>.</p>
+              <p>La prossima volta la trovi sul <b>Desktop</b> e nel menu <b>Start</b>: basta un doppio clic sull'icona.</p>
+            </div>
+            <img src="img/guida/installa-3-avvia.svg" alt="L'icona di Converti sul Desktop e la schermata iniziale Cosa vuoi fare?" width="640" height="360" loading="lazy" />
+          </li>
+        </ol>
+        <aside class="tip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" /></svg>
+          <span><strong>Si aggiorna da sola.</strong> Quando esce una nuova versione, Converti la scarica e ti avvisa con un banner: non devi tornare su questa pagina.</span>
+        </aside>
+      </section>
+
+      <section class="section">
+        <h2>E adesso?</h2>
+        <p class="section-lead">
+          La guida ti accompagna dal primo passo: come scaricare un'email da Gmail e come metterla
+          su Drive o salvarla come PDF.
+        </p>
+        <a class="button" href="guida.html">Vai alla guida</a>
+      </section>
+
+      <section class="section faq" id="domande">
+        <h2>Domande frequenti</h2>
+        <details>
+          <summary>Quanto costa?</summary>
+          <p>Niente: Converti è gratuita.</p>
+        </details>
+        <details>
+          <summary>Funziona su Mac o sul telefono?</summary>
+          <p>No, per ora solo sui computer con Windows 10 o Windows 11.</p>
+        </details>
+        <details>
+          <summary>Le mie email finiscono da qualche parte?</summary>
+          <p>
+            Converti lavora sul tuo computer: i documenti vanno su Google Drive solo quando premi
+            tu il pulsante. Trovi tutti i dettagli nell'<a href="privacy.html">informativa sulla privacy</a>.
+          </p>
+        </details>
+      </section>
+
+      <footer class="site-footer">
+        <span>&copy; Converti</span>
+        <nav aria-label="Link utili">
+          <a href="guida.html">Guida</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="https://github.com/spadettomattia/converter">Codice sorgente</a>
+        </nav>
       </footer>
     </main>
     <script src="download.js" defer></script>

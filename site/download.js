@@ -25,9 +25,9 @@ async function pointToLatestInstaller() {
     }
     button.href = installer.browser_download_url
     const version = String(data.tag_name ?? '').replace(/^v/, '')
-    release.textContent = `Versione ${version} · Windows 10 e 11`
+    release.textContent = `Versione ${version} · Gratis · Windows 10 e 11`
   } catch {
-    release.textContent = 'Windows 10 e 11'
+    release.textContent = 'Gratis · Windows 10 e 11'
   }
 }
 

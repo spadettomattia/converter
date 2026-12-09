@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="'Segoe UI', Poppins, sans-serif">
+  <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
+  <rect x="80" y="28" width="480" height="304" fill="#1f5fa8"/>
+  <text x="112" y="88" font-size="24" fill="#ffffff">Windows ha protetto il PC</text>
+  <text x="112" y="124" font-size="13" fill="#ffffff">Microsoft Defender SmartScreen ha impedito l'avvio</text>
+  <text x="112" y="144" font-size="13" fill="#ffffff">di un'app non riconosciuta.</text>
+  <rect x="104" y="160" width="160" height="30" rx="6" fill="none" stroke="#ffd36e" stroke-width="3"/>
+  <text x="112" y="180" font-size="13" fill="#ffffff" text-decoration="underline">Ulteriori informazioni</text>
+  <text x="112" y="230" font-size="12" fill="#cfe0f5">App: Converti-Setup.exe</text>
+  <rect x="300" y="276" width="120" height="34" fill="#1f5fa8" stroke="#ffd36e" stroke-width="3"/>
+  <text x="360" y="298" font-size="13" fill="#ffffff" text-anchor="middle">Esegui comunque</text>
+  <rect x="432" y="276" width="110" height="34" fill="#ffffff"/>
+  <text x="487" y="298" font-size="13" fill="#191c20" text-anchor="middle">Non eseguire</text>
+  <circle cx="96" cy="175" r="12" fill="#ffd36e"/><text x="96" y="180" font-size="13" font-weight="700" fill="#191c20" text-anchor="middle">1</text>
+  <circle cx="292" cy="293" r="12" fill="#ffd36e"/><text x="292" y="298" font-size="13" font-weight="700" fill="#191c20" text-anchor="middle">2</text>
+</svg>

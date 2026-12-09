@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="Poppins, 'Segoe UI', sans-serif">
+  <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
+  <rect x="24" y="24" width="592" height="312" rx="16" fill="#ffffff" stroke="#c4c6d0"/>
+  <text x="56" y="62" font-size="18" font-weight="600" fill="#c4c6d0">Fattura di marzo</text>
+  <circle cx="584" cy="52" r="16" fill="#ededf4"/>
+  <circle cx="584" cy="45" r="2.4" fill="#44474e"/><circle cx="584" cy="52" r="2.4" fill="#44474e"/><circle cx="584" cy="59" r="2.4" fill="#44474e"/>
+  <rect x="330" y="76" width="270" height="244" rx="12" fill="#ffffff" stroke="#c4c6d0"/>
+  <g font-size="13" fill="#191c20">
+    <text x="352" y="104">Rispondi</text>
+    <text x="352" y="132">Inoltra</text>
+    <text x="352" y="160">Stampa</text>
+    <text x="352" y="188">Elimina questo messaggio</text>
+    <text x="352" y="216">Mostra originale</text>
+  </g>
+  <rect x="338" y="228" width="254" height="36" rx="8" fill="#d6e3ff" stroke="#415f91" stroke-width="3"/>
+  <text x="352" y="251" font-size="14" font-weight="600" fill="#001b3e">Scarica messaggio</text>
+  <text x="352" y="296" font-size="13" fill="#191c20">Segna come da leggere</text>
+  <path d="M540 244 l0 30 l8 -7 l6 13 l6 -3 l-6 -12 l10 -1 z" fill="#191c20" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="56" y="100" width="240" height="10" rx="5" fill="#ededf4"/>
+  <rect x="56" y="124" width="220" height="10" rx="5" fill="#ededf4"/>
+  <rect x="56" y="148" width="250" height="10" rx="5" fill="#ededf4"/>
+</svg>

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guida · Converti</title>
+    <meta
+      name="description"
+      content="Come portare le email in Converti da Gmail, Outlook e altri, collegare Google Drive e le sue cartelle e trasformare le email in documenti, passo dopo passo."
+    />
+    <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="appbar">
+      <div class="appbar-inner">
+        <a class="brand" href="index.html"
+          ><img src="img/logo.svg" alt="" width="32" height="32" /><span>Converti</span></a
+        >
+        <nav class="tabs" aria-label="Sezioni">
+          <a href="index.html#cosa-fa">Cosa fa</a>
+          <a href="index.html#installa">Installa</a>
+          <a href="guida.html" aria-current="page">Guida</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="section">
+        <h1 class="section-title">Guida a Converti</h1>
+        <p class="section-lead">
+          Dall'email nella tua casella al documento su Google Drive, un passo alla volta. Il
+          pulsante da premere è sempre evidenziato in blu.
+        </p>
+        <ul class="chips" aria-label="Parti della guida">
+          <li><a href="#posta">1. La tua posta</a></li>
+          <li><a href="#drive">2. Collega Google Drive</a></li>
+          <li><a href="#metti">3. Metti un'email su Drive</a></li>
+          <li><a href="#altro">Altre cose che puoi fare</a></li>
+          <li><a href="#problemi">Se qualcosa non va</a></li>
+        </ul>
+      </section>
+
+      <section class="section" id="posta">
+        <h2>1. La tua posta</h2>
+        <p class="section-lead">
+          Per prima cosa scegli il programma o il sito che usi per leggere la posta: ti spiego come
+          portare le email in Converti.
+        </p>
+        <fieldset class="picker">
+          <legend>Quale posta usi?</legend>
+          <label><input type="radio" name="client" id="client-gmail" />Gmail</label>
+          <label><input type="radio" name="client" id="client-outlook" />Outlook o Hotmail</label>
+          <label><input type="radio" name="client" id="client-italian" />Libero, Virgilio, Aruba…</label>
+          <label><input type="radio" name="client" id="client-icloud" />iCloud</label>
+          <label><input type="radio" name="client" id="client-yahoo" />Yahoo</label>
+          <label><input type="radio" name="client" id="client-other" />Altro</label>
+        </fieldset>
+        <p class="picker-empty">Scegli una voce qui sopra per vedere le istruzioni.</p>
+        <p class="client-intro">
+          Il modo più comodo è <b>collegare la casella</b>: vedi tutte le email dentro Converti, con
+          le loro cartelle. In alternativa puoi <b>scaricare</b> le email una a una.
+        </p>
+
+        <div class="client-panel" data-client="gmail">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Crea una password per le app</h3>
+                <p>Per sicurezza Converti non usa la tua password di sempre, ma una password speciale fatta apposta. Si crea una volta sola e serve la <b>verifica in due passaggi</b> attiva.</p>
+                <ol>
+                  <li>Apri <b>myaccount.google.com/apppasswords</b> e accedi.</li>
+                  <li>Se Google lo chiede, attiva prima la <b>Verifica in due passaggi</b> dalla pagina <b>Sicurezza</b>.</li>
+                  <li>Scrivi un nome, ad esempio <b>Converti</b>, e premi <span class="key">Crea</span>.</li>
+                  <li>Copia la password di 16 lettere che compare. Non serve ricordarla.</li>
+                </ol>
+              </div>
+              <img src="img/guida/password-app.svg" alt="La pagina Password per le app con il nome Converti e la password generata da copiare" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>Collega la casella in Converti</h3>
+                <p>Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi <span class="key">Collega la casella</span> e scrivi il tuo indirizzo: Converti riconosce da solo il servizio.</p>
+                <p>Nel campo <b>Password</b> incolla la <b>password per le app</b> appena creata, poi premi <span class="key">Verifica e collega</span>.</p>
+                <p>Fatto: si apre l'elenco delle email della casella, con le sue cartelle a sinistra. Clicca quella che ti serve, ad esempio <b>Posta in arrivo</b>.</p>
+              </div>
+            </li>
+          </ol>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Apri l'email</h3>
+                <p>Vai su Gmail dal browser e clicca sull'email che ti serve, come per leggerla.</p>
+              </div>
+              <img src="img/guida/gmail-1-apri.svg" alt="La posta in arrivo con l'email Fattura di marzo evidenziata" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>Premi i tre puntini</h3>
+                <p>In alto a destra dell'email, accanto alla freccia per rispondere, premi i <b>tre puntini in colonna</b> <span class="key">⋮</span>. È quello <b>vicino all'email</b>, non quello in cima alla pagina.</p>
+              </div>
+              <img src="img/guida/gmail-2-puntini.svg" alt="L'intestazione dell'email con il pulsante dei tre puntini evidenziato" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>Scegli «Scarica messaggio»</h3>
+                <p>Nel menu che si apre premi <span class="key">Scarica messaggio</span>.</p>
+              </div>
+              <img src="img/guida/gmail-3-scarica.svg" alt="Il menu dei tre puntini con la voce Scarica messaggio evidenziata" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>L'email è nella cartella Download</h3>
+                <p>Il browser salva un file <b>.eml</b> nella cartella <b>Download</b>. Non devi aprirlo: Converti lo trova da solo.</p>
+              </div>
+              <img src="img/guida/gmail-4-download.svg" alt="La cartella Download con il file Fattura di marzo.eml appena scaricato" width="640" height="360" loading="lazy" />
+            </li>
+          </ol>
+        </div>
+
+        <div class="client-panel" data-client="outlook">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <p class="notice">Le caselle Outlook e Hotmail <b>non si possono collegare</b> a Converti: Microsoft non permette l'accesso con la password. Scarica le email come file, come spiegato sopra.</p>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Salva l'email come file</h3>
+                <p>Su <b>outlook.com</b> apri l'email, premi i tre puntini <span class="key">…</span> in alto a destra e scegli <span class="key">Salva con nome</span>: il file .eml va nella cartella <b>Download</b>.</p>
+                <p>Nel vecchio Outlook installato sul computer questa voce salva un file diverso: usa Outlook dal browser.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="client-panel" data-client="italian">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Collega la casella in Converti</h3>
+                <p>Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi <span class="key">Collega la casella</span> e scrivi il tuo indirizzo: Converti riconosce da solo il servizio.</p>
+                <p>Nel campo <b>Password</b> scrivi la <b>password che usi di solito</b> per la posta. Con Aruba il nome utente è l'indirizzo email completo. Poi premi <span class="key">Verifica e collega</span>.</p>
+                <p>Fatto: si apre l'elenco delle email della casella, con le sue cartelle a sinistra. Clicca quella che ti serve, ad esempio <b>Posta in arrivo</b>.</p>
+              </div>
+            </li>
+          </ol>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Salva l'email come file</h3>
+                <p>Nella webmail apri l'email e cerca nel menu <span class="key">Scarica</span> o <span class="key">Salva come .eml</span>. Se non c'è, collega la casella: è più semplice.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="client-panel" data-client="icloud">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Crea una password per le app</h3>
+                <p>Converti non usa la tua password di sempre, ma una password speciale fatta apposta. La crei dalla pagina del tuo account Apple:</p>
+                <ol>
+                  <li>Apri <b>account.apple.com</b> e accedi.</li>
+                  <li>Vai in <b>Accesso e sicurezza</b> → <b>Password specifiche per le app</b>.</li>
+                  <li>Premi <b>+</b>, scrivi <b>Converti</b> come nome e conferma.</li>
+                  <li>Copia la password che compare.</li>
+                </ol>
+              </div>
+              <img src="img/guida/password-app.svg" alt="La pagina per creare una password per le app con il nome Converti" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>Collega la casella in Converti</h3>
+                <p>Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi <span class="key">Collega la casella</span>, scrivi il tuo indirizzo e nel campo <b>Password</b> incolla la password appena creata. Poi premi <span class="key">Verifica e collega</span>.</p>
+                <p>Fatto: si apre l'elenco delle email della casella, con le sue cartelle a sinistra. Clicca quella che ti serve, ad esempio <b>Posta in arrivo</b>.</p>
+              </div>
+            </li>
+          </ol>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <p class="notice">Il modo più semplice è collegare la casella: iCloud dal browser non salva le email come file.</p>
+        </div>
+
+        <div class="client-panel" data-client="yahoo">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Crea una password per le app</h3>
+                <p>Converti non usa la tua password di sempre, ma una password speciale fatta apposta:</p>
+                <ol>
+                  <li>Apri le <b>Impostazioni account</b> di Yahoo → <b>Sicurezza dell'account</b>.</li>
+                  <li>Premi <span class="key">Genera password app</span> e scrivi <b>Converti</b> come nome.</li>
+                  <li>Copia la password che compare.</li>
+                </ol>
+              </div>
+              <img src="img/guida/password-app.svg" alt="La pagina per creare una password per le app con il nome Converti" width="640" height="360" loading="lazy" />
+            </li>
+            <li class="step">
+              <div>
+                <h3>Collega la casella in Converti</h3>
+                <p>Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi <span class="key">Collega la casella</span>, scrivi il tuo indirizzo e nel campo <b>Password</b> incolla la password appena creata. Poi premi <span class="key">Verifica e collega</span>.</p>
+                <p>Fatto: si apre l'elenco delle email della casella, con le sue cartelle a sinistra. Clicca quella che ti serve, ad esempio <b>Posta in arrivo</b>.</p>
+              </div>
+            </li>
+          </ol>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <p class="notice">Il modo più semplice è collegare la casella: Yahoo dal browser non salva le email come file.</p>
+        </div>
+
+        <div class="client-panel" data-client="other">
+          <h3 class="subtitle">Collega la tua casella</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Collega la casella in Converti</h3>
+                <p>Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi <span class="key">Collega la casella</span>, scegli <b>Altro</b> come servizio e scrivi i dati del server di posta (IMAP) che ti ha dato il tuo fornitore, poi la tua password. Premi <span class="key">Verifica e collega</span>.</p>
+                <p>Fatto: si apre l'elenco delle email della casella, con le sue cartelle a sinistra. Clicca quella che ti serve, ad esempio <b>Posta in arrivo</b>.</p>
+              </div>
+            </li>
+          </ol>
+          <h3 class="subtitle">Oppure scarica l'email</h3>
+          <ol class="steps">
+            <li class="step">
+              <div>
+                <h3>Salva l'email come file</h3>
+                <p>Con <b>Thunderbird</b>: apri l'email, poi menu <b>File</b> → <b>Salva come</b> → <b>File</b>, nella cartella <b>Download</b>.</p>
+                <p>Con altri programmi cerca una voce come <b>Salva come</b> o <b>Scarica</b>: il file deve finire con <b>.eml</b>.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" id="drive">
+        <h2>2. Collega Google Drive e le tue cartelle</h2>
+        <p class="section-lead">
+          Si fa una volta sola. Per proteggere i tuoi file, Converti vede soltanto le cartelle che
+          gli indichi tu: il resto del tuo Drive resta privato.
+        </p>
+        <ol class="steps">
+          <li class="step">
+            <div>
+              <h3>Collega il tuo account Google</h3>
+              <p>Dalla prima schermata premi <span class="key">Apri Google Drive</span>, poi <span class="key">Collega Google Drive</span>.</p>
+              <p>Si apre il browser: accedi con il tuo account Google e premi <span class="key">Continua</span> (o <span class="key">Consenti</span>). Poi torna in Converti.</p>
+            </div>
+            <img src="img/guida/drive-collega.svg" alt="La pagina di Google che chiede il permesso per Converti, con il pulsante Continua evidenziato" width="640" height="360" loading="lazy" />
+          </li>
+          <li class="step">
+            <div>
+              <h3>Aggiungi la cartella dove mettere i documenti</h3>
+              <p>Premi <span class="key">Aggiungi una cartella da Drive</span>. Nel browser compare l'elenco del tuo Drive: clicca la cartella che ti serve e premi <span class="key">Seleziona</span>.</p>
+              <p>Vale anche per le cartelle che altri hanno condiviso con te: le trovi in <b>Condivisi con me</b>.</p>
+            </div>
+            <img src="img/guida/drive-cartella.svg" alt="L'elenco delle cartelle di Google Drive con la cartella Ufficio 2026 selezionata e il pulsante Seleziona" width="640" height="360" loading="lazy" />
+          </li>
+          <li class="step">
+            <div>
+              <h3>Ti servono altre cartelle? Ripeti</h3>
+              <p>Puoi aggiungerne quante vuoi. In fondo all'elenco premi <span class="key">Non vedi una cartella? Aggiungila da Google Drive</span> e scegli la prossima.</p>
+              <p>Preferisci partire da zero? Premi <span class="key">Crea una cartella nuova</span>: Converti la vede subito.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div>
+              <h3>Decidi chi può vedere la cartella</h3>
+              <p>Sulla riga della cartella premi l'icona della persona <span class="key">Condividi</span> e scrivi l'indirizzo email di chi deve vederla.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section" id="metti">
+        <h2>3. Metti un'email su Drive</h2>
+        <p class="section-lead">Segui i pulsanti blu: l'app ti dice sempre cosa fare dopo.</p>
+        <ol class="steps">
+          <li class="step">
+            <div>
+              <h3>Scegli l'email</h3>
+              <p>Dalla prima schermata premi <span class="key">Scegli l'email</span>. Se hai collegato la casella, scegli la cartella a sinistra; altrimenti vedi le email scaricate nella cartella <b>Download</b>. Le più recenti sono in cima.</p>
+            </div>
+            <div class="mock" aria-hidden="true">
+              <div class="mock-bar">Converti<span>– ▢ ✕</span></div>
+              <div class="mock-body">
+                <div class="mock-split">
+                  <div class="mock-drawer">
+                    <div class="on">Posta in arrivo</div>
+                    <div>Fatture</div>
+                    <div>Inviata</div>
+                  </div>
+                  <div>
+                    <div class="mock-row selected">
+                      <div><b>Fattura di marzo</b><small>Fornitore Bianchi · adesso</small></div>
+                      <span class="pill ring">Metti su Drive</span>
+                    </div>
+                    <div class="mock-row">
+                      <div><b>Preventivo lavori</b><small>Studio Rossi · ieri</small></div>
+                      <span class="pill tonal">Metti su Drive</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="step">
+            <div>
+              <h3>Premi «Metti su Drive» e scegli come vuoi il documento</h3>
+              <p>Converti ti chiede come procedere. Scegli quello che ti serve:</p>
+              <ul>
+                <li><b>Così com'è</b>: il documento contiene l'email intera, senza modifiche.</li>
+                <li><b>Prima modifico il testo</b>: puoi togliere o correggere parti dell'email; poi premi <span class="key">Avanti</span>.</li>
+              </ul>
+              <p>Premi <span class="key">Continua</span>.</p>
+            </div>
+            <div class="mock" aria-hidden="true">
+              <div class="mock-body">
+                <p class="mock-title" style="text-align: left">«Fattura di marzo»</p>
+                <div class="mock-option"><b>Così com'è</b><small>Il documento contiene l'email intera.</small></div>
+                <div class="mock-option"><b>Prima modifico il testo</b><small>Togli o correggi parti dell'email.</small></div>
+                <p style="margin: 1rem 0 0; text-align: right"><span class="pill">Continua →</span></p>
+              </div>
+            </div>
+          </li>
+          <li class="step">
+            <div>
+              <h3>Apri la cartella e premi il pulsante blu</h3>
+              <p>Apri una delle cartelle che hai aggiunto, scegli il formato (<b>PDF</b> o <b>Word</b>) nella scheda del documento e premi <span class="key">Mettilo in «nome cartella»</span>.</p>
+            </div>
+            <div class="mock" aria-hidden="true">
+              <div class="mock-body">
+                <p class="mock-title" style="text-align: left">Dove lo metto su Drive?</p>
+                <div class="mock-row"><div><b>📁 Fatture</b></div></div>
+                <div class="mock-row selected"><div><b>📁 Ufficio 2026</b></div></div>
+                <p style="margin: 1rem 0 0; text-align: right"><span class="pill ring">Mettilo in «Ufficio 2026»</span></p>
+              </div>
+            </div>
+          </li>
+          <li class="step">
+            <div>
+              <h3>Fatto!</h3>
+              <p>Il documento è su Drive, con i suoi allegati. Puoi farlo vedere ad altre persone, aprire la cartella o mettere un'altra email.</p>
+            </div>
+            <div class="mock" aria-hidden="true">
+              <div class="mock-body mock-done">
+                <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
+                <b style="font-size: 17px">Fatto! L'email è su Drive</b>
+                <small>L'ho messa nella cartella «Ufficio 2026».</small>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section" id="altro">
+        <h2>Altre cose che puoi fare</h2>
+        <p class="section-lead">
+          Sulla riga di ogni email, accanto a <b>Metti su Drive</b>, ci sono altri due pulsanti:
+          <span class="key">Salva sul computer</span> salva il documento in una cartella del PC,
+          <span class="key">Invia per email</span> apre una nuova email con il documento già allegato.
+        </p>
+      </section>
+
+      <section class="section faq" id="problemi">
+        <h2>Se qualcosa non va</h2>
+        <details>
+          <summary>Non vedo le mie cartelle di Drive</summary>
+          <p>È normale: Converti vede solo le cartelle che gli indichi. Premi <b>Aggiungi una cartella da Drive</b> e sceglila dal browser.</p>
+        </details>
+        <details>
+          <summary>Non vedo l'email che ho scaricato</summary>
+          <p>Se hai collegato la casella, controlla di aver scelto la cartella giusta nella colonna a sinistra. Se hai scaricato il file, controlla che sia nella cartella <b>Download</b>. Se l'hai salvato altrove premi <b>Scegli un'altra cartella…</b>, oppure trascina il file .eml nella finestra.</p>
+        </details>
+        <details>
+          <summary>La casella email non si collega</summary>
+          <p>Con Gmail, iCloud e Yahoo serve la <b>password per le app</b>, non quella di sempre: torna al punto 1 e scegli la tua posta per vedere come crearla.</p>
+        </details>
+        <details>
+          <summary>Il pulsante Google Drive è grigio</summary>
+          <p>Questa versione dell'app non può collegarsi a Drive. Puoi comunque salvare i documenti sul computer.</p>
+        </details>
+      </section>
+
+      <footer class="site-footer">
+        <span>&copy; Converti</span>
+        <nav aria-label="Link utili">
+          <a href="index.html">Home</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="https://github.com/spadettomattia/converter">Codice sorgente</a>
+        </nav>
+      </footer>
+    </main>
+  </body>
+</html>

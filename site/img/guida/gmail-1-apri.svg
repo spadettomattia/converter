@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="Poppins, 'Segoe UI', sans-serif">
+  <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
+  <rect x="24" y="24" width="592" height="312" rx="16" fill="#ffffff" stroke="#c4c6d0"/>
+  <rect x="24" y="24" width="592" height="48" rx="16" fill="#ededf4"/>
+  <rect x="24" y="56" width="592" height="16" fill="#ededf4"/>
+  <rect x="56" y="38" width="260" height="20" rx="10" fill="#ffffff" stroke="#c4c6d0"/>
+  <text x="72" y="52" font-size="11" fill="#74777f">Cerca nella posta</text>
+  <text x="48" y="100" font-size="12" font-weight="600" fill="#44474e">Posta in arrivo</text>
+  <g font-size="13">
+    <rect x="40" y="114" width="560" height="44" rx="10" fill="#ffffff"/>
+    <text x="60" y="141" font-weight="600" fill="#191c20">Studio Rossi</text>
+    <text x="210" y="141" fill="#44474e">Preventivo lavori ufficio</text>
+    <text x="548" y="141" font-size="11" fill="#74777f">10:24</text>
+    <rect x="40" y="164" width="560" height="44" rx="10" fill="#d6e3ff" stroke="#415f91" stroke-width="2"/>
+    <text x="60" y="191" font-weight="600" fill="#001b3e">Fornitore Bianchi</text>
+    <text x="210" y="191" fill="#001b3e">Fattura di marzo</text>
+    <text x="548" y="191" font-size="11" fill="#001b3e">09:02</text>
+    <rect x="40" y="214" width="560" height="44" rx="10" fill="#ffffff"/>
+    <text x="60" y="241" fill="#191c20">Comune</text>
+    <text x="210" y="241" fill="#44474e">Conferma appuntamento</text>
+    <text x="548" y="241" font-size="11" fill="#74777f">ieri</text>
+    <rect x="40" y="264" width="560" height="44" rx="10" fill="#ffffff"/>
+    <text x="60" y="291" fill="#191c20">Banca</text>
+    <text x="210" y="291" fill="#44474e">Estratto conto</text>
+    <text x="548" y="291" font-size="11" fill="#74777f">lun</text>
+  </g>
+  <path d="M330 178 l0 30 l8 -7 l6 13 l6 -3 l-6 -12 l10 -1 z" fill="#191c20" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+</svg>

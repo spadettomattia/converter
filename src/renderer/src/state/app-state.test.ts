@@ -68,10 +68,30 @@ describe('appReducer', () => {
       emailStep: 'choose',
       files: [],
       selectedKey: null,
-      preferences: { format: 'pdf', includeAttachments: true },
+      preferences: { format: 'pdf', includeAttachments: true, defaultTemplateId: null },
       drafts: {},
       uploaded: null,
-      driveStart: null
+      driveStart: null,
+      openTemplateId: null
+    })
+  })
+
+  it('opens a template in the templates view and goes back to the list', () => {
+    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
+
+    expect(opened).toMatchObject({ view: 'templates', openTemplateId: 'tpl-1' })
+    expect(appReducer(opened, { type: 'template-closed' })).toMatchObject({
+      view: 'templates',
+      openTemplateId: null
+    })
+  })
+
+  it('closes the open template when leaving the templates view', () => {
+    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
+
+    expect(appReducer(opened, { type: 'view-set', view: 'email' })).toMatchObject({
+      view: 'email',
+      openTemplateId: null
     })
   })
 
@@ -145,7 +165,8 @@ describe('appReducer', () => {
 
     expect(next.preferences).toEqual({
       format: 'docx',
-      includeAttachments: false
+      includeAttachments: false,
+      defaultTemplateId: null
     })
   })
 

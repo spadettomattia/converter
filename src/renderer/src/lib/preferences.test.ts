@@ -21,7 +21,11 @@ describe('preferences', () => {
 
   it('reads back what was saved', () => {
     const storage = memoryStorage()
-    const saved = { format: 'docx', includeAttachments: false } as const
+    const saved = {
+      format: 'docx',
+      includeAttachments: false,
+      defaultTemplateId: '11111111-1111-4111-8111-111111111111'
+    } as const
 
     savePreferences(saved, storage)
 
@@ -37,6 +41,14 @@ describe('preferences', () => {
     }
   )
 
+  it('drops a default template id that is not a template id', () => {
+    const storage = memoryStorage({
+      'converti.preferences': '{"format":"doc","defaultTemplateId":"../x"}'
+    })
+
+    expect(loadPreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES, format: 'doc' })
+  })
+
   it('keeps valid fields and fills the missing ones', () => {
     const storage = memoryStorage({ 'converti.preferences': '{"format":"doc"}' })
 
@@ -48,7 +60,11 @@ describe('preferences', () => {
       'converti.preferences': '{"format":"doc","includeAttachments":false,"askBeforeUpload":false}'
     })
 
-    expect(loadPreferences(storage)).toEqual({ format: 'doc', includeAttachments: false })
+    expect(loadPreferences(storage)).toEqual({
+      format: 'doc',
+      includeAttachments: false,
+      defaultTemplateId: null
+    })
   })
 
   it('works without storage', () => {

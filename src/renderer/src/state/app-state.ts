@@ -6,7 +6,7 @@ import type { OutputFormat } from '@shared/output-format'
 
 import { DEFAULT_PREFERENCES, type Preferences } from '@renderer/lib/preferences'
 
-export type ViewId = 'home' | 'email' | 'drive'
+export type ViewId = 'home' | 'email' | 'drive' | 'templates'
 export type EmailStepId = 'choose' | 'edit' | 'folder' | 'done'
 export type { OutputFormat, Preferences }
 
@@ -55,6 +55,7 @@ export type AppState = {
   readonly drafts: Readonly<Record<string, JSONContent>>
   readonly uploaded: DriveUploadDone | null
   readonly driveStart: ChosenFolder | null
+  readonly openTemplateId: string | null
 }
 
 export type AppAction =
@@ -69,6 +70,8 @@ export type AppAction =
   | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
   | { readonly type: 'upload-succeeded'; readonly result: DriveUploadDone }
   | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
+  | { readonly type: 'template-opened'; readonly id: string }
+  | { readonly type: 'template-closed' }
 
 export const initialState: AppState = {
   view: 'home',
@@ -78,7 +81,8 @@ export const initialState: AppState = {
   preferences: DEFAULT_PREFERENCES,
   drafts: {},
   uploaded: null,
-  driveStart: null
+  driveStart: null,
+  openTemplateId: null
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -146,9 +150,8 @@ function setEmailStep(state: AppState, step: EmailStepId): AppState {
 
 function changeView(state: AppState, view: ViewId): AppState {
   const leavingDone = state.view === 'email' && state.emailStep === 'done' && view !== 'email'
-  return leavingDone
-    ? { ...state, view, driveStart: null, emailStep: 'choose', uploaded: null }
-    : { ...state, view, driveStart: null }
+  const left = { ...state, view, driveStart: null, openTemplateId: null }
+  return leavingDone ? { ...left, emailStep: 'choose', uploaded: null } : left
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -183,5 +186,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         emailStep: state.emailStep === 'done' ? 'choose' : state.emailStep,
         uploaded: state.emailStep === 'done' ? null : state.uploaded
       }
+    case 'template-opened':
+      return { ...state, view: 'templates', openTemplateId: action.id }
+    case 'template-closed':
+      return { ...state, openTemplateId: null }
   }
 }

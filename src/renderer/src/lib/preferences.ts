@@ -5,18 +5,21 @@ import { OUTPUT_FORMATS, type OutputFormat } from '@shared/output-format'
 export type Preferences = {
   readonly format: OutputFormat
   readonly includeAttachments: boolean
+  readonly defaultTemplateId: string | null
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   format: 'pdf',
-  includeAttachments: true
+  includeAttachments: true,
+  defaultTemplateId: null
 }
 
 const STORAGE_KEY = 'converti.preferences'
 
 const storedSchema = z.object({
   format: z.enum(OUTPUT_FORMATS).catch(DEFAULT_PREFERENCES.format),
-  includeAttachments: z.boolean().catch(DEFAULT_PREFERENCES.includeAttachments)
+  includeAttachments: z.boolean().catch(DEFAULT_PREFERENCES.includeAttachments),
+  defaultTemplateId: z.uuid().nullable().catch(DEFAULT_PREFERENCES.defaultTemplateId)
 })
 
 function defaultStorage(): Storage | undefined {

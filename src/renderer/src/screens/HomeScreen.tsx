@@ -6,6 +6,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { useDriveConnection } from '@renderer/hooks/use-drive-connection'
 import { useEmlFolder } from '@renderer/hooks/use-eml-folder'
+import { useTemplates } from '@renderer/hooks/use-templates'
 import { useMailbox } from '@renderer/hooks/use-mailbox'
 import { isRecent } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
@@ -76,8 +77,16 @@ function emailNote(mailboxAddress: string | null, count: number): string | null 
   return count === 1 ? '1 email nuova nella cartella' : `${count} email nuove nella cartella`
 }
 
+function templatesNote(count: number): string | null {
+  if (count === 0) {
+    return null
+  }
+  return count === 1 ? '1 modello pronto' : `${count} modelli pronti`
+}
+
 export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
   const folder = useEmlFolder()
+  const { templates } = useTemplates()
   const drive = useDriveConnection()
   const recent = (folder.listing?.entries ?? []).filter((entry) => isRecent(entry.modifiedAt))
   const driveMissing = drive.status?.configured === false
@@ -95,11 +104,11 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
         </p>
       </div>
       {mailbox.status?.connected === false && (
-        <div className="w-full max-w-[880px]">
+        <div className="w-full max-w-[1180px]">
           <MailboxConnectCta testId="home-mailbox" large onConnect={() => setConnecting(true)} />
         </div>
       )}
-      <div className="grid w-full max-w-[880px] grid-cols-2 gap-5">
+      <div className="grid w-full max-w-[1180px] grid-cols-3 gap-5">
         <ChoiceCard
           testId="home-email"
           icon="mail"
@@ -122,6 +131,17 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
           primary={false}
           disabled={driveMissing}
           onClick={() => dispatch({ type: 'view-set', view: 'drive' })}
+        />
+        <ChoiceCard
+          testId="home-templates"
+          icon="assignment"
+          tone="bg-tertiary-container text-on-tertiary-container"
+          title="Preparare i modelli"
+          text="Carica un modulo PDF, come l'Ordine di Servizio, e indica dove scrivere i dati."
+          note={templatesNote(templates?.length ?? 0)}
+          action="Apri i modelli"
+          primary={false}
+          onClick={() => dispatch({ type: 'view-set', view: 'templates' })}
         />
       </div>
       {connecting && (

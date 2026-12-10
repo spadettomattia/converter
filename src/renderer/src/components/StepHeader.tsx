@@ -9,6 +9,8 @@ type StepHeaderProps = {
   description: React.ReactNode
   disabled?: boolean
   action?: React.ReactNode
+  backLabel?: string
+  backText?: string
   onBackToList: () => void
 }
 
@@ -17,22 +19,24 @@ export function StepHeader({
   description,
   disabled = false,
   action,
+  backLabel = BACK_LABEL,
+  backText = 'Torna alle email',
   onBackToList
 }: StepHeaderProps): React.JSX.Element {
   return (
     <header data-testid="step-header" className="flex items-center gap-4 px-7 pt-5">
-      <Tooltip content={BACK_LABEL} side="bottom">
+      <Tooltip content={backLabel} side="bottom">
         <Button
           variant="tonal"
           size="lg"
           className="shrink-0 self-center"
-          aria-label={BACK_LABEL}
+          aria-label={backLabel}
           data-testid="steps-list"
           disabled={disabled}
           onClick={onBackToList}
         >
           <Icon name="arrow_back" size={22} />
-          Torna alle email
+          {backText}
         </Button>
       </Tooltip>
       <div className="min-w-0 flex-1 self-center">

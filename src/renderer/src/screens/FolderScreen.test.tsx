@@ -196,7 +196,9 @@ describe('FolderScreen destination', () => {
 
   it('omits the attachments sentence when they are not included', async () => {
     setup()
-    renderFolder({ preferences: { format: 'pdf', includeAttachments: false } })
+    renderFolder({
+      preferences: { format: 'pdf', includeAttachments: false, defaultTemplateId: null }
+    })
     await openFolder('mine-1')
 
     fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))

@@ -29,6 +29,29 @@ describe('HomeScreen', () => {
     ])
   })
 
+  it('opens the templates section and counts the ready templates', async () => {
+    installMockApi({
+      listTemplates: vi.fn().mockResolvedValue({
+        ok: true,
+        templates: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            name: 'Ordine di Servizio',
+            pageCount: 1,
+            fieldCount: 8,
+            updatedAt: '2026-12-09T10:00:00.000Z'
+          }
+        ]
+      })
+    })
+    const dispatch = vi.fn()
+    render(<HomeScreen dispatch={dispatch} />)
+
+    expect(await screen.findByText('1 modello pronto')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('home-templates-go'))
+    expect(dispatch).toHaveBeenCalledWith({ type: 'view-set', view: 'templates' })
+  })
+
   it('counts the new emails in the folder', async () => {
     installMockApi({
       listEmlFolder: vi.fn().mockResolvedValue({ ...EMPTY_FOLDER_LISTING, entries: [RECENT_ENTRY] })

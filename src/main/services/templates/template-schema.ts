@@ -27,6 +27,7 @@ import {
 export const TEMPLATE_FIELD_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/
 
 const CONTROL_CHARACTERS = /\p{Cc}/u
+const PAGE_EDGE_TOLERANCE = 0.01
 
 const plainText = (maxLength: number): z.ZodString =>
   z
@@ -115,8 +116,8 @@ function fitsOnPage(field: TemplateField, pages: ReadonlyArray<TemplatePage>): b
   const page = pages[field.page]
   return (
     page !== undefined &&
-    field.rect.x + field.rect.width <= page.width &&
-    field.rect.y + field.rect.height <= page.height
+    field.rect.x + field.rect.width <= page.width + PAGE_EDGE_TOLERANCE &&
+    field.rect.y + field.rect.height <= page.height + PAGE_EDGE_TOLERANCE
   )
 }
 

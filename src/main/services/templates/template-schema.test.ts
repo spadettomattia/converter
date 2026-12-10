@@ -79,6 +79,13 @@ describe('parseTemplateDefinition', () => {
     expect(parseTemplateDefinition(definition({ fields: [low] }))).toBeNull()
   })
 
+  it('accepts a field touching the edge of a page with fractional size', () => {
+    const page = { width: 595.276, height: 841.89, originX: 0, originY: 0, rotation: 0 } as const
+    const edge = field({ rect: { x: 595.276 - 32.19, y: 100, width: 32.19, height: 20 } })
+
+    expect(parseTemplateDefinition(definition({ pages: [page], fields: [edge] }))).not.toBeNull()
+  })
+
   it('rejects a page rotation that is not a quarter turn', () => {
     const page = { width: 595, height: 842, originX: 0, originY: 0, rotation: 45 }
 

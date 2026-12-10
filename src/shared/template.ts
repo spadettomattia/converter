@@ -115,3 +115,7 @@ export type TemplateIdRequest = {
 export type TemplateSaveRequest = {
   readonly template: TemplateDefinition
 }
+
+export type TemplateValue = string | boolean
+
+export type TemplateValues = Readonly<Record<string, TemplateValue>>

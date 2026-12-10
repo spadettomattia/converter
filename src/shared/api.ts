@@ -19,7 +19,6 @@ import type {
   DriveTrashResult,
   DriveUploadRequest,
   DriveUploadResult,
-  EmailDraftResult,
   EmlFileEntry,
   EmlFolderListing,
   EmlParseResult,
@@ -48,7 +47,6 @@ export interface RendererApi {
   openListedEml(entryId: string): Promise<EmlParseResult>
   removeEmail(emailId: string): Promise<void>
   exportDocument(request: ExportRequest): Promise<ExportResult>
-  createEmailDraft(request: ExportRequest): Promise<EmailDraftResult>
   getDriveStatus(): Promise<DriveStatus>
   uploadToDrive(request: DriveUploadRequest): Promise<DriveUploadResult>
   connectDrive(): Promise<DriveConnectResult>

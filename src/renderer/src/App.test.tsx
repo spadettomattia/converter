@@ -55,28 +55,6 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
-  it('remembers not to ask again after a restart', async () => {
-    const api = installMockApi()
-    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
-    const first = render(<App />)
-
-    const row = await addEmail()
-    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Non chiedermelo più/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Continua/ }))
-    await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
-    first.unmount()
-
-    render(<App />)
-    const again = await addEmail()
-    fireEvent.click(within(again).getByRole('button', { name: /Metti su Drive/ }))
-
-    expect(
-      await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
   it('shows no update banner when no update is ready', async () => {
     const api = installMockApi()
     render(<App />)

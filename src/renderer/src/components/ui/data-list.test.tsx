@@ -16,6 +16,18 @@ describe('DataList', () => {
     expect(within(columns).getByText('Chi può vederlo')).toBeInTheDocument()
   })
 
+  it('right-aligns the detail column when the main column is wide', () => {
+    render(<DataListColumns name="Email" detail="Ricevuta" wideMain />)
+
+    expect(screen.getByText('Ricevuta')).toHaveClass('text-right')
+  })
+
+  it('keeps the detail column left-aligned by default', () => {
+    render(<DataListColumns name="Nome" detail="Chi può vederlo" />)
+
+    expect(screen.getByText('Chi può vederlo')).not.toHaveClass('text-right')
+  })
+
   it('shows a row with its content and its actions', () => {
     const onClick = vi.fn()
     render(

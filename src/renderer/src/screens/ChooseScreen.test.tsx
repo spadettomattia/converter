@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import type { EmlFolderEntry, EmlFolderListing } from '@shared/ipc'
 
@@ -32,13 +33,14 @@ function entry(overrides: Partial<EmlFolderEntry> & { id: string }): EmlFolderEn
     from: { name: 'Mario Rossi', address: 'mario@example.com' },
     date: new Date(NOW - 2 * HOUR).toISOString(),
     size: 184 * 1024,
+    attachments: [],
     modifiedAt: new Date(NOW - 2 * HOUR).toISOString(),
     ...overrides
   }
 }
 
 const ENTRIES: ReadonlyArray<EmlFolderEntry> = [
-  entry({ id: 'fresh', subject: 'Fattura marzo' }),
+  entry({ id: 'fresh', subject: 'Fattura marzo', attachments: ['fattura.pdf', 'foto.jpg'] }),
   entry({
     id: 'old',
     subject: 'Verbale condominio',
@@ -60,20 +62,24 @@ function setup(listing: EmlFolderListing = DOWNLOADS): MockApi {
   return api
 }
 
-function renderChoose(askBeforeUpload = true): ReturnType<typeof renderScreen> {
-  return renderScreen(ChooseScreen, {
-    ...initialState,
-    view: 'email',
-    preferences: { ...initialState.preferences, askBeforeUpload }
-  })
+function renderChoose(): ReturnType<typeof renderScreen> {
+  return renderScreen(ChooseScreen, { ...initialState, view: 'email' })
 }
 
 function dropFiles(files: File[]): void {
   fireEvent.drop(screen.getByTestId('drop-zone'), { dataTransfer: { files } })
 }
 
+async function pickSource(testId: string): Promise<void> {
+  const user = userEvent.setup()
+  if (!screen.queryByTestId(testId)) await user.click(screen.getByTestId('email-source-select'))
+  const option = await screen.findByTestId(testId)
+  await waitFor(() => expect(option).not.toHaveAttribute('data-disabled'))
+  await user.click(option)
+}
+
 describe('ChooseScreen listing', () => {
-  it('shows a loading state, then the rows with avatar, sender, date and size', async () => {
+  it('shows a loading state, then the rows with avatar, sender, date and attachments', async () => {
     const api = setup()
     let resolve: (listing: EmlFolderListing) => void = () => undefined
     api.listEmlFolder.mockReturnValue(new Promise((done) => (resolve = done)))
@@ -88,7 +94,13 @@ describe('ChooseScreen listing', () => {
     expect(within(fresh).getByText('MR')).toBeInTheDocument()
     expect(within(fresh).getByText('Mario Rossi · mario@example.com')).toBeInTheDocument()
     expect(within(fresh).getByText(/^Oggi, /)).toBeInTheDocument()
-    expect(within(fresh).getByText(/184 KB/)).toBeInTheDocument()
+    expect(within(fresh).queryByText(/KB/)).toBeNull()
+    const chips = within(fresh).getByTestId('email-attachments')
+    expect(chips).toHaveTextContent('fattura.pdf')
+    expect(chips).toHaveTextContent('foto.jpg')
+    expect(
+      within(screen.getByTestId('email-row-old')).queryByTestId('email-attachments')
+    ).toBeNull()
     expect(within(screen.getByTestId('email-row-old')).getByText('studio@bianchi.it')).toBeVisible()
   })
 
@@ -180,13 +192,12 @@ describe('ChooseScreen folder chips', () => {
     entries: [entry({ id: 'custom', subject: 'Dalla cartella scelta' })]
   }
 
-  it('selects the downloads chip by default', async () => {
+  it('shows the downloads folder as the source by default', async () => {
     setup()
     renderChoose()
     await screen.findByTestId('email-row-fresh')
 
-    expect(screen.getByTestId('chip-downloads')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByTestId('chip-custom-folder')).not.toBeInTheDocument()
+    expect(screen.getByTestId('email-source-select')).toHaveTextContent('Cartella Download')
   })
 
   it('lists a chosen folder with its label and lets the user go back to Download', async () => {
@@ -196,18 +207,16 @@ describe('ChooseScreen folder chips', () => {
     renderChoose()
     await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(screen.getByTestId('chip-choose-folder'))
+    await pickSource('source-option-choose')
 
     expect(await screen.findByTestId('email-row-custom')).toBeInTheDocument()
-    expect(screen.getByTestId('chip-custom-folder')).toHaveTextContent('Pratiche')
-    expect(screen.getByTestId('chip-custom-folder')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('chip-downloads')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('email-source-select')).toHaveTextContent('Pratiche')
 
-    fireEvent.click(screen.getByTestId('chip-downloads'))
+    await pickSource('source-option-downloads')
 
     expect(await screen.findByTestId('email-row-fresh')).toBeInTheDocument()
     expect(api.useDownloadsFolder).toHaveBeenCalledTimes(1)
-    expect(screen.queryByTestId('chip-custom-folder')).not.toBeInTheDocument()
+    expect(screen.getByTestId('email-source-select')).toHaveTextContent('Cartella Download')
   })
 
   it('keeps the current listing when the folder dialog is cancelled', async () => {
@@ -216,10 +225,11 @@ describe('ChooseScreen folder chips', () => {
     renderChoose()
     await screen.findByTestId('email-row-fresh')
 
-    fireEvent.click(screen.getByTestId('chip-choose-folder'))
+    await pickSource('source-option-choose')
 
     await waitFor(() => expect(api.chooseEmlFolder).toHaveBeenCalled())
     expect(await screen.findByTestId('email-row-fresh')).toBeInTheDocument()
+    expect(screen.getByTestId('email-source-select')).toHaveTextContent('Cartella Download')
   })
 })
 
@@ -234,6 +244,7 @@ describe('ChooseScreen opening an email', () => {
 
     const dialog = await screen.findByRole('dialog', { name: '«Report mensile»' })
     expect(getState().emailStep).toBe('choose')
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Così com/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: /Continua/ }))
 
     expect(getState().emailStep).toBe('folder')
@@ -248,19 +259,6 @@ describe('ChooseScreen opening an email', () => {
         })
       })
     )
-    expect(getState().selectedKey).toBe('listed-fresh')
-  })
-
-  it('goes straight to the folder step when the user asked not to be asked again', async () => {
-    const api = setup()
-    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
-    const { getState } = renderChoose(false)
-    const row = await screen.findByTestId('email-row-fresh')
-
-    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
-
-    await waitFor(() => expect(getState().emailStep).toBe('folder'))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(getState().selectedKey).toBe('listed-fresh')
   })
 
@@ -445,7 +443,7 @@ describe('ChooseScreen more actions', () => {
     fireEvent.click(within(row).getByRole('button', { name: item }))
   }
 
-  it('shows save and send next to Metti su Drive, without a hidden menu', async () => {
+  it('shows save next to Metti su Drive, without a hidden menu', async () => {
     setup()
     renderChoose()
 
@@ -453,7 +451,7 @@ describe('ChooseScreen more actions', () => {
 
     expect(within(row).getByRole('button', { name: 'Metti su Drive' })).toBeVisible()
     expect(within(row).getByRole('button', { name: 'Salva sul computer' })).toBeVisible()
-    expect(within(row).getByRole('button', { name: 'Invia per email' })).toBeVisible()
+    expect(within(row).queryByRole('button', { name: 'Invia per email' })).toBeNull()
     expect(within(row).queryByRole('button', { name: 'Altre azioni' })).toBeNull()
   })
 
@@ -472,21 +470,6 @@ describe('ChooseScreen more actions', () => {
     )
     expect(getState().files.map((file) => file.key)).toEqual(['listed-fresh'])
     expect(getState().emailStep).toBe('choose')
-  })
-
-  it('opens a new email with the document attached', async () => {
-    const api = setup()
-    api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
-    renderChoose()
-
-    await openMenuItem('email-row-fresh', 'Invia per email')
-
-    expect(await screen.findByTestId('action-result')).toHaveTextContent(
-      'Si è aperta una nuova email con il documento allegato.'
-    )
-    expect(api.createEmailDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ emailId: 'id-fresh.eml' })
-    )
   })
 
   it('saves an added file without opening it again', async () => {

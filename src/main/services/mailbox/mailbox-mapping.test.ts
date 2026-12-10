@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MAX_FILE_NAME_LENGTH } from '../../../shared/limits'
-import type { ImapListedFolder } from './imap-client'
+import type { ImapBodyNode, ImapListedFolder } from './imap-client'
 import {
   emlFileName,
   folderNameOf,
@@ -55,6 +55,89 @@ describe('toMailboxFolders', () => {
   })
 })
 
+function attachmentsOf(bodyStructure: ImapBodyNode): ReadonlyArray<string> {
+  return toMailboxEntry('id', { seq: 1, uid: 1, bodyStructure }).attachments
+}
+
+describe('toMailboxEntry attachments', () => {
+  it('collects attachments from nested multiparts and skips the body parts', () => {
+    const names = attachmentsOf({
+      type: 'multipart/mixed',
+      childNodes: [
+        {
+          type: 'multipart/alternative',
+          childNodes: [{ type: 'text/plain' }, { type: 'text/html' }]
+        },
+        {
+          type: 'application/pdf',
+          disposition: 'attachment',
+          dispositionParameters: { filename: 'Relazione è.pdf' }
+        },
+        {
+          type: 'multipart/mixed',
+          childNodes: [{ type: 'application/zip', parameters: { name: 'dati.zip' } }]
+        }
+      ]
+    })
+
+    expect(names).toEqual(['Relazione è.pdf', 'dati.zip'])
+  })
+
+  it('excludes inline images referenced by the body', () => {
+    const names = attachmentsOf({
+      type: 'multipart/related',
+      childNodes: [
+        { type: 'text/html' },
+        {
+          type: 'image/png',
+          id: '<logo@x>',
+          disposition: 'inline',
+          dispositionParameters: { filename: 'logo.png' }
+        },
+        { type: 'image/gif', id: '<pixel@x>', parameters: { name: 'pixel.gif' } },
+        {
+          type: 'application/pdf',
+          disposition: 'inline',
+          dispositionParameters: { filename: 'a.pdf' }
+        }
+      ]
+    })
+
+    expect(names).toEqual(['a.pdf'])
+  })
+
+  it('ignores unnamed attachments and messages without a structure', () => {
+    expect(attachmentsOf({ type: 'application/pdf', disposition: 'attachment' })).toEqual([])
+    expect(toMailboxEntry('id', { seq: 1, uid: 1 }).attachments).toEqual([])
+  })
+
+  it('cleans unsafe characters and caps the number of names', () => {
+    const childNodes = Array.from({ length: 15 }, (_, index) => ({
+      type: 'application/pdf',
+      disposition: 'attachment',
+      dispositionParameters: { filename: `f${index}\u202e.pdf` }
+    }))
+
+    const names = attachmentsOf({ type: 'multipart/mixed', childNodes })
+
+    expect(names).toHaveLength(10)
+    expect(names[0]).toBe('f0.pdf')
+  })
+
+  it('stops walking structures that nest too deeply', () => {
+    let node: ImapBodyNode = {
+      type: 'application/pdf',
+      disposition: 'attachment',
+      dispositionParameters: { filename: 'deep.pdf' }
+    }
+    for (let level = 0; level < 40; level += 1) {
+      node = { type: 'multipart/mixed', childNodes: [node] }
+    }
+
+    expect(attachmentsOf(node)).toEqual([])
+  })
+})
+
 describe('toMailboxEntry', () => {
   it('maps the envelope, size and seen flag', () => {
     const entry = toMailboxEntry('id-1', {
@@ -75,7 +158,8 @@ describe('toMailboxEntry', () => {
       from: { name: 'Mario', address: 'mario@example.it' },
       date: '2026-12-01T10:00:00.000Z',
       size: 2048,
-      seen: true
+      seen: true,
+      attachments: []
     })
   })
 
@@ -86,7 +170,8 @@ describe('toMailboxEntry', () => {
       from: null,
       date: null,
       size: 0,
-      seen: false
+      seen: false,
+      attachments: []
     })
   })
 

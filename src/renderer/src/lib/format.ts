@@ -30,6 +30,15 @@ export function countFileAttachments(attachments: ReadonlyArray<AttachmentMeta>)
   return attachments.filter(isFileAttachment).length
 }
 
+export function fileAttachmentNames(
+  attachments: ReadonlyArray<AttachmentMeta>
+): ReadonlyArray<string> {
+  return attachments
+    .filter(isFileAttachment)
+    .map(({ filename }) => filename)
+    .filter((name) => name !== '')
+}
+
 export function describeAttachmentCount(attachments: ReadonlyArray<AttachmentMeta>): string {
   const count = countFileAttachments(attachments)
   return count === 0 ? 'nessun allegato' : formatAttachmentCount(count)

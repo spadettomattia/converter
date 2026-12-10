@@ -7,7 +7,13 @@ import type {
 } from './imap-client'
 import { newestFirst } from './mailbox-mapping'
 
-export const LIST_QUERY: ImapListQuery = { uid: true, envelope: true, size: true, flags: true }
+export const LIST_QUERY: ImapListQuery = {
+  uid: true,
+  envelope: true,
+  size: true,
+  flags: true,
+  bodyStructure: true
+}
 export const SOURCE_QUERY: ImapSourceQuery = { uid: true, source: true }
 
 export class FolderUnavailableError extends Error {

@@ -14,6 +14,7 @@ function listed(fileName: string, folder: string): ListedEml {
     subject: `Oggetto ${fileName}`,
     from: { name: 'Anna', address: 'anna@example.com' },
     date: '2026-11-12T10:30:00.000Z',
+    attachments: ['a.pdf'],
     size: 10,
     modifiedAt: '2026-11-12T10:30:00.000Z',
     identity: { dev: 1, ino: fileName.length, size: 10, mtimeMs: 5 }
@@ -57,6 +58,7 @@ describe('createEmlFolderService', () => {
       subject: 'Oggetto a.eml',
       from: { name: 'Anna', address: 'anna@example.com' },
       date: '2026-11-12T10:30:00.000Z',
+      attachments: ['a.pdf'],
       size: 10,
       modifiedAt: '2026-11-12T10:30:00.000Z'
     })

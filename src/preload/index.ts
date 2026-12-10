@@ -13,7 +13,6 @@ const api: RendererApi = {
   openListedEml: (entryId) => ipcRenderer.invoke(IPC_CHANNELS.openListedEml, { entryId }),
   removeEmail: (emailId) => ipcRenderer.invoke(IPC_CHANNELS.removeEmail, { emailId }),
   exportDocument: (request) => ipcRenderer.invoke(IPC_CHANNELS.exportDocument, request),
-  createEmailDraft: (request) => ipcRenderer.invoke(IPC_CHANNELS.emailDraft, request),
   getDriveStatus: () => ipcRenderer.invoke(IPC_CHANNELS.driveStatus),
   uploadToDrive: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveUpload, request),
   connectDrive: () => ipcRenderer.invoke(IPC_CHANNELS.driveConnect),

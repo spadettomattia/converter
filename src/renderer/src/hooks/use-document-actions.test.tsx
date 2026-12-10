@@ -14,7 +14,7 @@ function file(): ReadyFile {
   return candidate
 }
 
-const PREFERENCES = { format: 'docx', includeAttachments: false, askBeforeUpload: true } as const
+const PREFERENCES = { format: 'docx', includeAttachments: false } as const
 
 describe('buildExportRequest', () => {
   it('uses the saved preferences and the original content when there is no draft', () => {
@@ -53,17 +53,6 @@ describe('useDocumentActions', () => {
     expect(result.current.error).toBeNull()
   })
 
-  it('opens a new email with the document attached', async () => {
-    const api = installMockApi()
-    const onSuccess = vi.fn()
-    const { result } = renderHook(() => useDocumentActions(stateFor(), onSuccess))
-
-    await act(() => result.current.run('email', file()))
-
-    expect(api.createEmailDraft).toHaveBeenCalled()
-    expect(onSuccess).toHaveBeenCalledWith({ kind: 'email', mode: 'draft' })
-  })
-
   it('ignores a cancelled save', async () => {
     const api = installMockApi()
     api.exportDocument.mockResolvedValue({ ok: false, reason: 'cancelled' })
@@ -91,13 +80,13 @@ describe('useDocumentActions', () => {
 
   it('shows a generic error when the call rejects', async () => {
     const api = installMockApi()
-    api.createEmailDraft.mockRejectedValue(new Error('ipc'))
+    api.exportDocument.mockRejectedValue(new Error('ipc'))
     const { result } = renderHook(() => useDocumentActions(stateFor(), vi.fn()))
 
-    await act(() => result.current.run('email', file()))
+    await act(() => result.current.run('save', file()))
 
     expect(result.current.error).toEqual({
-      kind: 'email',
+      kind: 'save',
       message: 'Qualcosa non ha funzionato. Riprova.'
     })
     expect(result.current.pending).toBeNull()

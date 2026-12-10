@@ -28,6 +28,7 @@ function toEntry(id: string, file: ListedEml): EmlFolderEntry {
     subject: file.subject,
     from: file.from,
     date: file.date,
+    attachments: file.attachments,
     size: file.size,
     modifiedAt: file.modifiedAt
   }

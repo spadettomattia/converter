@@ -8,12 +8,18 @@ import { cn } from '@renderer/lib/utils'
 const COLUMNS_GRID =
   'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3'
 
+const WIDE_MAIN_COLUMNS_GRID =
+  'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-3'
+
 export const DATA_LIST_MAIN = cn(COLUMNS_GRID, 'rounded-md px-4 py-3.5 text-left')
+
+export const DATA_LIST_MAIN_WIDE = cn(WIDE_MAIN_COLUMNS_GRID, 'rounded-md px-4 py-3.5 text-left')
 
 export const DATA_LIST_ACTIONS = 'flex shrink-0 items-center gap-1 pr-3 @4xl:gap-2'
 
 export const DATA_LIST_SLOT = {
   labelled: 'w-10 @4xl:w-[184px]',
+  compact: 'w-10 @4xl:w-[140px]',
   icon: 'w-10'
 } as const
 
@@ -30,20 +36,35 @@ export function DataListSlot({
 export function DataListColumns({
   name,
   detail,
-  actions
+  actions,
+  wideMain = false,
+  hideDetailWhenNarrow = false
 }: {
   name: string
   detail: string
   actions?: ReactNode
+  wideMain?: boolean
+  hideDetailWhenNarrow?: boolean
 }): React.JSX.Element {
   return (
     <div
       data-testid="data-list-columns"
       className="flex h-14 items-center border-b border-outline-variant text-sm leading-5 font-medium tracking-[0.1px] text-on-surface-variant"
     >
-      <div className={cn(COLUMNS_GRID, 'px-4')}>
+      <div
+        className={cn(
+          wideMain ? WIDE_MAIN_COLUMNS_GRID : COLUMNS_GRID,
+          'px-4',
+          hideDetailWhenNarrow && '@max-4xl:grid-cols-1'
+        )}
+      >
         <span>{name}</span>
-        <span>{detail}</span>
+        <span
+          data-testid="data-list-detail"
+          className={cn(wideMain && 'text-right', hideDetailWhenNarrow && '@max-4xl:hidden')}
+        >
+          {detail}
+        </span>
       </div>
       {actions && (
         <span aria-hidden className={DATA_LIST_ACTIONS}>

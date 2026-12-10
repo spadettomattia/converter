@@ -62,13 +62,13 @@ function expectUntouched(action: AppAction, state: AppState): AppState {
 }
 
 describe('appReducer', () => {
-  it('starts on the home view with pdf, the attachments list and the upload question', () => {
+  it('starts on the home view with pdf and the attachments list', () => {
     expect(initialState).toEqual({
       view: 'home',
       emailStep: 'choose',
       files: [],
       selectedKey: null,
-      preferences: { format: 'pdf', includeAttachments: true, askBeforeUpload: true },
+      preferences: { format: 'pdf', includeAttachments: true },
       drafts: {},
       uploaded: null,
       driveStart: null
@@ -139,14 +139,13 @@ describe('appReducer', () => {
 
   it('merges preference changes', () => {
     const next = expectUntouched(
-      { type: 'preferences-set', preferences: { format: 'docx', askBeforeUpload: false } },
+      { type: 'preferences-set', preferences: { format: 'docx', includeAttachments: false } },
       initialState
     )
 
     expect(next.preferences).toEqual({
       format: 'docx',
-      includeAttachments: true,
-      askBeforeUpload: false
+      includeAttachments: false
     })
   })
 
@@ -188,12 +187,64 @@ describe('appReducer', () => {
     })
   })
 
+  it('ignores an upload that ends after the conversion was abandoned', () => {
+    const state = stateWith({ view: 'email', emailStep: 'choose', selectedKey: null })
+
+    expect(expectUntouched({ type: 'upload-succeeded', result: UPLOADED }, state)).toBe(state)
+  })
+
+  it('leaves the done step when showing the uploaded folder in Drive', () => {
+    const folder = { id: 'folder-1', name: 'Condominio' }
+    const state = stateWith({ view: 'email', emailStep: 'done', uploaded: UPLOADED })
+
+    expect(expectUntouched({ type: 'drive-folder-shown', folder }, state)).toMatchObject({
+      view: 'drive',
+      driveStart: folder,
+      emailStep: 'choose',
+      uploaded: null
+    })
+  })
+
   it('opens Drive from the root when switching section after showing a folder', () => {
     const state = stateWith({ view: 'email', driveStart: { id: 'folder-1', name: 'Condominio' } })
 
     expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
       view: 'drive',
       driveStart: null
+    })
+  })
+
+  it('resets the email section to the list when leaving the done step', () => {
+    const uploaded = {
+      fileName: 'a.pdf',
+      fileId: 'f',
+      folderName: 'C',
+      folderId: 'c',
+      attachments: { uploaded: 0, failed: [] }
+    } as DriveUploadDone
+    const state = stateWith({ view: 'email', emailStep: 'done', uploaded })
+
+    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
+      view: 'drive',
+      emailStep: 'choose',
+      uploaded: null
+    })
+  })
+
+  it('keeps the conversion in progress when switching section', () => {
+    const state = stateWith({
+      view: 'email',
+      emailStep: 'folder',
+      selectedKey: 'b',
+      files: [ready],
+      drafts: { b: { type: 'doc' } }
+    })
+
+    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
+      view: 'drive',
+      emailStep: 'folder',
+      selectedKey: 'b',
+      drafts: { b: { type: 'doc' } }
     })
   })
 

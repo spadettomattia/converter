@@ -28,7 +28,6 @@ import {
   ATTACHMENTS_DIR_NAME,
   type OpenAttachmentDeps
 } from './services/attachments/open-attachment'
-import { DRAFTS_DIR_NAME, type DraftDeps } from './services/email-draft/open-draft'
 import { listEmlFiles, type EmlFolderFs } from './services/eml-folder/eml-folder-listing'
 import {
   createEmlFolderService,
@@ -55,19 +54,6 @@ const STATE_BYTES = 32
 const ENTRY_ID_SECRET_BYTES = 32
 
 const logError = (label: string) => (error: unknown) => logSafeError(label, error)
-
-export function createDraftDeps(): DraftDeps {
-  return {
-    draftsRoot: join(app.getPath('temp'), DRAFTS_DIR_NAME),
-    newId: randomUUID,
-    now: Date.now,
-    fs: { mkdir, writeFile, readdir, stat, rm },
-    openPath: (path) => shell.openPath(path),
-    openExternal: (url) => shell.openExternal(url),
-    showItemInFolder: (path) => shell.showItemInFolder(path),
-    logError: logError('Email draft failed')
-  }
-}
 
 export function createOpenAttachmentDeps(): OpenAttachmentDeps {
   return {

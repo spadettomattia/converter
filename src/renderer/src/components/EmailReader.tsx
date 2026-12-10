@@ -21,12 +21,11 @@ import {
 import type { ReadyFile } from '@renderer/state/app-state'
 
 type EmailReaderProps = {
-  file: ReadyFile
+  file: ReadyFile | null
   busy: boolean
   onClose: () => void
   onPutOnDrive: () => void
   onSave: () => void
-  onSendEmail: () => void
 }
 
 type AttachmentFailure = Extract<OpenAttachmentResult, { ok: false }>['reason']
@@ -133,20 +132,13 @@ function Attachments({
   )
 }
 
-export function EmailReader({
-  file,
-  busy,
-  onClose,
-  onPutOnDrive,
-  onSave,
-  onSendEmail
-}: EmailReaderProps): React.JSX.Element {
-  const { document } = file
-  const content = useMemo(() => buildReadingContent(document), [document])
-  const senderName = formatSenderName(document.from) || file.name
-  const to = formatAddresses(document.to)
-  const fileAttachments = document.attachments.filter(isFileAttachment)
+type ReaderFrameProps = {
+  toolbar: React.ReactNode
+  children: React.ReactNode
+  onClose: () => void
+}
 
+function ReaderFrame({ toolbar, children, onClose }: ReaderFrameProps): React.JSX.Element {
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -164,53 +156,97 @@ export function EmailReader({
           className="fixed top-[calc(50%+env(titlebar-area-height,0px)/2)] left-1/2 z-50 flex h-[calc(100vh-48px-env(titlebar-area-height,0px))] w-[min(960px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface-container-low text-on-surface shadow-[0_8px_28px_rgb(0_0_0/0.25)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
           <div className="flex h-14 shrink-0 items-center gap-1 border-b border-outline-variant px-2">
-            <ToolbarIcon icon="close" label="Chiudi" onClick={onClose} />
-            <span className="flex-1" />
-            <ToolbarIcon icon="save" label="Salva sul computer" disabled={busy} onClick={onSave} />
-            <ToolbarIcon
-              icon="forward_to_inbox"
-              label="Invia per email"
-              disabled={busy}
-              onClick={onSendEmail}
-            />
-            <Button className="ml-2" disabled={busy} onClick={onPutOnDrive}>
-              <Icon name="add_to_drive" size={20} />
-              Metti su Drive
-            </Button>
+            {toolbar}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8">
-            <DialogPrimitive.Title className="text-[22px] leading-snug font-normal text-balance">
-              {document.subject || NO_SUBJECT}
-            </DialogPrimitive.Title>
-            <div data-testid="email-preview-sender" className="mt-5 flex items-start gap-3">
-              <SenderAvatar label={senderName} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">
-                  <b className="font-semibold">{senderName}</b>
-                  {document.from && (
-                    <span className="text-on-surface-variant">
-                      {' '}
-                      &lt;{document.from.address}&gt;
-                    </span>
-                  )}
-                </p>
-                {to && <p className="truncate text-xs text-on-surface-variant">a {to}</p>}
-              </div>
-              <span className="shrink-0 text-xs text-on-surface-variant">
-                {formatDateTime(document.date)}
-              </span>
-            </div>
-            <div className="mt-4 pl-14">
-              <ReadOnlyDocument
-                content={content}
-                testId="email-preview-body"
-                className="text-[15px] leading-[1.7]"
-              />
-              <Attachments emailId={file.emailId} attachments={fileAttachments} />
-            </div>
-          </div>
+          {children}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  )
+}
+
+function ReaderLoading(): React.JSX.Element {
+  return (
+    <div
+      data-testid="email-preview-loading"
+      role="status"
+      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
+    >
+      <Icon name="progress_activity" size={48} className="animate-spin text-primary" />
+      <DialogPrimitive.Title className="text-lg font-medium">
+        Sto aprendo l&apos;email…
+      </DialogPrimitive.Title>
+      <p className="max-w-[420px] text-sm text-on-surface-variant">
+        Se ha allegati pesanti può volerci qualche secondo.
+      </p>
+    </div>
+  )
+}
+
+function ReaderContent({ file }: { file: ReadyFile }): React.JSX.Element {
+  const { document } = file
+  const content = useMemo(() => buildReadingContent(document), [document])
+  const senderName = formatSenderName(document.from) || file.name
+  const to = formatAddresses(document.to)
+  const fileAttachments = document.attachments.filter(isFileAttachment)
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8">
+      <DialogPrimitive.Title className="text-[22px] leading-snug font-normal text-balance">
+        {document.subject || NO_SUBJECT}
+      </DialogPrimitive.Title>
+      <div data-testid="email-preview-sender" className="mt-5 flex items-start gap-3">
+        <SenderAvatar label={senderName} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm">
+            <b className="font-semibold">{senderName}</b>
+            {document.from && (
+              <span className="text-on-surface-variant"> &lt;{document.from.address}&gt;</span>
+            )}
+          </p>
+          {to && <p className="truncate text-xs text-on-surface-variant">a {to}</p>}
+        </div>
+        <span className="shrink-0 text-xs text-on-surface-variant">
+          {formatDateTime(document.date)}
+        </span>
+      </div>
+      <div className="mt-4 pl-14">
+        <ReadOnlyDocument
+          content={content}
+          testId="email-preview-body"
+          className="text-[15px] leading-[1.7]"
+        />
+        <Attachments emailId={file.emailId} attachments={fileAttachments} />
+      </div>
+    </div>
+  )
+}
+
+export function EmailReader({
+  file,
+  busy,
+  onClose,
+  onPutOnDrive,
+  onSave
+}: EmailReaderProps): React.JSX.Element {
+  const locked = busy || file === null
+
+  return (
+    <ReaderFrame
+      onClose={onClose}
+      toolbar={
+        <>
+          <ToolbarIcon icon="close" label="Chiudi" onClick={onClose} />
+          <span className="flex-1" />
+          <ToolbarIcon icon="save" label="Salva sul computer" disabled={locked} onClick={onSave} />
+          <Button className="ml-2" disabled={locked} onClick={onPutOnDrive}>
+            <Icon name="add_to_drive" size={20} />
+            Metti su Drive
+          </Button>
+        </>
+      }
+    >
+      {file ? <ReaderContent file={file} /> : <ReaderLoading />}
+    </ReaderFrame>
   )
 }

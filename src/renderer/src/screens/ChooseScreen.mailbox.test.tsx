@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import type { EmlFolderListing } from '@shared/ipc'
 import { MAILBOX_PAGE_SIZE } from '@shared/limits'
@@ -29,6 +30,7 @@ const DOWNLOADS: EmlFolderListing = {
       from: null,
       date: null,
       size: 1024,
+      attachments: [],
       modifiedAt: '2026-01-01T10:00:00.000Z'
     }
   ]
@@ -39,7 +41,12 @@ const LISTING: MailboxListing = {
   folderName: 'INBOX',
   total: 2,
   entries: [
-    mailboxEntry({ id: 'm1', subject: 'Segnalazione rifiuti', seen: false }),
+    mailboxEntry({
+      id: 'm1',
+      subject: 'Segnalazione rifiuti',
+      seen: false,
+      attachments: ['segnalazione.pdf']
+    }),
     mailboxEntry({
       id: 'm2',
       subject: 'Verbale uscita',
@@ -58,18 +65,20 @@ function setup({ connected = true }: { connected?: boolean } = {}): MockApi {
   return api
 }
 
-function renderChoose(askBeforeUpload = true): ReturnType<typeof renderScreen> {
-  return renderScreen(ChooseScreen, {
-    ...initialState,
-    view: 'email',
-    preferences: { ...initialState.preferences, askBeforeUpload }
-  })
+function renderChoose(): ReturnType<typeof renderScreen> {
+  return renderScreen(ChooseScreen, { ...initialState, view: 'email' })
+}
+
+async function pickSource(testId: string): Promise<void> {
+  const user = userEvent.setup()
+  if (!screen.queryByTestId(testId)) await user.click(screen.getByTestId('email-source-select'))
+  const option = await screen.findByTestId(testId)
+  await waitFor(() => expect(option).not.toHaveAttribute('data-disabled'))
+  await user.click(option)
 }
 
 async function openMailbox(): Promise<void> {
-  await screen.findByTestId('chip-mailbox')
-  await waitFor(() => expect(screen.getByTestId('chip-mailbox')).toBeEnabled())
-  fireEvent.click(screen.getByTestId('chip-mailbox'))
+  await pickSource('source-option-mailbox')
 }
 
 async function connectThroughDialog(address = MOCK_MAIL_ACCOUNT.address): Promise<void> {
@@ -79,11 +88,18 @@ async function connectThroughDialog(address = MOCK_MAIL_ACCOUNT.address): Promis
   fireEvent.click(screen.getByTestId('mailbox-connect-submit'))
 }
 
-function chipOrder(): ReadonlyArray<string> {
-  return screen
-    .getAllByTestId(/^chip-/)
-    .map((chip) => chip.getAttribute('data-testid') ?? '')
-    .filter((id) => id === 'chip-mailbox' || id === 'chip-downloads')
+async function sourceOrder(): Promise<ReadonlyArray<string>> {
+  const user = userEvent.setup()
+  await user.click(screen.getByTestId('email-source-select'))
+  const order = (await screen.findAllByTestId(/^source-option-/))
+    .map((item) => item.getAttribute('data-testid') ?? '')
+    .filter((id) => id === 'source-option-mailbox' || id === 'source-option-downloads')
+  await user.keyboard('{Escape}')
+  return order
+}
+
+function sourceTrigger(): HTMLElement {
+  return screen.getByTestId('email-source-select')
 }
 
 describe('ChooseScreen connected mailbox first', () => {
@@ -92,8 +108,8 @@ describe('ChooseScreen connected mailbox first', () => {
     renderChoose()
 
     expect(await screen.findByTestId('mailbox-list')).toHaveTextContent('Segnalazione rifiuti')
-    expect(chipOrder()).toEqual(['chip-mailbox', 'chip-downloads'])
-    expect(screen.getByTestId('chip-mailbox')).toHaveAttribute('aria-pressed', 'true')
+    expect(await sourceOrder()).toEqual(['source-option-mailbox', 'source-option-downloads'])
+    expect(sourceTrigger()).toHaveTextContent('Casella email')
     expect(api.listMailbox).toHaveBeenCalledTimes(1)
   })
 
@@ -102,8 +118,7 @@ describe('ChooseScreen connected mailbox first', () => {
     renderChoose()
 
     expect(await screen.findByTestId('email-list')).toHaveTextContent('Dal computer')
-    await waitFor(() => expect(screen.getByTestId('chip-mailbox')).toBeEnabled())
-    expect(chipOrder()).toEqual(['chip-downloads', 'chip-mailbox'])
+    expect(await sourceOrder()).toEqual(['source-option-downloads', 'source-option-mailbox'])
     expect(api.listMailbox).not.toHaveBeenCalled()
   })
 
@@ -112,10 +127,10 @@ describe('ChooseScreen connected mailbox first', () => {
     renderChoose()
     await screen.findByTestId('mailbox-list')
 
-    fireEvent.click(screen.getByTestId('chip-downloads'))
+    await pickSource('source-option-downloads')
 
     expect(await screen.findByTestId('email-list')).toHaveTextContent('Dal computer')
-    expect(chipOrder()).toEqual(['chip-mailbox', 'chip-downloads'])
+    expect(await sourceOrder()).toEqual(['source-option-mailbox', 'source-option-downloads'])
   })
 })
 
@@ -131,8 +146,7 @@ describe('ChooseScreen mailbox source', () => {
     expect(await screen.findByTestId('mailbox-row-m1')).toBeInTheDocument()
     expect(screen.queryByTestId('connect-mailbox-dialog')).not.toBeInTheDocument()
     expect(screen.queryByTestId('email-row-fresh')).not.toBeInTheDocument()
-    expect(screen.getByTestId('chip-mailbox')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('chip-downloads')).toHaveAttribute('aria-pressed', 'false')
+    expect(sourceTrigger()).toHaveTextContent('Casella email')
     expect(api.listMailbox).toHaveBeenCalledWith({ count: MAILBOX_PAGE_SIZE })
   })
 
@@ -157,7 +171,7 @@ describe('ChooseScreen mailbox source', () => {
     await openMailbox()
     await screen.findByTestId('mailbox-row-m1')
 
-    fireEvent.click(screen.getByTestId('chip-downloads'))
+    await pickSource('source-option-downloads')
 
     expect(await screen.findByTestId('email-row-fresh')).toBeInTheDocument()
     expect(screen.queryByTestId('mailbox-row-m1')).not.toBeInTheDocument()
@@ -173,7 +187,8 @@ describe('ChooseScreen mailbox source', () => {
     const unread = await screen.findByTestId('mailbox-row-m1')
     expect(unread).toHaveTextContent('Segnalazione rifiuti')
     expect(unread).toHaveTextContent('Lucia Verdi · lucia@example.com')
-    expect(unread).toHaveTextContent('52 KB')
+    expect(unread).not.toHaveTextContent('KB')
+    expect(within(unread).getByTestId('email-attachments')).toHaveTextContent('segnalazione.pdf')
     expect(within(unread).getByTestId('badge-new')).toBeInTheDocument()
     expect(within(screen.getByTestId('mailbox-row-m2')).queryByTestId('badge-new')).toBeNull()
     expect(screen.getByTestId('choose-subtitle')).toHaveTextContent(MOCK_MAIL_ACCOUNT.address)
@@ -309,7 +324,7 @@ describe('ChooseScreen mailbox source', () => {
 
     await waitFor(() => expect(api.disconnectMailbox).toHaveBeenCalledTimes(1))
     expect(await screen.findByTestId('email-row-fresh')).toBeInTheDocument()
-    expect(screen.getByTestId('chip-mailbox')).toHaveAttribute('aria-pressed', 'false')
+    expect(sourceTrigger()).toHaveTextContent('Cartella Download')
   })
 })
 
@@ -350,7 +365,7 @@ describe('ChooseScreen mailbox folders column', () => {
     expect(folders).toHaveTextContent(MOCK_MAIL_ACCOUNT.address)
     expect(await within(folders).findByTestId('mailbox-folder-INBOX')).toBeVisible()
 
-    fireEvent.click(screen.getByTestId('chip-downloads'))
+    await pickSource('source-option-downloads')
 
     expect(
       screen.queryByRole('navigation', { name: 'Cartelle della casella' })
@@ -416,18 +431,17 @@ describe('ChooseScreen mailbox rows', () => {
     return screen.findByTestId(rowId)
   }
 
-  it('opens a mailbox email as a listed file and moves to the folder step', async () => {
+  it('opens a mailbox email as a listed file and asks how to upload it', async () => {
     const api = setup()
     api.openMailboxMessage.mockResolvedValue(okResult('m1.eml'))
-    const { getState } = renderChoose(false)
+    const { getState } = renderChoose()
     const row = await openRow('mailbox-row-m1')
 
     fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
 
-    await waitFor(() => expect(getState().emailStep).toBe('folder'))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(api.openMailboxMessage).toHaveBeenCalledWith('m1')
     expect(api.openListedEml).not.toHaveBeenCalled()
-    expect(getState().selectedKey).toBe('mailbox-m1')
     expect(getState().files).toEqual([
       expect.objectContaining({ key: 'mailbox-m1', listed: true, emailId: 'id-m1.eml' })
     ])

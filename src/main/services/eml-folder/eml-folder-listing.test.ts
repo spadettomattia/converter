@@ -9,6 +9,7 @@ import {
   MAX_SUBJECT_LENGTH,
   extractHeaderBlock,
   listEmlFiles,
+  readAttachmentNames,
   readHeaderSummary,
   type EmlFolderFs
 } from './eml-folder-listing'
@@ -122,6 +123,66 @@ describe('readHeaderSummary', () => {
   })
 })
 
+const MIXED_HEAD = [
+  'From: a@b.it',
+  'Subject: Allegati',
+  'MIME-Version: 1.0',
+  'Content-Type: multipart/mixed; boundary="B"',
+  '',
+  '--B',
+  'Content-Type: text/plain',
+  '',
+  'ciao',
+  '--B',
+  'Content-Type: application/pdf; name="=?UTF-8?Q?Relazione_=C3=A8.pdf?="',
+  "Content-Disposition: attachment; filename*=UTF-8''Relazione%20%C3%A8.pdf",
+  'Content-Transfer-Encoding: base64',
+  '',
+  'QUJDRA==',
+  '--B',
+  'Content-Type: image/png; name="logo.png"',
+  'Content-Disposition: inline; filename="logo.png"',
+  'Content-ID: <logo@x>',
+  'Content-Transfer-Encoding: base64',
+  '',
+  'QUJDRA==',
+  '--B',
+  'Content-Type: application/zip; name="=?UTF-8?B?ZGF0w6AuemlwCg==?="',
+  'Content-Disposition: attachment',
+  '',
+  'QUJDRA==',
+  '--B',
+  'Content-Type: application/octet-stream; name="tagliato.bin"',
+  'Content-Disposition: attachment; filename="tagliato.bin"',
+  'Content-Transfer-Encoding: base64',
+  '',
+  'QUJDRGVmZ2hp'
+].join('\r\n')
+
+describe('readAttachmentNames', () => {
+  it('decodes encoded names, skips inline images and keeps a truncated tail', async () => {
+    const names = await readAttachmentNames(encode(MIXED_HEAD))
+
+    expect(names).toEqual(['Relazione è.pdf', 'datà.zip', 'tagliato.bin'])
+  })
+
+  it('returns nothing for a message that is not multipart', async () => {
+    expect(await readAttachmentNames(encode('Subject: x\r\n\r\nbody'))).toEqual([])
+  })
+
+  it('returns the parts found before a truncated head ends', async () => {
+    const cut = MIXED_HEAD.indexOf('--B\r\nContent-Type: image/png')
+
+    expect(await readAttachmentNames(encode(MIXED_HEAD.slice(0, cut)))).toEqual(['Relazione è.pdf'])
+  })
+
+  it('strips control characters from names', async () => {
+    const head = MIXED_HEAD.replaceAll('tagliato.bin', '=?UTF-8?Q?x=01.bin?=')
+
+    expect(await readAttachmentNames(encode(head))).toContain('x.bin')
+  })
+})
+
 describe('listEmlFiles', () => {
   const logError = vi.fn()
 
@@ -142,9 +203,18 @@ describe('listEmlFiles', () => {
       subject: 'Ciao',
       from: null,
       date: null,
+      attachments: [],
       size: 100,
       modifiedAt: new Date(3_000).toISOString()
     })
+  })
+
+  it('lists the attachment names found in the head of each file', async () => {
+    const fs = fakeFs([{ name: 'multi.eml', head: MIXED_HEAD }])
+
+    const [entry] = await listEmlFiles({ fs, join, logError }, '/dir')
+
+    expect(entry?.attachments).toEqual(['Relazione è.pdf', 'datà.zip', 'tagliato.bin'])
   })
 
   it('skips files larger than the eml limit and empty ones', async () => {

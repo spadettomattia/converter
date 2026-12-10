@@ -1,7 +1,9 @@
+import { EmailAttachmentChips } from '@renderer/components/EmailAttachmentChips'
 import { Avatar, SenderAvatar } from '@renderer/components/SenderAvatar'
 import { Button } from '@renderer/components/ui/button'
 import {
   DATA_LIST_MAIN,
+  DATA_LIST_MAIN_WIDE,
   DATA_LIST_SLOT,
   DataListAction,
   DataListRow,
@@ -11,22 +13,24 @@ import { Icon } from '@renderer/components/ui/icon'
 import { Tooltip } from '@renderer/components/ui/tooltip'
 import { cn } from '@renderer/lib/utils'
 
+export type RowBusyAction = 'open' | 'drive' | 'save'
+
 type EmailRowProps = {
   testId: string
   title: string
   sender: string
   avatarLabel: string
   dateText: string
-  sizeText: string
+  attachments: ReadonlyArray<string>
   isNew?: boolean
   primary?: boolean
   busy?: boolean
+  busyAction?: RowBusyAction | null
   disabled?: boolean
   removeSlot?: boolean
   onOpen: () => void
   onPutOnDrive: () => void
   onSave: () => void
-  onSendEmail: () => void
   onRemove?: () => void
 }
 
@@ -62,11 +66,13 @@ function RowIconAction({
   icon,
   label,
   disabled,
+  busy = false,
   onClick
 }: {
   icon: string
   label: string
   disabled: boolean
+  busy?: boolean
   onClick: () => void
 }): React.JSX.Element {
   return (
@@ -77,10 +83,14 @@ function RowIconAction({
           size="icon"
           aria-label={label}
           className="text-on-surface-variant"
-          disabled={disabled}
+          disabled={disabled || busy}
           onClick={onClick}
         >
-          <Icon name={icon} size={22} />
+          <Icon
+            name={busy ? 'progress_activity' : icon}
+            size={22}
+            className={busy ? 'animate-spin' : undefined}
+          />
         </Button>
       </Tooltip>
     </DataListSlot>
@@ -91,7 +101,6 @@ export function EmailColumnsSpacer({ removeSlot }: { removeSlot: boolean }): Rea
   return (
     <>
       <DataListSlot width={DATA_LIST_SLOT.labelled} />
-      <DataListSlot width={DATA_LIST_SLOT.icon} />
       <DataListSlot width={DATA_LIST_SLOT.icon} />
       {removeSlot && <DataListSlot width={DATA_LIST_SLOT.icon} />}
     </>
@@ -104,22 +113,23 @@ export function EmailRow({
   sender,
   avatarLabel,
   dateText,
-  sizeText,
+  attachments,
   isNew = false,
   primary = false,
   busy = false,
+  busyAction = null,
   disabled = false,
   removeSlot = false,
   onOpen,
   onPutOnDrive,
   onSave,
-  onSendEmail,
   onRemove
 }: EmailRowProps): React.JSX.Element {
   return (
     <DataListRow
       data-testid={testId}
       data-status="ready"
+      data-busy={busy || undefined}
       actions={
         <>
           <DataListSlot width={DATA_LIST_SLOT.labelled}>
@@ -127,22 +137,17 @@ export function EmailRow({
               icon="add_to_drive"
               label="Metti su Drive"
               variant={primary ? 'filled' : 'tonal'}
-              busy={busy}
-              disabled={disabled}
+              busy={busy && busyAction === 'drive'}
+              disabled={disabled || busy}
               onClick={onPutOnDrive}
             />
           </DataListSlot>
           <RowIconAction
             icon="save"
             label="Salva sul computer"
-            disabled={disabled}
+            busy={busy && busyAction === 'save'}
+            disabled={disabled || busy}
             onClick={onSave}
-          />
-          <RowIconAction
-            icon="forward_to_inbox"
-            label="Invia per email"
-            disabled={disabled}
-            onClick={onSendEmail}
           />
           <RemoveSlot show={removeSlot} onRemove={onRemove} />
         </>
@@ -152,9 +157,9 @@ export function EmailRow({
         type="button"
         data-testid={`${testId}-open`}
         title="Leggi l'email"
-        disabled={disabled}
+        disabled={disabled || busy}
         className={cn(
-          DATA_LIST_MAIN,
+          DATA_LIST_MAIN_WIDE,
           'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-default'
         )}
         onClick={onOpen}
@@ -178,10 +183,14 @@ export function EmailRow({
                 {sender}
               </span>
             )}
+            <EmailAttachmentChips names={attachments} />
           </span>
         </span>
-        <span className="truncate text-sm text-on-surface-variant">
-          {dateText} · {sizeText}
+        <span
+          data-testid="email-date"
+          className="text-right text-sm whitespace-nowrap text-on-surface-variant"
+        >
+          {dateText}
         </span>
       </button>
     </DataListRow>
@@ -212,7 +221,6 @@ export function StatusRow({
       actions={
         <>
           <DataListSlot width={DATA_LIST_SLOT.labelled} />
-          <DataListSlot width={DATA_LIST_SLOT.icon} />
           <DataListSlot width={DATA_LIST_SLOT.icon} />
           <RemoveSlot show={removeSlot} onRemove={onRemove} />
         </>

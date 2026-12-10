@@ -2,6 +2,8 @@ import PostalMime from 'postal-mime'
 
 import type { EmailAddress } from '../../../shared/email'
 import { MAX_EML_SIZE_BYTES, MAX_FILE_NAME_LENGTH } from '../../../shared/limits'
+import { cleanAttachmentNames } from '../attachment-names'
+import { cleanText } from '../clean-text'
 import type { FileIdentity } from '../eml-file-reader'
 import { flattenAddress, toIsoDate } from '../eml-parser'
 
@@ -11,17 +13,9 @@ export const MAX_SUBJECT_LENGTH = 200
 export const MAX_SENDER_NAME_LENGTH = 200
 export const MAX_ADDRESS_LENGTH = 320
 
-const UNSAFE_RANGES: ReadonlyArray<readonly [number, number]> = [
-  [0x0000, 0x001f],
-  [0x007f, 0x009f],
-  [0x061c, 0x061c],
-  [0x200e, 0x200f],
-  [0x202a, 0x202e],
-  [0x2066, 0x2069]
-]
-
 const EML_EXTENSION = /\.eml$/i
 const HEADER_END = /\r?\n\r?\n/
+const MULTIPART_HEADER = /^content-type:\s*multipart\//im
 const HEADER_TERMINATOR = '\r\n\r\n'
 const MISSING_ENTRY_CODE = 'ENOENT'
 const CHUNK_SIZE = 32
@@ -58,6 +52,7 @@ export type ListedEml = {
   readonly subject: string
   readonly from: EmailAddress | null
   readonly date: string | null
+  readonly attachments: ReadonlyArray<string>
   readonly size: number
   readonly modifiedAt: string
   readonly identity: FileIdentity
@@ -84,15 +79,6 @@ function isMissingEntry(error: unknown): boolean {
   return (error as { readonly code?: unknown } | null)?.code === MISSING_ENTRY_CODE
 }
 
-function isSafeCharacter(character: string): boolean {
-  const code = character.codePointAt(0) ?? 0
-  return !UNSAFE_RANGES.some(([from, to]) => code >= from && code <= to)
-}
-
-function cleanText(value: string, maxLength: number): string {
-  return Array.from(value).filter(isSafeCharacter).slice(0, maxLength).join('').trim()
-}
-
 function cleanSender(sender: EmailAddress | null): EmailAddress | null {
   return sender
     ? {
@@ -106,6 +92,39 @@ export function extractHeaderBlock(bytes: Uint8Array): Uint8Array {
   const text = Buffer.from(bytes).toString('latin1')
   const end = HEADER_END.exec(text)?.index ?? text.length
   return Buffer.from(text.slice(0, end), 'latin1')
+}
+
+type ParsedAttachment = {
+  readonly filename?: string | null
+  readonly disposition?: string | null
+  readonly contentId?: string | null
+}
+
+function attachmentNameOf(attachment: ParsedAttachment): string | null {
+  const name = attachment.filename ?? ''
+  const referencedInBody =
+    attachment.disposition !== 'attachment' && (attachment.contentId ?? '') !== ''
+  return name !== '' && !referencedInBody ? name : null
+}
+
+function listedAttachmentNames(
+  attachments: ReadonlyArray<ParsedAttachment>
+): ReadonlyArray<string> {
+  const names = attachments.map(attachmentNameOf)
+  return cleanAttachmentNames(names.filter((name): name is string => name !== null))
+}
+
+export async function readAttachmentNames(bytes: Uint8Array): Promise<ReadonlyArray<string>> {
+  const headers = Buffer.from(extractHeaderBlock(bytes)).toString('latin1')
+  if (!MULTIPART_HEADER.test(headers)) {
+    return []
+  }
+  try {
+    const email = await PostalMime.parse(Buffer.from(bytes))
+    return listedAttachmentNames(email.attachments)
+  } catch {
+    return []
+  }
 }
 
 export async function readHeaderSummary(bytes: Uint8Array): Promise<HeaderSummary | null> {
@@ -148,8 +167,11 @@ async function describeFile(
   { path, fileName, identity }: Candidate
 ): Promise<ListedEml> {
   let summary: HeaderSummary | null = null
+  let attachments: ReadonlyArray<string> = []
   try {
-    summary = await readHeaderSummary(await fs.readHead(path, EML_HEADER_MAX_BYTES))
+    const head = await fs.readHead(path, EML_HEADER_MAX_BYTES)
+    summary = await readHeaderSummary(head)
+    attachments = await readAttachmentNames(head)
   } catch (error) {
     logError(error)
   }
@@ -160,6 +182,7 @@ async function describeFile(
     subject: summary?.subject ?? displayName,
     from: summary?.from ?? null,
     date: summary?.date ?? null,
+    attachments,
     size: identity.size,
     modifiedAt: new Date(identity.mtimeMs).toISOString(),
     identity

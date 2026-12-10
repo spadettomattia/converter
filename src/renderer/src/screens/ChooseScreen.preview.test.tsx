@@ -9,6 +9,7 @@ import {
   failResult,
   installMockApi,
   mailboxEntry,
+  makeDocument,
   MOCK_MAIL_ACCOUNT,
   okResult,
   type MockApi
@@ -26,6 +27,7 @@ const DOWNLOADS: EmlFolderListing = {
       from: { name: 'Mario Rossi', address: 'mario@example.com' },
       date: '2026-12-05T09:00:00.000Z',
       size: 184 * 1024,
+      attachments: [],
       modifiedAt: '2026-12-05T09:00:00.000Z'
     }
   ]
@@ -68,16 +70,14 @@ function setup({ mailbox = false }: { mailbox?: boolean } = {}): MockApi {
 }
 
 function renderChoose(): ReturnType<typeof renderScreen> {
-  return renderScreen(ChooseScreen, {
-    ...initialState,
-    view: 'email',
-    preferences: { ...initialState.preferences, askBeforeUpload: true }
-  })
+  return renderScreen(ChooseScreen, { ...initialState, view: 'email' })
 }
 
 async function openPreview(rowTestId: string): Promise<HTMLElement> {
   fireEvent.click(await screen.findByTestId(`${rowTestId}-open`))
-  return screen.findByTestId('email-preview')
+  const preview = await screen.findByTestId('email-preview')
+  await within(preview).findByTestId('email-preview-body')
+  return preview
 }
 
 describe('ChooseScreen email preview', () => {
@@ -108,6 +108,118 @@ describe('ChooseScreen email preview', () => {
     expect(api.openMailboxMessage).toHaveBeenCalledWith('m1')
     expect(screen.getByTestId('mailbox-folder-nav')).toBeInTheDocument()
     expect(await within(preview).findByTestId('email-preview-body')).toHaveTextContent(BODY)
+  })
+
+  it('shows a loading window right away and the email once it is read', async () => {
+    const api = setup()
+    let finish: (value: Awaited<ReturnType<typeof api.openListedEml>>) => void = () => undefined
+    const pending = new Promise<Awaited<ReturnType<typeof api.openListedEml>>>((resolve) => {
+      finish = resolve
+    })
+    api.openListedEml.mockReturnValue(pending)
+    renderChoose()
+
+    fireEvent.click(await screen.findByTestId('email-row-fresh-open'))
+
+    expect(await screen.findByTestId('email-preview-loading')).toHaveTextContent('Sto aprendo')
+    expect(screen.getByTestId('email-row-fresh')).toHaveAttribute('data-busy', 'true')
+    expect(
+      within(screen.getByTestId('email-row-fresh')).getByRole('button', {
+        name: 'Salva sul computer',
+        hidden: true
+      })
+    ).toBeDisabled()
+
+    finish(
+      okResult('fresh.eml', {
+        subject: 'Fattura marzo',
+        html: `<p>${BODY}</p>`,
+        text: BODY,
+        attachments: []
+      })
+    )
+
+    expect(await screen.findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
+  })
+
+  it('shows the spinner on the save icon only while saving', async () => {
+    const api = setup()
+    api.openListedEml.mockReturnValue(new Promise(() => undefined))
+    renderChoose()
+
+    fireEvent.click(await screen.findByTestId('email-row-fresh-open'))
+    await screen.findByTestId('email-preview-loading')
+
+    const row = within(screen.getByTestId('email-row-fresh'))
+    const save = row.getByRole('button', { name: 'Salva sul computer', hidden: true })
+    expect(save).toBeDisabled()
+    expect(save).toHaveTextContent('save')
+    expect(save).not.toHaveTextContent('progress_activity')
+    expect(row.getByRole('button', { name: 'Metti su Drive', hidden: true })).not.toHaveAttribute(
+      'aria-busy'
+    )
+  })
+
+  it('shows the spinner on the save icon while the email is being saved', async () => {
+    const api = setup()
+    api.openListedEml.mockReturnValue(new Promise(() => undefined))
+    renderChoose()
+
+    const row = within(await screen.findByTestId('email-row-fresh'))
+    fireEvent.click(row.getByRole('button', { name: 'Salva sul computer' }))
+
+    await waitFor(() =>
+      expect(
+        row.getByRole('button', { name: 'Salva sul computer', hidden: true })
+      ).toHaveTextContent('progress_activity')
+    )
+    expect(row.getByRole('button', { name: 'Metti su Drive', hidden: true })).not.toHaveAttribute(
+      'aria-busy'
+    )
+  })
+
+  it('opens an already read email without flashing the loading window', async () => {
+    const api = setup()
+    const cached = {
+      key: 'listed-fresh',
+      name: 'fresh.eml',
+      size: 10,
+      status: 'ready',
+      emailId: 'id-fresh',
+      listed: true,
+      document: makeDocument({ subject: 'Fattura marzo', html: `<p>${BODY}</p>`, text: BODY })
+    } as const
+    renderScreen(ChooseScreen, { ...initialState, view: 'email', files: [cached] })
+
+    fireEvent.click(await screen.findByTestId('email-row-fresh-open'))
+
+    expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(api.openListedEml).not.toHaveBeenCalled()
+  })
+
+  it('closes the loading window when the email cannot be opened', async () => {
+    const api = setup()
+    api.openListedEml.mockResolvedValue(failResult('fresh.eml', 'parse'))
+    renderChoose()
+
+    fireEvent.click(await screen.findByTestId('email-row-fresh-open'))
+
+    expect(await screen.findByTestId('open-error')).toBeVisible()
+    expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
+  })
+
+  it('does not read the same email again when it is opened twice', async () => {
+    const api = setup()
+    renderChoose()
+    const preview = await openPreview('email-row-fresh')
+    fireEvent.click(within(preview).getByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.queryByTestId('email-preview')).not.toBeInTheDocument())
+
+    await openPreview('email-row-fresh')
+
+    expect(api.openListedEml).toHaveBeenCalledTimes(1)
   })
 
   it('closes the email without doing anything else', async () => {

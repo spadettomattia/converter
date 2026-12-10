@@ -69,6 +69,7 @@ export type MailboxEntry = {
   readonly date: string | null
   readonly size: number
   readonly seen: boolean
+  readonly attachments: ReadonlyArray<string>
 }
 
 export type MailboxListing = {

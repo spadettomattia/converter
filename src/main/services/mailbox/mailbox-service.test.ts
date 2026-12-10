@@ -257,7 +257,8 @@ describe('MailboxService list', () => {
       uid: true,
       envelope: true,
       size: true,
-      flags: true
+      flags: true,
+      bodyStructure: true
     })
     expect(clients[0]?.getMailboxLock).toHaveBeenCalledWith('INBOX', { readOnly: true })
     expect(clients[0]?.releases).toHaveBeenCalledTimes(1)

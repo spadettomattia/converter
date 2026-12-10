@@ -1,26 +1,24 @@
 import { useCallback, useState } from 'react'
 
 import type { DocNode } from '@shared/document'
-import type { EmailDraftMode, ExportRequest, SavedAttachments } from '@shared/ipc'
+import type { ExportRequest, SavedAttachments } from '@shared/ipc'
 
 import { buildEditorContent } from '@renderer/lib/editor-content'
 import { DOC_UNAVAILABLE_MESSAGE, GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
 import type { AppState, ReadyFile } from '@renderer/state/app-state'
 
-export type ActionKind = 'save' | 'email'
+export type ActionKind = 'save'
 
 export type ActionError = {
   readonly kind: ActionKind
   readonly message: string
 }
 
-export type ActionSuccess =
-  | {
-      readonly kind: 'saved'
-      readonly fileName: string
-      readonly attachments: SavedAttachments
-    }
-  | { readonly kind: 'email'; readonly mode: EmailDraftMode }
+export type ActionSuccess = {
+  readonly kind: 'saved'
+  readonly fileName: string
+  readonly attachments: SavedAttachments
+}
 
 export type DocumentActions = {
   readonly pending: ActionKind | null
@@ -54,14 +52,10 @@ function failureOutcome(kind: ActionKind, failure: Failure): Outcome {
 }
 
 async function perform(kind: ActionKind, request: ExportRequest): Promise<Outcome> {
-  if (kind === 'save') {
-    const result = await window.api.exportDocument(request)
-    return result.ok
-      ? { kind: 'saved', fileName: result.fileName, attachments: result.attachments }
-      : failureOutcome(kind, result)
-  }
-  const result = await window.api.createEmailDraft(request)
-  return result.ok ? { kind: 'email', mode: result.mode } : failureOutcome(kind, result)
+  const result = await window.api.exportDocument(request)
+  return result.ok
+    ? { kind: 'saved', fileName: result.fileName, attachments: result.attachments }
+    : failureOutcome(kind, result)
 }
 
 function isActionError(outcome: Outcome): outcome is ActionError {

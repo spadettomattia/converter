@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 
 import type {
+  ImapBodyNode,
   ImapClient,
   ImapConnectionConfig,
   ImapFetchedMessage,
@@ -16,6 +17,7 @@ export type FakeMessage = {
   readonly date?: Date
   readonly flags?: ReadonlyArray<string>
   readonly source?: string
+  readonly bodyStructure?: ImapBodyNode
 }
 
 export type FakeFolder = {
@@ -71,7 +73,8 @@ function toFetched(message: FakeMessage, seq: number): ImapFetchedMessage {
     uid: message.uid,
     size: message.size,
     flags: new Set(message.flags ?? []),
-    envelope: { subject: message.subject, from: message.from, date: message.date }
+    envelope: { subject: message.subject, from: message.from, date: message.date },
+    ...(message.bodyStructure === undefined ? {} : { bodyStructure: message.bodyStructure })
   }
 }
 

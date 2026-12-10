@@ -21,12 +21,22 @@ export type ImapConnectionConfig = {
 
 export type ImapAddress = { readonly name?: string; readonly address?: string }
 
+export type ImapBodyNode = {
+  readonly type?: string
+  readonly id?: string
+  readonly disposition?: string
+  readonly parameters?: Readonly<Record<string, string>>
+  readonly dispositionParameters?: Readonly<Record<string, string>>
+  readonly childNodes?: ReadonlyArray<ImapBodyNode>
+}
+
 export type ImapFetchedMessage = {
   readonly seq: number
   readonly uid: number
   readonly size?: number
   readonly flags?: ReadonlySet<string>
   readonly source?: Uint8Array
+  readonly bodyStructure?: ImapBodyNode
   readonly envelope?: {
     readonly date?: Date | string
     readonly subject?: string
@@ -52,6 +62,7 @@ export type ImapListQuery = {
   readonly envelope: true
   readonly size: true
   readonly flags: true
+  readonly bodyStructure: true
 }
 
 export type ImapSourceQuery = { readonly uid: true; readonly source: true }

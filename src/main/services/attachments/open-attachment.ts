@@ -2,12 +2,7 @@ import { join } from 'node:path'
 
 import { isOpenableAttachment } from '../../../shared/attachments'
 import type { OpenAttachmentResult } from '../../../shared/ipc'
-import {
-  cleanupStaleEntries,
-  type CleanupDeps,
-  type DraftDeps,
-  type DraftFs
-} from '../email-draft/open-draft'
+import { cleanupStaleEntries, type CleanupDeps, type TempFs } from '../temp-entries'
 import type { AttachmentFile } from './attachment-files'
 
 export const ATTACHMENTS_DIR_NAME = 'converti-attachments'
@@ -17,9 +12,9 @@ const ZONE_IDENTIFIER_CONTENT = '[ZoneTransfer]\r\nZoneId=3\r\n'
 export type OpenAttachmentDeps = {
   readonly attachmentsRoot: string
   readonly newId: () => string
-  readonly fs: DraftFs
+  readonly fs: TempFs
   readonly openPath: (path: string) => Promise<string>
-} & Pick<DraftDeps, 'now' | 'logError'>
+} & Pick<CleanupDeps, 'now' | 'logError'>
 
 export async function openAttachmentFile(
   file: AttachmentFile,

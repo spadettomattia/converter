@@ -76,6 +76,7 @@ export function mailboxEntry(overrides: Partial<MailboxEntry> & { id: string }):
     date: '2026-12-05T09:00:00.000Z',
     size: 52 * 1024,
     seen: true,
+    attachments: [],
     ...overrides
   }
 }
@@ -98,9 +99,6 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       fileName: 'documento.pdf',
       attachments: { saved: 0, failed: [] }
     }),
-    createEmailDraft: vi
-      .fn<RendererApi['createEmailDraft']>()
-      .mockResolvedValue({ ok: true, mode: 'draft' }),
     getDriveStatus: vi
       .fn<RendererApi['getDriveStatus']>()
       .mockResolvedValue({ configured: true, connected: false }),

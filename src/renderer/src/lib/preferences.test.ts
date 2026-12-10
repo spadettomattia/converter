@@ -21,7 +21,7 @@ describe('preferences', () => {
 
   it('reads back what was saved', () => {
     const storage = memoryStorage()
-    const saved = { format: 'docx', includeAttachments: false, askBeforeUpload: false } as const
+    const saved = { format: 'docx', includeAttachments: false } as const
 
     savePreferences(saved, storage)
 
@@ -41,6 +41,14 @@ describe('preferences', () => {
     const storage = memoryStorage({ 'converti.preferences': '{"format":"doc"}' })
 
     expect(loadPreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES, format: 'doc' })
+  })
+
+  it('ignores the removed askBeforeUpload key in stored preferences', () => {
+    const storage = memoryStorage({
+      'converti.preferences': '{"format":"doc","includeAttachments":false,"askBeforeUpload":false}'
+    })
+
+    expect(loadPreferences(storage)).toEqual({ format: 'doc', includeAttachments: false })
   })
 
   it('works without storage', () => {

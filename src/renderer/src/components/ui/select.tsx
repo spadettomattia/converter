@@ -83,4 +83,17 @@ function SelectItem({
   )
 }
 
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue }
+function SelectSeparator({
+  className,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Separator>): React.JSX.Element {
+  return (
+    <SelectPrimitive.Separator
+      data-slot="select-separator"
+      className={cn('-mx-1 my-1 h-px bg-outline-variant', className)}
+      {...props}
+    />
+  )
+}
+
+export { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue }

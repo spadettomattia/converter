@@ -1,6 +1,7 @@
-import { useCallback, useState, type Dispatch } from 'react'
+import { useCallback, useRef, useState, type Dispatch } from 'react'
 
 import type { EmlFolderEntry, EmlParseResult } from '@shared/ipc'
+import { MAX_STORED_EMAILS } from '@shared/limits'
 import type { MailboxEntry } from '@shared/mailbox'
 
 import {
@@ -32,7 +33,6 @@ export type RowHandlers = {
   readonly onOpen: () => void
   readonly onPutOnDrive: () => void
   readonly onSave: () => void
-  readonly onSendEmail: () => void
 }
 
 export type RowNotice = {
@@ -41,13 +41,17 @@ export type RowNotice = {
   readonly testId: string
 }
 
+export type BusyAction = 'open' | 'drive' | 'save'
+
 export type EmailRowActions = {
   readonly busyKey: string | null
+  readonly busyAction: BusyAction | null
   readonly notice: RowNotice | null
   readonly actionError: DocumentActions['error']
   readonly choiceFile: ReadyFile | null
   readonly closeChoice: () => void
   readonly previewFile: ReadyFile | null
+  readonly previewLoading: boolean
   readonly closePreview: () => void
   readonly putOnDrive: (target: EmailTarget) => Promise<void>
   readonly runAction: (kind: ActionKind, target: EmailTarget) => Promise<void>
@@ -63,18 +67,12 @@ const CHANGED_MESSAGES: Readonly<Record<RemoteTarget['kind'], string>> = {
   mailbox: "Questa email non è più nella casella: l'elenco è stato aggiornato, riprova."
 }
 const OPEN_FAILED_MESSAGE = 'Non sono riuscito ad aprire questa email. Riprova.'
-const DRAFT_MESSAGE = 'Si è aperta una nuova email con il documento allegato.'
-const MAILTO_MESSAGE =
-  'Si è aperto il programma di posta: allega il file dalla cartella che si è aperta.'
 
 function openNotice(message: string, variant: RowNotice['variant'] = 'error'): RowNotice {
   return { message, variant, testId: 'open-error' }
 }
 
 function successMessage(result: ActionSuccess): string {
-  if (result.kind === 'email') {
-    return result.mode === 'draft' ? DRAFT_MESSAGE : MAILTO_MESSAGE
-  }
   const failed = result.attachments.failed
   const saved = result.attachments.saved
   const extra = saved > 0 ? ` insieme a ${formatAttachmentCount(saved)}` : ''
@@ -107,9 +105,12 @@ type Options = {
 
 export function useEmailRowActions({ state, dispatch, refresh }: Options): EmailRowActions {
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [busyAction, setBusyAction] = useState<BusyAction | null>(null)
   const [notice, setNotice] = useState<RowNotice | null>(null)
   const [choiceFile, setChoiceFile] = useState<ReadyFile | null>(null)
   const [previewFile, setPreviewFile] = useState<ReadyFile | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const readToken = useRef(0)
   const onSuccess = useCallback(
     (result: ActionSuccess) =>
       setNotice({ message: successMessage(result), variant: 'info', testId: 'action-result' }),
@@ -117,7 +118,20 @@ export function useEmailRowActions({ state, dispatch, refresh }: Options): Email
   )
   const actions = useDocumentActions(state, onSuccess)
 
+  function cachedFile(target: RemoteTarget): ReadyFile | null {
+    if (state.files.length >= MAX_STORED_EMAILS) {
+      return null
+    }
+    const key = `${KEY_PREFIXES[target.kind]}${target.entry.id}`
+    const found = state.files.find((file) => file.key === key)
+    return found !== undefined && isReady(found) ? found : null
+  }
+
   async function openListed(target: RemoteTarget): Promise<ReadyFile | null> {
+    const cached = cachedFile(target)
+    if (cached) {
+      return cached
+    }
     try {
       const result = await openRemote(target)
       const file = toImportedFile(`${KEY_PREFIXES[target.kind]}${target.entry.id}`, result)
@@ -140,56 +154,70 @@ export function useEmailRowActions({ state, dispatch, refresh }: Options): Email
 
   async function withTarget(
     target: EmailTarget,
+    kind: BusyAction,
     action: (file: ReadyFile) => Promise<void> | void
   ): Promise<void> {
+    const reading = kind === 'open'
     if (busyKey !== null) {
       return
     }
     setNotice(null)
     actions.clearError()
     setBusyKey(targetKey(target))
+    setBusyAction(kind)
+    readToken.current += 1
+    const token = readToken.current
+    setPreviewLoading(reading && target.kind !== 'added' && cachedFile(target) === null)
     try {
       const file = target.kind === 'added' ? target.file : await openListed(target)
-      if (file) {
+      if (file && (!reading || token === readToken.current)) {
         await action(file)
       }
     } finally {
+      if (reading && token === readToken.current) {
+        setPreviewLoading(false)
+      }
       setBusyKey(null)
+      setBusyAction(null)
     }
+  }
+
+  function closePreview(): void {
+    readToken.current += 1
+    setPreviewLoading(false)
+    setPreviewFile(null)
   }
 
   function startUpload(file: ReadyFile): void {
-    if (state.preferences.askBeforeUpload) {
-      setChoiceFile(file)
-      return
-    }
-    dispatch({ type: 'file-opened', key: file.key, next: 'folder' })
+    setChoiceFile(file)
   }
 
   const putOnDrive = (target: EmailTarget): Promise<void> =>
-    withTarget(target, (file) => {
-      setPreviewFile(null)
+    withTarget(target, 'drive', (file) => {
+      closePreview()
       startUpload(file)
     })
-  const openPreview = (target: EmailTarget): Promise<void> => withTarget(target, setPreviewFile)
+  const openPreview = (target: EmailTarget): Promise<void> =>
+    withTarget(target, 'open', setPreviewFile)
   const runAction = (kind: ActionKind, target: EmailTarget): Promise<void> =>
-    withTarget(target, (file) => actions.run(kind, file))
+    withTarget(target, 'save', (file) => actions.run(kind, file))
 
   return {
     busyKey,
+    busyAction,
     notice,
     actionError: actions.error,
     choiceFile,
     closeChoice: () => setChoiceFile(null),
     previewFile,
-    closePreview: () => setPreviewFile(null),
+    previewLoading,
+    closePreview,
     putOnDrive,
     runAction,
     handlersFor: (target) => ({
       onOpen: () => void openPreview(target),
       onPutOnDrive: () => void putOnDrive(target),
-      onSave: () => void runAction('save', target),
-      onSendEmail: () => void runAction('email', target)
+      onSave: () => void runAction('save', target)
     })
   }
 }

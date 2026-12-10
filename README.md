@@ -1,6 +1,6 @@
 # Converti
 
-Applicazione desktop per Windows che importa file `.eml`, li modifica in un editor semplice e li esporta in PDF, DOCX o DOC. Il documento si può salvare sul computer, inviare come bozza email o caricare su Google Drive.
+Applicazione desktop per Windows che importa file `.eml`, li modifica in un editor semplice e li esporta in PDF, DOCX o DOC. Il documento si può salvare sul computer o caricare su Google Drive.
 
 ## Download
 

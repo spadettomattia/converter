@@ -7,7 +7,6 @@ export const IPC_CHANNELS = {
   openEmlDialog: 'eml:open-dialog',
   removeEmail: 'eml:remove',
   exportDocument: 'document:export',
-  emailDraft: 'document:email-draft',
   driveStatus: 'drive:status',
   driveUpload: 'drive:upload',
   driveConnect: 'drive:connect',
@@ -64,6 +63,7 @@ export type EmlFolderEntry = {
   readonly date: string | null
   readonly size: number
   readonly modifiedAt: string
+  readonly attachments: ReadonlyArray<string>
 }
 
 export type EmlFolderListing = {
@@ -89,14 +89,6 @@ export type SavedAttachments = {
 export type ExportResult =
   | { readonly ok: true; readonly fileName: string; readonly attachments: SavedAttachments }
   | { readonly ok: false; readonly reason: ExportFailureReason }
-
-export type EmailDraftMode = 'draft' | 'mailto'
-
-export type EmailDraftFailureReason = 'invalid' | 'doc-unavailable' | 'failed'
-
-export type EmailDraftResult =
-  | { readonly ok: true; readonly mode: EmailDraftMode }
-  | { readonly ok: false; readonly reason: EmailDraftFailureReason }
 
 export type DriveStatus = {
   readonly configured: boolean

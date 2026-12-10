@@ -10,7 +10,6 @@ import {
   createAppDriveService,
   createAppEmlFolderService,
   createAppMailboxService,
-  createDraftDeps,
   createOpenAttachmentDeps,
   removeLegacyDriveFolderFile
 } from './composition-root'
@@ -18,7 +17,6 @@ import { registerAttachmentHandlers } from './ipc/attachment-handlers'
 import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerDriveHandlers } from './ipc/drive-handlers'
 import { electronExportBytes } from './ipc/electron-export-bytes'
-import { registerEmailDraftHandlers } from './ipc/email-draft-handlers'
 import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
 import { registerMailboxHandlers } from './ipc/mailbox-handlers'
@@ -31,7 +29,6 @@ import {
   cleanupOldAttachments,
   removeAttachmentsRoot
 } from './services/attachments/open-attachment'
-import { cleanupOldDrafts } from './services/email-draft/open-draft'
 import { createEmailStore } from './services/email-store'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { createUpdateService } from './services/update/auto-update'
@@ -137,14 +134,6 @@ app.whenReady().then(() => {
   })
   registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
 
-  const draftDeps = createDraftDeps()
-  registerEmailDraftHandlers({
-    store,
-    exportBytes: electronExportBytes,
-    draft: draftDeps,
-    rendererDevUrl,
-    rendererFilePath
-  })
   const attachmentDeps = createOpenAttachmentDeps()
   registerAttachmentHandlers({
     store,
@@ -162,11 +151,6 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
-  const cleanupDrafts = (): Promise<void> =>
-    cleanupOldDrafts(draftDeps).catch((error: unknown) =>
-      logSafeError('Draft cleanup failed', error)
-    )
-  void cleanupDrafts()
   void cleanupOldAttachments(attachmentDeps).catch((error: unknown) =>
     logSafeError('Attachment cleanup failed', error)
   )
@@ -182,11 +166,9 @@ app.whenReady().then(() => {
     event.preventDefault()
     void runBestEffort(
       () =>
-        Promise.all([
-          cleanupDrafts(),
-          removeAttachmentsRoot(attachmentDeps),
-          mailboxService.close()
-        ]).then(() => undefined),
+        Promise.all([removeAttachmentsRoot(attachmentDeps), mailboxService.close()]).then(
+          () => undefined
+        ),
       QUIT_CLEANUP_TIMEOUT_MS
     ).finally(() => app.quit())
   })

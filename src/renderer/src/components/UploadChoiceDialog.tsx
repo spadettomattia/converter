@@ -1,8 +1,7 @@
-import { useId, useState, type Dispatch } from 'react'
+import { useState, type Dispatch } from 'react'
 
 import { formatLabel } from '@renderer/lib/format-choices'
 import { Button } from '@renderer/components/ui/button'
-import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
 import { RadioGroup, RadioGroupItem } from '@renderer/components/ui/radio-group'
@@ -64,15 +63,10 @@ export function UploadChoiceDialog({
   dispatch,
   onClose
 }: UploadChoiceDialogProps): React.JSX.Element {
-  const [choice, setChoice] = useState<UploadChoice>('folder')
-  const [dontAsk, setDontAsk] = useState(false)
-  const checkboxId = useId()
+  const [choice, setChoice] = useState<UploadChoice>('edit')
   const subject = file.document.subject || file.name
 
   function proceed(): void {
-    if (dontAsk) {
-      dispatch({ type: 'preferences-set', preferences: { askBeforeUpload: false } })
-    }
     dispatch({ type: 'file-opened', key: file.key, next: choice })
     onClose()
   }
@@ -103,31 +97,21 @@ export function UploadChoiceDialog({
           className="gap-3"
         >
           <ChoiceCard
-            value="folder"
-            icon="bolt"
-            iconClassName="bg-primary-container text-on-primary-container"
-            title="Così com'è"
-            text={`La trasformo in ${formatLabel(format)} e poi scegli la cartella. È la scelta più veloce.`}
-            recommended
-          />
-          <ChoiceCard
             value="edit"
             icon="edit_document"
             iconClassName="bg-tertiary-container text-on-tertiary-container"
             title="Prima modifico il testo"
             text="Togli o correggi parti dell'email, poi scegli la cartella."
+            recommended
+          />
+          <ChoiceCard
+            value="folder"
+            icon="bolt"
+            iconClassName="bg-primary-container text-on-primary-container"
+            title="Così com'è"
+            text={`La trasformo in ${formatLabel(format)} e poi scegli la cartella. È la scelta più veloce.`}
           />
         </RadioGroup>
-        <div className="mt-5 flex items-center gap-3">
-          <Checkbox
-            id={checkboxId}
-            checked={dontAsk}
-            onCheckedChange={(checked) => setDontAsk(checked === true)}
-          />
-          <label htmlFor={checkboxId} className="cursor-pointer text-[15px]">
-            Non chiedermelo più: mettile sempre così come sono
-          </label>
-        </div>
       </DialogContent>
     </Dialog>
   )

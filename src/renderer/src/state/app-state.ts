@@ -144,10 +144,17 @@ function setEmailStep(state: AppState, step: EmailStepId): AppState {
   }
 }
 
+function changeView(state: AppState, view: ViewId): AppState {
+  const leavingDone = state.view === 'email' && state.emailStep === 'done' && view !== 'email'
+  return leavingDone
+    ? { ...state, view, driveStart: null, emailStep: 'choose', uploaded: null }
+    : { ...state, view, driveStart: null }
+}
+
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'view-set':
-      return { ...state, view: action.view, driveStart: null }
+      return changeView(state, action.view)
     case 'email-step-set':
       return setEmailStep(state, action.step)
     case 'files-added':
@@ -165,8 +172,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'draft-changed':
       return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
     case 'upload-succeeded':
-      return { ...state, emailStep: 'done', uploaded: action.result }
+      return state.emailStep === 'folder' || state.emailStep === 'done'
+        ? { ...state, emailStep: 'done', uploaded: action.result }
+        : state
     case 'drive-folder-shown':
-      return { ...state, view: 'drive', driveStart: action.folder }
+      return {
+        ...state,
+        view: 'drive',
+        driveStart: action.folder,
+        emailStep: state.emailStep === 'done' ? 'choose' : state.emailStep,
+        uploaded: state.emailStep === 'done' ? null : state.uploaded
+      }
   }
 }

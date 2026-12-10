@@ -9,12 +9,7 @@ import { DataListColumns, DataListGroupTitle } from '@renderer/components/ui/dat
 import { Icon } from '@renderer/components/ui/icon'
 import type { Mailbox } from '@renderer/hooks/use-mailbox'
 import { targetKey, type EmailRowActions } from '@renderer/hooks/use-email-row-actions'
-import {
-  formatKilobytes,
-  formatListDate,
-  formatSender,
-  formatSenderName
-} from '@renderer/lib/format'
+import { formatListDate, formatSender, formatSenderName } from '@renderer/lib/format'
 
 type MailboxListProps = {
   mailbox: Mailbox
@@ -99,10 +94,11 @@ export function MailboxList({
         sender={formatSender(entry.from)}
         avatarLabel={formatSenderName(entry.from) || entry.subject || NO_SUBJECT}
         dateText={formatListDate(entry.date)}
-        sizeText={formatKilobytes(entry.size)}
+        attachments={entry.attachments}
         isNew={!entry.seen}
         primary={!hasAdded && index === 0}
         busy={rows.busyKey === targetKey(target)}
+        busyAction={rows.busyAction}
         disabled={rows.busyKey !== null}
         removeSlot={hasAdded}
         {...rows.handlersFor(target)}
@@ -116,6 +112,7 @@ export function MailboxList({
         <DataListColumns
           name="Email"
           detail="Ricevuta"
+          wideMain
           actions={<EmailColumnsSpacer removeSlot={hasAdded} />}
         />
       )}

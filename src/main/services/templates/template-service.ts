@@ -1,0 +1,49 @@
+import { MAX_TEMPLATE_PDF_BYTES } from '../../../shared/limits'
+import type { TemplateImportResult } from '../../../shared/template'
+import { readTemplatePdf, templateNameFrom } from './template-import'
+import type { TemplateStore } from './template-store'
+
+export type TemplateImportDeps = {
+  readonly store: TemplateStore
+  readonly fileSize: (path: string) => Promise<number>
+  readonly readFile: (path: string, maxBytes: number) => Promise<Uint8Array>
+  readonly baseName: (path: string) => string
+  readonly logError: (error: unknown) => void
+}
+
+async function readPdfFile(
+  deps: TemplateImportDeps,
+  path: string
+): Promise<Uint8Array | 'too-large'> {
+  if ((await deps.fileSize(path)) > MAX_TEMPLATE_PDF_BYTES) {
+    return 'too-large'
+  }
+  const data = await deps.readFile(path, MAX_TEMPLATE_PDF_BYTES + 1)
+  return data.byteLength > MAX_TEMPLATE_PDF_BYTES ? 'too-large' : data
+}
+
+export async function importTemplateFromPath(
+  deps: TemplateImportDeps,
+  path: string
+): Promise<TemplateImportResult> {
+  let data: Uint8Array | 'too-large'
+  try {
+    data = await readPdfFile(deps, path)
+  } catch (error) {
+    deps.logError(error)
+    return { ok: false, reason: 'unreadable' }
+  }
+  if (data === 'too-large') {
+    return { ok: false, reason: 'too-large' }
+  }
+  const read = await readTemplatePdf(data)
+  if (!read.ok) {
+    return read
+  }
+  const template = await deps.store.create({
+    name: templateNameFrom(deps.baseName(path)),
+    pages: read.pages,
+    pdf: data
+  })
+  return template ? { ok: true, template } : { ok: false, reason: 'failed' }
+}

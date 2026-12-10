@@ -1,4 +1,4 @@
-import { app, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, safeStorage, shell, type IpcMainInvokeEvent } from 'electron'
 import { randomBytes, randomUUID } from 'node:crypto'
 import {
   lstat,
@@ -42,6 +42,9 @@ import {
   MAX_MAIL_ACCOUNT_FILE_BYTES
 } from './services/mailbox/mail-account-store'
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
+import { importTemplateFromPath } from './services/templates/template-service'
+import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
+import type { TemplateImportResult } from '../shared/template'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
@@ -50,6 +53,7 @@ const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
 const UPLOAD_HISTORY_FILE_NAME = 'drive-history.json'
 const MAIL_ACCOUNT_FILE_NAME = 'mail-account.json'
 const MAIL_PASSWORD_FILE_NAME = 'mail-password.bin'
+const TEMPLATES_DIR_NAME = 'templates'
 const STATE_BYTES = 32
 const ENTRY_ID_SECRET_BYTES = 32
 
@@ -185,4 +189,47 @@ export function createAppMailboxService(): MailboxService {
     entryId: createEntryIdDeriver(randomBytes(ENTRY_ID_SECRET_BYTES)),
     logError: logMailboxError
   })
+}
+
+export function createAppTemplateStore(): TemplateStore {
+  return createTemplateStore({
+    root: join(app.getPath('userData'), TEMPLATES_DIR_NAME),
+    join,
+    newId: randomUUID,
+    now: () => new Date(),
+    fs: {
+      mkdir: (path, options) => mkdir(path, options),
+      readdir: (path) => readdir(path),
+      readFile: readHead,
+      writeFile: (path, data) => writeFile(path, data),
+      rename,
+      rm: (path) => rm(path, { recursive: true, force: true })
+    },
+    logError: logError('Template store failed')
+  })
+}
+
+export function createTemplateImporter(
+  store: TemplateStore
+): (path: string) => Promise<TemplateImportResult> {
+  const deps = {
+    store,
+    fileSize: async (path: string) => (await stat(path)).size,
+    readFile: readHead,
+    baseName: basename,
+    logError: logError('Template import failed')
+  }
+  return (path) => importTemplateFromPath(deps, path)
+}
+
+export async function pickTemplatePdf(event: IpcMainInvokeEvent): Promise<string | null> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  if (!window) {
+    return null
+  }
+  const selection = await dialog.showOpenDialog(window, {
+    properties: ['openFile'],
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  })
+  return selection.canceled ? null : (selection.filePaths[0] ?? null)
 }

@@ -40,6 +40,15 @@ import type {
   MailboxSelectFolderRequest,
   MailboxStatus
 } from './mailbox'
+import type {
+  TemplateGetResult,
+  TemplateIdRequest,
+  TemplateImportResult,
+  TemplateListResult,
+  TemplateRemoveResult,
+  TemplateSaveRequest,
+  TemplateSaveResult
+} from './template'
 import type { UpdateReadyInfo, UpdateState } from './update'
 
 export interface RendererApi {
@@ -79,5 +88,10 @@ export interface RendererApi {
   getMailboxContacts(): Promise<MailboxContactsResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>
+  listTemplates(): Promise<TemplateListResult>
+  importTemplate(): Promise<TemplateImportResult>
+  getTemplate(request: TemplateIdRequest): Promise<TemplateGetResult>
+  saveTemplate(request: TemplateSaveRequest): Promise<TemplateSaveResult>
+  removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

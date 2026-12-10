@@ -1,0 +1,87 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+
+import { IPC_CHANNELS } from '../../shared/ipc'
+import type {
+  TemplateGetResult,
+  TemplateImportResult,
+  TemplateListResult,
+  TemplateRemoveResult,
+  TemplateSaveResult
+} from '../../shared/template'
+import type { TemplateStore } from '../services/templates/template-store'
+import { templateIdRequestSchema, templateSaveRequestSchema } from './schemas'
+import { createTrustedSenderCheck, type TrustedSenderConfig } from './trusted-sender'
+
+export type TemplateHandlersConfig = TrustedSenderConfig & {
+  readonly store: TemplateStore
+  readonly pickPdf: (event: IpcMainInvokeEvent) => Promise<string | null>
+  readonly importFromPath: (path: string) => Promise<TemplateImportResult>
+  readonly logError: (error: unknown) => void
+}
+
+const LIST_FAILED: TemplateListResult = { ok: false, reason: 'failed' }
+const INVALID = { ok: false, reason: 'invalid' } as const
+const IMPORT_FAILED: TemplateImportResult = { ok: false, reason: 'failed' }
+
+export async function handleTemplateList(store: TemplateStore): Promise<TemplateListResult> {
+  const templates = await store.list()
+  return templates ? { ok: true, templates } : LIST_FAILED
+}
+
+export async function handleTemplateImport(
+  config: TemplateHandlersConfig,
+  event: IpcMainInvokeEvent
+): Promise<TemplateImportResult> {
+  try {
+    const path = await config.pickPdf(event)
+    return path === null ? { ok: false, reason: 'cancelled' } : await config.importFromPath(path)
+  } catch (error) {
+    config.logError(error)
+    return IMPORT_FAILED
+  }
+}
+
+export function handleTemplateGet(
+  store: TemplateStore,
+  payload: unknown
+): Promise<TemplateGetResult> {
+  const request = templateIdRequestSchema.safeParse(payload)
+  return request.success ? store.get(request.data.id) : Promise.resolve(INVALID)
+}
+
+export function handleTemplateSave(
+  store: TemplateStore,
+  payload: unknown
+): Promise<TemplateSaveResult> {
+  const request = templateSaveRequestSchema.safeParse(payload)
+  return request.success ? store.save(request.data.template) : Promise.resolve(INVALID)
+}
+
+export function handleTemplateRemove(
+  store: TemplateStore,
+  payload: unknown
+): Promise<TemplateRemoveResult> {
+  const request = templateIdRequestSchema.safeParse(payload)
+  return request.success ? store.remove(request.data.id) : Promise.resolve(INVALID)
+}
+
+export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
+  const { store } = config
+  const isTrusted = createTrustedSenderCheck(config)
+
+  ipcMain.handle(IPC_CHANNELS.templatesList, (event) =>
+    isTrusted(event) ? handleTemplateList(store) : LIST_FAILED
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesImport, (event) =>
+    isTrusted(event) ? handleTemplateImport(config, event) : IMPORT_FAILED
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesGet, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateGet(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesSave, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateSave(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+  )
+}

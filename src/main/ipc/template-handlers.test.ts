@@ -1,0 +1,194 @@
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const electronMock = vi.hoisted(() => ({
+  handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>()
+}))
+
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (event: unknown, payload?: unknown) => unknown) => {
+      electronMock.handlers.set(channel, handler)
+    }
+  }
+}))
+
+import { IPC_CHANNELS } from '../../shared/ipc'
+import type { TemplateDefinition } from '../../shared/template'
+import type { TemplateStore } from '../services/templates/template-store'
+import { registerTemplateHandlers, type TemplateHandlersConfig } from './template-handlers'
+
+const RENDERER_FILE = join('C:', 'app', 'out', 'renderer', 'index.html')
+const TRUSTED_URL = 'http://localhost:5173/'
+const UNTRUSTED_URL = 'https://evil.test/'
+const TEMPLATE_ID = '11111111-1111-4111-8111-111111111111'
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46])
+
+const TEMPLATE: TemplateDefinition = {
+  schemaVersion: 1,
+  id: TEMPLATE_ID,
+  name: 'Ordine di Servizio',
+  pages: [{ width: 595, height: 842, originX: 0, originY: 0, rotation: 0 }],
+  fields: [],
+  fileNamePattern: 'Ordine di Servizio',
+  createdAt: '2026-12-10T10:00:00.000Z',
+  updatedAt: '2026-12-10T10:00:00.000Z'
+}
+
+function event(url: string): unknown {
+  const mainFrame = { url }
+  return { senderFrame: mainFrame, sender: { mainFrame } }
+}
+
+function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfig {
+  const store: TemplateStore = {
+    list: vi.fn(async () => [
+      { id: TEMPLATE_ID, name: 'ODS', pageCount: 1, fieldCount: 0, updatedAt: TEMPLATE.updatedAt }
+    ]),
+    get: vi.fn(async () => ({ ok: true as const, template: TEMPLATE, pdf: PDF })),
+    create: vi.fn(),
+    save: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    remove: vi.fn(async () => ({ ok: true as const }))
+  }
+  const config: TemplateHandlersConfig = {
+    store,
+    pickPdf: vi.fn(async () => pickedPath),
+    importFromPath: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    logError: vi.fn(),
+    rendererDevUrl: 'http://localhost:5173',
+    rendererFilePath: RENDERER_FILE
+  }
+  registerTemplateHandlers(config)
+  return config
+}
+
+function invoke(channel: string, url: string, payload?: unknown): unknown {
+  const handler = electronMock.handlers.get(channel)
+  if (!handler) {
+    throw new Error(`No handler for ${channel}`)
+  }
+  return handler(event(url), payload)
+}
+
+describe('registerTemplateHandlers', () => {
+  beforeEach(() => electronMock.handlers.clear())
+
+  it('lists the templates for a trusted sender', async () => {
+    setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesList, TRUSTED_URL)).toEqual({
+      ok: true,
+      templates: [
+        { id: TEMPLATE_ID, name: 'ODS', pageCount: 1, fieldCount: 0, updatedAt: TEMPLATE.updatedAt }
+      ]
+    })
+  })
+
+  it('reports a failure when the list cannot be read', async () => {
+    const config = setup()
+    vi.mocked(config.store.list).mockResolvedValueOnce(null)
+
+    expect(await invoke(IPC_CHANNELS.templatesList, TRUSTED_URL)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+  })
+
+  it('imports the PDF the user picked', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesImport, TRUSTED_URL)).toEqual({
+      ok: true,
+      template: TEMPLATE
+    })
+    expect(config.importFromPath).toHaveBeenCalledWith('C:\\ODS.pdf')
+  })
+
+  it('reports a cancelled import when the user closes the file picker', async () => {
+    const config = setup(null)
+
+    expect(await invoke(IPC_CHANNELS.templatesImport, TRUSTED_URL)).toEqual({
+      ok: false,
+      reason: 'cancelled'
+    })
+    expect(config.importFromPath).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed import when the file picker fails', async () => {
+    const config = setup()
+    vi.mocked(config.pickPdf).mockRejectedValueOnce(new Error('no window'))
+
+    expect(await invoke(IPC_CHANNELS.templatesImport, TRUSTED_URL)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(config.logError).toHaveBeenCalled()
+  })
+
+  it('returns a template and its PDF by id', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesGet, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: true,
+      template: TEMPLATE,
+      pdf: PDF
+    })
+    expect(config.store.get).toHaveBeenCalledWith(TEMPLATE_ID)
+  })
+
+  it('passes the edited definition to the store for validation', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesSave, TRUSTED_URL, { template: TEMPLATE })
+
+    expect(config.store.save).toHaveBeenCalledWith(TEMPLATE)
+  })
+
+  it('removes a template by id', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: true
+    })
+    expect(config.store.remove).toHaveBeenCalledWith(TEMPLATE_ID)
+  })
+
+  it('refuses malformed requests without reaching the store', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesGet, TRUSTED_URL, { id: '../x' })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, 'x')).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(await invoke(IPC_CHANNELS.templatesSave, TRUSTED_URL, null)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(config.store.get).not.toHaveBeenCalled()
+    expect(config.store.remove).not.toHaveBeenCalled()
+    expect(config.store.save).not.toHaveBeenCalled()
+  })
+
+  it('ignores every request from an untrusted sender', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesList, UNTRUSTED_URL)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    await invoke(IPC_CHANNELS.templatesImport, UNTRUSTED_URL)
+    await invoke(IPC_CHANNELS.templatesGet, UNTRUSTED_URL, { id: TEMPLATE_ID })
+    await invoke(IPC_CHANNELS.templatesSave, UNTRUSTED_URL, { template: TEMPLATE })
+    await invoke(IPC_CHANNELS.templatesRemove, UNTRUSTED_URL, { id: TEMPLATE_ID })
+
+    expect(config.store.list).not.toHaveBeenCalled()
+    expect(config.pickPdf).not.toHaveBeenCalled()
+    expect(config.store.get).not.toHaveBeenCalled()
+    expect(config.store.save).not.toHaveBeenCalled()
+    expect(config.store.remove).not.toHaveBeenCalled()
+  })
+})

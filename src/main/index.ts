@@ -10,7 +10,10 @@ import {
   createAppDriveService,
   createAppEmlFolderService,
   createAppMailboxService,
+  createAppTemplateStore,
   createOpenAttachmentDeps,
+  createTemplateImporter,
+  pickTemplatePdf,
   removeLegacyDriveFolderFile
 } from './composition-root'
 import { registerAttachmentHandlers } from './ipc/attachment-handlers'
@@ -20,6 +23,7 @@ import { electronExportBytes } from './ipc/electron-export-bytes'
 import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
 import { registerMailboxHandlers } from './ipc/mailbox-handlers'
+import { registerTemplateHandlers } from './ipc/template-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
@@ -142,6 +146,15 @@ app.whenReady().then(() => {
     rendererFilePath
   })
   registerUpdateHandlers({ service: updateService, rendererDevUrl, rendererFilePath })
+  const templateStore = createAppTemplateStore()
+  registerTemplateHandlers({
+    store: templateStore,
+    pickPdf: pickTemplatePdf,
+    importFromPath: createTemplateImporter(templateStore),
+    logError: (error) => logSafeError('Template import failed', error),
+    rendererDevUrl,
+    rendererFilePath
+  })
   registerDriveHandlers({
     store,
     service: createAppDriveService(),

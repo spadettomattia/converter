@@ -42,6 +42,11 @@ const api: RendererApi = {
   getMailboxContacts: () => ipcRenderer.invoke(IPC_CHANNELS.mailboxContacts),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
+  listTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.templatesList),
+  importTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.templatesImport),
+  getTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesGet, request),
+  saveTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesSave, request),
+  removeTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesRemove, request),
   onUpdateReady: (listener) => {
     const handler = (_event: unknown, payload: unknown): void => {
       const info = parseUpdateReadyInfo(payload)

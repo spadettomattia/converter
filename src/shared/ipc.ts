@@ -39,7 +39,12 @@ export const IPC_CHANNELS = {
   mailboxSelectFolder: 'mailbox:select-folder',
   mailboxList: 'mailbox:list',
   mailboxOpen: 'mailbox:open',
-  mailboxContacts: 'mailbox:contacts'
+  mailboxContacts: 'mailbox:contacts',
+  templatesList: 'templates:list',
+  templatesImport: 'templates:import',
+  templatesGet: 'templates:get',
+  templatesSave: 'templates:save',
+  templatesRemove: 'templates:remove'
 } as const
 
 export type EmlFileEntry = {

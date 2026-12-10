@@ -47,6 +47,10 @@ export const emlFileEntrySchema: z.ZodType<EmlFileEntry> = z.object({
 
 export const removeRequestSchema = z.object({ emailId: z.uuid() })
 
+export const templateIdRequestSchema = z.object({ id: z.uuid() })
+
+export const templateSaveRequestSchema = z.object({ template: z.unknown() })
+
 export const openListedRequestSchema = z.object({ entryId: z.uuid() })
 
 export const mailboxConnectRequestSchema = mailAccountInputSchema

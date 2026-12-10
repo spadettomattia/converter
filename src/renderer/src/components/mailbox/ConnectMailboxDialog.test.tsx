@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 
@@ -63,12 +63,56 @@ describe('ConnectMailboxDialog', () => {
     })
   })
 
-  it('shows the provider note under the password', () => {
+  it('tailors the app password hint to the provider of the address', () => {
     renderDialog()
 
     fillAccount('mario.rossi@gmail.com')
+    expect(screen.getByTestId('mailbox-password-hint')).toHaveTextContent(
+      'Per Gmail serve una password per le app, non quella che usi per entrare in Gmail.'
+    )
 
-    expect(screen.getByTestId('mailbox-provider-note')).toHaveTextContent('password per le app')
+    type('mailbox-address', 'mario@icloud.com')
+    expect(screen.getByTestId('mailbox-password-hint')).toHaveTextContent(
+      'Per iCloud serve una password per le app'
+    )
+  })
+
+  it('explains app passwords in general for the other providers', () => {
+    renderDialog()
+
+    expect(screen.getByTestId('mailbox-password-hint')).toHaveTextContent(
+      'Con Gmail, Yahoo e iCloud'
+    )
+    fillAccount('mario@guardieperlambiente.it')
+    expect(screen.getByTestId('mailbox-password-hint')).toHaveTextContent(
+      'Usa come nome utente l’indirizzo email completo.'
+    )
+    expect(screen.getByTestId('mailbox-password-hint')).toHaveTextContent('password per le app')
+  })
+
+  it('opens the guide at the app password steps of the provider', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    renderDialog()
+    fillAccount('mario.rossi@gmail.com')
+
+    await userEvent.click(screen.getByTestId('mailbox-password-guide'))
+
+    const guide = await screen.findByTestId('guide-dialog')
+    expect(within(guide).getByTestId('guide-mail-connect')).toHaveTextContent(
+      'myaccount.google.com/apppasswords'
+    )
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    expect(screen.getByTestId('connect-mailbox-dialog')).toBeInTheDocument()
+  })
+
+  it('shows the validation error instead of the hint after a failed submit', () => {
+    renderDialog()
+
+    fillAccount('mario.rossi@gmail.com', '')
+    fireEvent.click(screen.getByTestId('mailbox-connect-submit'))
+
+    expect(screen.queryByTestId('mailbox-password-hint')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mailbox-password')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('keeps the server settings closed for a known provider and opens them for an unknown domain', () => {

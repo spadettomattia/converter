@@ -1,13 +1,18 @@
+import { useEffect } from 'react'
+
 import { Button } from '@renderer/components/ui/button'
 import { Chip } from '@renderer/components/ui/chip'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 
 import { DriveSection, MoreSection, ProblemsSection, UploadSection } from './GuideSections'
 import { MailSection } from './MailSection'
+import type { MailClientId } from './mail-clients'
 
 type GuideDialogProps = {
   open: boolean
   onClose: () => void
+  initialSection?: string
+  initialClient?: MailClientId | null
 }
 
 const PARTS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
@@ -22,7 +27,19 @@ function showPart(id: string): void {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-export function GuideDialog({ open, onClose }: GuideDialogProps): React.JSX.Element {
+function ScrollToSection({ id }: { id: string }): null {
+  useEffect(() => {
+    document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }, [id])
+  return null
+}
+
+export function GuideDialog({
+  open,
+  onClose,
+  initialSection,
+  initialClient
+}: GuideDialogProps): React.JSX.Element {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -44,8 +61,9 @@ export function GuideDialog({ open, onClose }: GuideDialogProps): React.JSX.Elem
             </Chip>
           ))}
         </nav>
+        {initialSection && <ScrollToSection id={initialSection} />}
         <div className="px-2 pb-4">
-          <MailSection />
+          <MailSection initialClient={initialClient} />
           <DriveSection />
           <UploadSection />
           <MoreSection />

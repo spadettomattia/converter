@@ -132,9 +132,8 @@ export function MoreSection(): React.JSX.Element {
       title="Altre cose che puoi fare"
       lead={
         <>
-          Sulla riga di ogni email, accanto a <b>Metti su Drive</b>, ci sono altri due pulsanti:{' '}
-          <Key>Salva sul computer</Key> salva il documento in una cartella del PC,{' '}
-          <Key>Invia per email</Key> apre una nuova email con il documento già allegato.
+          Sulla riga di ogni email, accanto a <b>Metti su Drive</b>, c&apos;è anche il pulsante{' '}
+          <Key>Salva sul computer</Key>: salva il documento in una cartella del PC.
         </>
       }
     />

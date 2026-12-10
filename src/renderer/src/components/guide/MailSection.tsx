@@ -9,8 +9,12 @@ function SubTitle({ children }: { children: string }): React.JSX.Element {
   return <h4 className="mt-6 mb-3 text-lg font-semibold">{children}</h4>
 }
 
-export function MailSection(): React.JSX.Element {
-  const [clientId, setClientId] = useState<MailClientId | null>(null)
+export function MailSection({
+  initialClient = null
+}: {
+  initialClient?: MailClientId | null
+}): React.JSX.Element {
+  const [clientId, setClientId] = useState<MailClientId | null>(initialClient)
   const client = MAIL_CLIENTS.find((candidate) => candidate.id === clientId) ?? null
 
   return (
@@ -37,7 +41,7 @@ export function MailSection(): React.JSX.Element {
             Il modo più comodo è <b>collegare la casella</b>: vedi tutte le email dentro Converti,
             con le loro cartelle. In alternativa puoi <b>scaricare</b> le email una a una.
           </p>
-          <div data-testid="guide-mail-connect">
+          <div id="guide-mail-connect" data-testid="guide-mail-connect" className="scroll-mt-4">
             <SubTitle>Collega la tua casella</SubTitle>
             {client.connect}
           </div>

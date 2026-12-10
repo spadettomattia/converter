@@ -42,6 +42,23 @@ describe('GuideDialog', () => {
     )
   })
 
+  it('opens at the requested section with the client already chosen', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    render(
+      <GuideDialog
+        open
+        onClose={vi.fn()}
+        initialSection="guide-mail-connect"
+        initialClient="yahoo"
+      />
+    )
+
+    expect(screen.getByTestId('guide-mail-client')).toBeInTheDocument()
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.contexts[0]).toBe(screen.getByTestId('guide-mail-connect'))
+  })
+
   it('says that Outlook cannot be connected and only explains the download', () => {
     render(<GuideDialog open onClose={vi.fn()} />)
 
@@ -115,7 +132,7 @@ describe('GuideDialog', () => {
 
     const more = screen.getByTestId('guide-more')
     expect(more).toHaveTextContent('Salva sul computer')
-    expect(more).toHaveTextContent('Invia per email')
+    expect(more).not.toHaveTextContent('Invia per email')
     expect(more).not.toHaveTextContent('⋮')
   })
 })

@@ -8,6 +8,7 @@ type StepHeaderProps = {
   title: string
   description: React.ReactNode
   disabled?: boolean
+  action?: React.ReactNode
   onBackToList: () => void
 }
 
@@ -15,6 +16,7 @@ export function StepHeader({
   title,
   description,
   disabled = false,
+  action,
   onBackToList
 }: StepHeaderProps): React.JSX.Element {
   return (
@@ -37,6 +39,7 @@ export function StepHeader({
         <h2 className="text-[22px] leading-7 font-semibold tracking-tight text-balance">{title}</h2>
         <p className="text-sm leading-5 text-on-surface-variant">{description}</p>
       </div>
+      {action && <div className="shrink-0 self-center">{action}</div>}
     </header>
   )
 }

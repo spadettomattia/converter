@@ -251,11 +251,12 @@ describe('EditScreen', () => {
     expect(screen.getByTestId('step-header')).not.toHaveTextContent('Passo')
   })
 
-  it('goes forward to the folder step from the bottom of the editor box', async () => {
+  it('goes forward to the folder step from the step header', async () => {
     const { dispatch } = renderScreen(EditScreen)
 
     const next = await screen.findByTestId('edit-next')
-    expect(screen.getByTestId('step-header')).not.toContainElement(next)
+    expect(screen.getByTestId('step-header')).toContainElement(next)
+    expect(next).toHaveTextContent('Avanti: scegli la cartella')
     fireEvent.click(next)
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'folder' })

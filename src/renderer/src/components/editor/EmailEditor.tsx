@@ -7,13 +7,11 @@ import { editorExtensions } from '@renderer/lib/editor-extensions'
 type EmailEditorProps = {
   initialContent: JSONContent
   onContentChange: (content: JSONContent) => void
-  footer?: React.ReactNode
 }
 
 export function EmailEditor({
   initialContent,
-  onContentChange,
-  footer
+  onContentChange
 }: EmailEditorProps): React.JSX.Element | null {
   const editor = useEditor({
     extensions: editorExtensions,
@@ -42,7 +40,6 @@ export function EmailEditor({
             className="flex min-h-full w-full max-w-[860px] flex-col rounded-t-[6px] bg-white text-black paper shadow-[0_1px_3px_rgb(0_0_0/0.12)] [&>.tiptap]:flex-1"
           />
         </div>
-        {footer && <div className="flex shrink-0 items-center justify-end p-3">{footer}</div>}
       </div>
     </div>
   )

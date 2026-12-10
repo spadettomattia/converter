@@ -30,17 +30,20 @@ function FileEditor({ file, draft, dispatch }: FileEditorProps): React.JSX.Eleme
     <EmailEditor
       initialContent={initialContent}
       onContentChange={(content) => dispatch({ type: 'draft-changed', key: file.key, content })}
-      footer={
-        <Button
-          size="xl"
-          data-testid="edit-next"
-          onClick={() => dispatch({ type: 'email-step-set', step: 'folder' })}
-        >
-          Avanti: scegli la cartella
-          <Icon name="arrow_forward" size={22} />
-        </Button>
-      }
     />
+  )
+}
+
+function NextButton({ dispatch }: { dispatch: Dispatch<AppAction> }): React.JSX.Element {
+  return (
+    <Button
+      size="lg"
+      data-testid="edit-next"
+      onClick={() => dispatch({ type: 'email-step-set', step: 'folder' })}
+    >
+      Avanti: scegli la cartella
+      <Icon name="arrow_forward" size={22} />
+    </Button>
   )
 }
 
@@ -54,6 +57,7 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
       <StepHeader
         title="Modifica il testo"
         description="Togli o correggi quello che serve: le modifiche si salvano da sole."
+        action={file && <NextButton dispatch={dispatch} />}
         onBackToList={backToList}
       />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">

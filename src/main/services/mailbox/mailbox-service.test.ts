@@ -9,7 +9,7 @@ import {
   setupMailbox
 } from './__fixtures__/fake-mailbox-deps'
 import { forbiddenCalls, type FakeMessage, type FakeServer } from './__fixtures__/fake-imap-client'
-import { clampListCount } from './mailbox-service'
+import { CONTACTS_CACHE_TTL_MS, clampListCount, FAILED_CONTACTS_RETRY_MS } from './mailbox-service'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const SOURCE = 'From: Mario <mario@example.it>\r\nSubject: Segnalazione\r\n\r\nCiao'
@@ -519,5 +519,164 @@ describe('MailboxService disconnect and close', () => {
     await service.close()
 
     expect(clients[0]?.logout).toHaveBeenCalled()
+  })
+})
+
+describe('MailboxService contacts', () => {
+  function contactsServer(): FakeServer {
+    return {
+      folders: [
+        {
+          path: 'INBOX',
+          specialUse: '\\Inbox',
+          messages: [
+            message(1, { from: [{ name: 'Anna', address: 'anna@example.com' }] }),
+            message(3, { from: [{ name: 'Anna', address: 'anna@example.com' }] })
+          ]
+        },
+        {
+          path: 'Sent',
+          specialUse: '\\Sent',
+          messages: [
+            message(2, { to: [{ address: 'luca@example.com' }] }),
+            message(4, { to: [{ address: 'luca@example.com' }] })
+          ]
+        }
+      ]
+    }
+  }
+
+  function clock(): { readonly now: () => number; advance(ms: number): void } {
+    const state = { time: 1_000 }
+    return {
+      now: () => state.time,
+      advance: (ms) => {
+        state.time += ms
+      }
+    }
+  }
+
+  async function connectedWith(now: () => number): Promise<MailboxSetup> {
+    const setup = setupMailbox(contactsServer(), now)
+    await setup.service.connect(ACCOUNT_INPUT)
+    return setup
+  }
+
+  it('returns an empty list when not connected', async () => {
+    const { service, clients } = setupMailbox(contactsServer())
+
+    expect(await service.contacts()).toEqual({ ok: true, contacts: [] })
+    expect(clients).toHaveLength(0)
+  })
+
+  it('suggests the addresses of Sent and the inbox, Sent first', async () => {
+    const { service } = await connectedWith(clock().now)
+
+    expect(await service.contacts()).toEqual({
+      ok: true,
+      contacts: [
+        { email: 'luca@example.com', name: null },
+        { email: 'anna@example.com', name: 'Anna' }
+      ]
+    })
+  })
+
+  it('serves the cache until the time to live expires', async () => {
+    const time = clock()
+    const { service, clients } = await connectedWith(time.now)
+    await service.contacts()
+    const listCalls = (): number =>
+      clients.reduce((sum, client) => sum + client.list.mock.calls.length, 0)
+    const before = listCalls()
+
+    time.advance(CONTACTS_CACHE_TTL_MS - 1)
+    await service.contacts()
+    expect(listCalls()).toBe(before)
+
+    time.advance(2)
+    await service.contacts()
+    expect(listCalls()).toBeGreaterThan(before)
+  })
+
+  it('forgets the cache on disconnect, close and account change', async () => {
+    const time = clock()
+    const { service, clients } = await connectedWith(time.now)
+    const listCalls = (): number =>
+      clients.reduce((sum, client) => sum + client.list.mock.calls.length, 0)
+    await service.contacts()
+
+    await service.close()
+    await service.contacts()
+    const afterClose = listCalls()
+    await service.contacts()
+    expect(listCalls()).toBe(afterClose)
+
+    await service.connect({ ...ACCOUNT_INPUT, address: 'other@example.it' })
+    await service.contacts()
+    expect(listCalls()).toBeGreaterThan(afterClose)
+
+    await service.disconnect()
+    expect(await service.contacts()).toEqual({ ok: true, contacts: [] })
+  })
+
+  it('reports a failure without logging addresses', async () => {
+    const { service, server, logError } = await connectedWith(clock().now)
+    server.commandError = new Error('boom')
+
+    const result = await service.contacts()
+
+    expect(result.ok).toBe(false)
+    expect(logError).toHaveBeenCalled()
+    expect(JSON.stringify(logError.mock.calls)).not.toContain('example.com')
+  })
+
+  it('shares one scan between concurrent callers', async () => {
+    const { service, clients } = await connectedWith(clock().now)
+    const listCalls = (): number =>
+      clients.reduce((sum, client) => sum + client.list.mock.calls.length, 0)
+    const before = listCalls()
+
+    const [first, second] = await Promise.all([service.contacts(), service.contacts()])
+
+    expect(first).toEqual(second)
+    expect(listCalls()).toBe(before + 1)
+  })
+
+  it('remembers a failure for a short time before retrying', async () => {
+    const time = clock()
+    const { service, server, logError } = await connectedWith(time.now)
+    server.commandError = new Error('boom')
+
+    const first = await service.contacts()
+    const second = await service.contacts()
+
+    expect(first.ok).toBe(false)
+    expect(second).toEqual(first)
+    expect(logError).toHaveBeenCalledTimes(1)
+
+    time.advance(FAILED_CONTACTS_RETRY_MS + 1)
+    await service.contacts()
+    expect(logError).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not fill the cache with a scan that was running when the service closed', async () => {
+    const { service, clients } = await connectedWith(clock().now)
+    const listCalls = (): number =>
+      clients.reduce((sum, client) => sum + client.list.mock.calls.length, 0)
+
+    const running = service.contacts()
+    await service.close()
+    await running
+    const afterRunning = listCalls()
+    await service.contacts()
+
+    expect(listCalls()).toBeGreaterThan(afterRunning)
+  })
+
+  it('does not change message flags', async () => {
+    const { service, clients } = await connectedWith(clock().now)
+    await service.contacts()
+
+    expect(clients.reduce((sum, client) => sum + forbiddenCalls(client), 0)).toBe(0)
   })
 })

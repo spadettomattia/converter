@@ -41,6 +41,9 @@ export type ImapFetchedMessage = {
     readonly date?: Date | string
     readonly subject?: string
     readonly from?: ReadonlyArray<ImapAddress>
+    readonly to?: ReadonlyArray<ImapAddress>
+    readonly cc?: ReadonlyArray<ImapAddress>
+    readonly bcc?: ReadonlyArray<ImapAddress>
   }
 }
 
@@ -65,6 +68,8 @@ export type ImapListQuery = {
   readonly bodyStructure: true
 }
 
+export type ImapEnvelopeQuery = { readonly uid: true; readonly envelope: true }
+
 export type ImapSourceQuery = { readonly uid: true; readonly source: true }
 
 export interface ImapClient {
@@ -76,7 +81,7 @@ export interface ImapClient {
   on(event: 'error', listener: (error: unknown) => void): unknown
   list(): Promise<ReadonlyArray<ImapListedFolder>>
   getMailboxLock(path: string, options: { readonly readOnly: true }): Promise<{ release(): void }>
-  fetch(range: string, query: ImapListQuery): AsyncIterable<ImapFetchedMessage>
+  fetch(range: string, query: ImapListQuery | ImapEnvelopeQuery): AsyncIterable<ImapFetchedMessage>
   fetchOne(
     uid: string,
     query: ImapSourceQuery,

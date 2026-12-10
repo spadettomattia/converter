@@ -14,6 +14,9 @@ export type FakeMessage = {
   readonly size: number
   readonly subject?: string
   readonly from?: ReadonlyArray<{ readonly name?: string; readonly address?: string }>
+  readonly to?: ReadonlyArray<{ readonly name?: string; readonly address?: string }>
+  readonly cc?: ReadonlyArray<{ readonly name?: string; readonly address?: string }>
+  readonly bcc?: ReadonlyArray<{ readonly name?: string; readonly address?: string }>
   readonly date?: Date
   readonly flags?: ReadonlyArray<string>
   readonly source?: string
@@ -73,7 +76,14 @@ function toFetched(message: FakeMessage, seq: number): ImapFetchedMessage {
     uid: message.uid,
     size: message.size,
     flags: new Set(message.flags ?? []),
-    envelope: { subject: message.subject, from: message.from, date: message.date },
+    envelope: {
+      subject: message.subject,
+      from: message.from,
+      to: message.to,
+      cc: message.cc,
+      bcc: message.bcc,
+      date: message.date
+    },
     ...(message.bodyStructure === undefined ? {} : { bodyStructure: message.bodyStructure })
   }
 }

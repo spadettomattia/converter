@@ -62,7 +62,7 @@ export type MailboxSetup = {
   readonly server: FakeServer
 }
 
-export function setupMailbox(server: FakeServer): MailboxSetup {
+export function setupMailbox(server: FakeServer, now?: () => number): MailboxSetup {
   const clients: FakeImapClient[] = []
   const accounts = createFakeAccountStore()
   const logError = vi.fn<(error: unknown) => void>()
@@ -80,7 +80,8 @@ export function setupMailbox(server: FakeServer): MailboxSetup {
     accounts,
     session,
     entryId: createEntryIdDeriver(ENTRY_ID_SECRET),
-    logError
+    logError,
+    ...(now === undefined ? {} : { now })
   }
   return { service: createMailboxService(deps), accounts, clients, logError, server }
 }

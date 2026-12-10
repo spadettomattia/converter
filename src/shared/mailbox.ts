@@ -1,4 +1,5 @@
 import type { EmailAddress } from './email'
+import type { DriveContact } from './ipc'
 
 export const INBOX_PATH = 'INBOX'
 
@@ -52,6 +53,10 @@ export type MailboxFolder = {
 
 export type MailboxFoldersResult =
   | { readonly ok: true; readonly folders: ReadonlyArray<MailboxFolder> }
+  | { readonly ok: false; readonly reason: MailboxFailureReason }
+
+export type MailboxContactsResult =
+  | { readonly ok: true; readonly contacts: ReadonlyArray<DriveContact> }
   | { readonly ok: false; readonly reason: MailboxFailureReason }
 
 export type MailboxSelectFolderRequest = {

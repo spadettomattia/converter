@@ -1,5 +1,6 @@
 import type {
   ImapClient,
+  ImapEnvelopeQuery,
   ImapFetchedMessage,
   ImapListQuery,
   ImapOpenMailbox,
@@ -14,6 +15,7 @@ export const LIST_QUERY: ImapListQuery = {
   flags: true,
   bodyStructure: true
 }
+export const ENVELOPE_QUERY: ImapEnvelopeQuery = { uid: true, envelope: true }
 export const SOURCE_QUERY: ImapSourceQuery = { uid: true, source: true }
 
 export class FolderUnavailableError extends Error {
@@ -89,6 +91,26 @@ export function listNewestMessages(
       exists === 0 ? [] : await collect(client.fetch(`${first}:${exists}`, LIST_QUERY), count)
     return { total: exists, uidValidity, delimiter, messages: newestFirst(messages) }
   })
+}
+
+export async function listNewestEnvelopes(
+  client: ImapClient,
+  folderPath: string,
+  count: number
+): Promise<ReadonlyArray<ImapFetchedMessage>> {
+  try {
+    return await withFolder(client, folderPath, async ({ exists }) => {
+      const first = Math.max(1, exists - count + 1)
+      const messages =
+        exists === 0 ? [] : await collect(client.fetch(`${first}:${exists}`, ENVELOPE_QUERY), count)
+      return newestFirst(messages)
+    })
+  } catch (error) {
+    if (error instanceof FolderUnavailableError) {
+      return []
+    }
+    throw error
+  }
 }
 
 export async function downloadSource(

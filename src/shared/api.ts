@@ -33,6 +33,7 @@ import type {
 import type {
   MailAccountInput,
   MailboxConnectResult,
+  MailboxContactsResult,
   MailboxFoldersResult,
   MailboxListRequest,
   MailboxListResult,
@@ -75,6 +76,7 @@ export interface RendererApi {
   selectMailboxFolder(request: MailboxSelectFolderRequest): Promise<MailboxConnectResult>
   listMailbox(request: MailboxListRequest): Promise<MailboxListResult>
   openMailboxMessage(entryId: string): Promise<EmlParseResult>
+  getMailboxContacts(): Promise<MailboxContactsResult>
   getUpdateState(): Promise<UpdateState>
   installUpdate(): Promise<void>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void

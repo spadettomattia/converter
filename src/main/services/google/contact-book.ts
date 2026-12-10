@@ -1,20 +1,9 @@
-import { z } from 'zod'
-
 import type { DriveContact, DriveRecipient } from '../../../shared/ipc'
-import { cleanText } from '../clean-text'
+import { type KnownPerson, toContact } from '../known-person'
 import type { DriveApiPermission } from './drive-sharing'
 
 export const MAX_KNOWN_PEOPLE = 200
 export const MAX_CONTACTS = 200
-export const MAX_CONTACT_NAME_LENGTH = 100
-const MAX_EMAIL_LENGTH = 254
-
-const emailSchema = z.email().max(MAX_EMAIL_LENGTH)
-
-export type KnownPerson = {
-  readonly email?: string | null
-  readonly name?: string | null
-}
 
 export type ListOptions = {
   readonly excludeEmail?: string | null
@@ -32,15 +21,6 @@ export function peopleOfPermissions(
   return (permissions ?? [])
     .filter((permission) => permission.type === 'user' && permission.deleted !== true)
     .map((permission) => ({ email: permission.emailAddress, name: permission.displayName }))
-}
-
-export function toContact(person: KnownPerson): DriveContact | null {
-  const email = (person.email ?? '').trim().toLowerCase()
-  if (!emailSchema.safeParse(email).success) {
-    return null
-  }
-  const name = cleanText(person.name ?? '', MAX_CONTACT_NAME_LENGTH)
-  return { email, name: name === '' ? null : name }
 }
 
 export function createContactBook(): ContactBook {

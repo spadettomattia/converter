@@ -3,6 +3,7 @@ import { ipcMain } from 'electron'
 import { IPC_CHANNELS, type EmlParseResult } from '../../shared/ipc'
 import type {
   MailboxConnectResult,
+  MailboxContactsResult,
   MailboxFoldersResult,
   MailboxListResult,
   MailboxStatus
@@ -125,6 +126,9 @@ export function registerMailboxHandlers(config: MailboxHandlersConfig): void {
   )
   handle<MailboxListResult>(IPC_CHANNELS.mailboxList, REQUEST_FALLBACKS, (payload) =>
     handleMailboxList(payload, service)
+  )
+  handle<MailboxContactsResult>(IPC_CHANNELS.mailboxContacts, REQUEST_FALLBACKS, () =>
+    service.contacts()
   )
   handle<EmlParseResult>(
     IPC_CHANNELS.mailboxOpen,

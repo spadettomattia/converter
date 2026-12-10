@@ -169,7 +169,10 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .mockResolvedValue({ ok: true, listing: EMPTY_MAILBOX_LISTING }),
     openMailboxMessage: vi
       .fn<RendererApi['openMailboxMessage']>()
-      .mockResolvedValue({ name: '', size: 0, ok: false, reason: 'invalid' })
+      .mockResolvedValue({ name: '', size: 0, ok: false, reason: 'invalid' }),
+    getMailboxContacts: vi
+      .fn<RendererApi['getMailboxContacts']>()
+      .mockResolvedValue({ ok: true, contacts: [] })
   }
   Object.assign(api, overrides)
   window.api = api

@@ -39,6 +39,7 @@ const api: RendererApi = {
   selectMailboxFolder: (request) => ipcRenderer.invoke(IPC_CHANNELS.mailboxSelectFolder, request),
   listMailbox: (request) => ipcRenderer.invoke(IPC_CHANNELS.mailboxList, request),
   openMailboxMessage: (entryId) => ipcRenderer.invoke(IPC_CHANNELS.mailboxOpen, { entryId }),
+  getMailboxContacts: () => ipcRenderer.invoke(IPC_CHANNELS.mailboxContacts),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
   onUpdateReady: (listener) => {

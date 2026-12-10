@@ -70,6 +70,7 @@ function fakeService(
       listing: { folderPath: 'INBOX', folderName: 'INBOX', total: 0, entries: [] }
     })),
     open: vi.fn<MailboxService['open']>(async () => message),
+    contacts: vi.fn<MailboxService['contacts']>(async () => ({ ok: true, contacts: [] })),
     close: vi.fn<MailboxService['close']>(async () => undefined)
   }
 }
@@ -246,7 +247,8 @@ describe('registerMailboxHandlers', () => {
         IPC_CHANNELS.mailboxFolders,
         IPC_CHANNELS.mailboxSelectFolder,
         IPC_CHANNELS.mailboxList,
-        IPC_CHANNELS.mailboxOpen
+        IPC_CHANNELS.mailboxOpen,
+        IPC_CHANNELS.mailboxContacts
       ].sort()
     )
   })
@@ -264,6 +266,7 @@ describe('registerMailboxHandlers', () => {
     await handler(IPC_CHANNELS.mailboxSelectFolder)(trusted, { folderPath: 'INBOX' })
     await handler(IPC_CHANNELS.mailboxList)(trusted, { count: 10 })
     await handler(IPC_CHANNELS.mailboxOpen)(trusted, { entryId: ENTRY_ID })
+    await handler(IPC_CHANNELS.mailboxContacts)(trusted)
 
     expect(service.connect).toHaveBeenCalledWith(INPUT)
     expect(service.disconnect).toHaveBeenCalled()
@@ -271,6 +274,7 @@ describe('registerMailboxHandlers', () => {
     expect(service.selectFolder).toHaveBeenCalledWith('INBOX')
     expect(service.list).toHaveBeenCalledWith(10)
     expect(service.open).toHaveBeenCalledWith(ENTRY_ID)
+    expect(service.contacts).toHaveBeenCalledTimes(1)
   })
 
   it('gives an untrusted sender safe defaults without touching the service', async () => {
@@ -283,7 +287,8 @@ describe('registerMailboxHandlers', () => {
       await handler(IPC_CHANNELS.mailboxFolders)(foreign),
       await handler(IPC_CHANNELS.mailboxSelectFolder)(foreign, { folderPath: 'INBOX' }),
       await handler(IPC_CHANNELS.mailboxList)(foreign, { count: 10 }),
-      await handler(IPC_CHANNELS.mailboxOpen)(foreign, { entryId: ENTRY_ID })
+      await handler(IPC_CHANNELS.mailboxOpen)(foreign, { entryId: ENTRY_ID }),
+      await handler(IPC_CHANNELS.mailboxContacts)(foreign)
     ]
 
     expect(results).toEqual([
@@ -293,7 +298,8 @@ describe('registerMailboxHandlers', () => {
       { ok: false, reason: 'invalid' },
       { ok: false, reason: 'invalid' },
       { ok: false, reason: 'invalid' },
-      { name: '', size: 0, ok: false, reason: 'invalid' }
+      { name: '', size: 0, ok: false, reason: 'invalid' },
+      { ok: false, reason: 'invalid' }
     ])
     expect(Object.values(service).every((spy) => spy.mock.calls.length === 0)).toBe(true)
   })

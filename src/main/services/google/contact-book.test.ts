@@ -4,11 +4,11 @@ import type { DriveRecipient } from '../../../shared/ipc'
 
 import {
   createContactBook,
-  MAX_CONTACT_NAME_LENGTH,
   MAX_CONTACTS,
   MAX_KNOWN_PEOPLE,
   peopleOfPermissions
 } from './contact-book'
+import { MAX_CONTACT_NAME_LENGTH } from '../known-person'
 
 const recipient = (email: string, name: string | null = null): DriveRecipient => ({
   email,

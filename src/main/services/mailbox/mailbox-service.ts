@@ -1,8 +1,10 @@
+import type { DriveContact } from '../../../shared/ipc'
 import { MAX_EML_SIZE_BYTES, MAX_MAILBOX_LIST_COUNT } from '../../../shared/limits'
 import type {
   MailAccountInput,
   MailAccountSummary,
   MailboxConnectResult,
+  MailboxContactsResult,
   MailboxFailureReason,
   MailboxFoldersResult,
   MailboxListResult,
@@ -14,6 +16,7 @@ import type { EntryIdDeriver } from './entry-id'
 import { type ImapSession, SessionCancelledError } from './imap-session'
 import { DEFAULT_FOLDER_PATH, type StoredMailAccount } from './mail-account-schema'
 import type { MailAccountStore } from './mail-account-store'
+import { collectMailboxContacts } from './mailbox-addresses'
 import { type EntryRef, indexMessages, mergeEntries } from './mailbox-entries'
 import { emlFileName, folderNameOf, isSelectableFolder, toMailboxFolders } from './mailbox-mapping'
 import { downloadSource, FolderUnavailableError, listNewestMessages } from './mailbox-operations'
@@ -34,6 +37,7 @@ export type MailboxServiceDeps = {
   readonly session: ImapSession
   readonly entryId: EntryIdDeriver
   readonly logError: (error: unknown) => void
+  readonly now?: () => number
 }
 
 export interface MailboxService {
@@ -44,6 +48,7 @@ export interface MailboxService {
   selectFolder(folderPath: string): Promise<MailboxConnectResult>
   list(count: number): Promise<MailboxListResult>
   open(entryId: string): Promise<MailboxMessage>
+  contacts(): Promise<MailboxContactsResult>
   close(): Promise<void>
 }
 
@@ -52,6 +57,19 @@ type Outcome<T> =
   | { readonly ok: false; readonly reason: MailboxFailureReason }
 
 type Connection = { readonly account: StoredMailAccount; readonly config: ImapConnectionConfig }
+
+export const CONTACTS_CACHE_TTL_MS = 10 * 60 * 1000
+export const FAILED_CONTACTS_RETRY_MS = 30 * 1000
+
+type ContactsCache = {
+  readonly contacts: ReadonlyArray<DriveContact>
+  readonly expiresAt: number
+}
+
+type ContactsFailure = {
+  readonly result: Extract<MailboxContactsResult, { readonly ok: false }>
+  readonly expiresAt: number
+}
 
 const UNKNOWN_ENTRY: MailboxMessage = { ok: false, name: '', size: 0, reason: 'invalid' }
 
@@ -79,14 +97,27 @@ function failure(reason: MailboxFailureReason): {
 }
 
 export function createMailboxService(deps: MailboxServiceDeps): MailboxService {
-  const state: { entries: ReadonlyMap<string, EntryRef>; generation: number } = {
+  const now = deps.now ?? Date.now
+  const state: {
+    entries: ReadonlyMap<string, EntryRef>
+    generation: number
+    contacts: ContactsCache | null
+    contactsFailure: ContactsFailure | null
+    contactsPending: Promise<MailboxContactsResult> | null
+  } = {
     entries: new Map(),
-    generation: 0
+    generation: 0,
+    contacts: null,
+    contactsFailure: null,
+    contactsPending: null
   }
 
   function startOver(): void {
     state.generation += 1
     state.entries = new Map()
+    state.contacts = null
+    state.contactsFailure = null
+    state.contactsPending = null
   }
 
   function reasonFor(error: unknown): MailboxFailureReason {
@@ -107,7 +138,7 @@ export function createMailboxService(deps: MailboxServiceDeps): MailboxService {
   }
 
   async function withSession<T>(
-    task: (client: ImapClient, account: StoredMailAccount) => Promise<T>
+    task: (client: ImapClient, account: StoredMailAccount, isCurrent: () => boolean) => Promise<T>
   ): Promise<Outcome<T>> {
     const generation = state.generation
     const isCurrent = (): boolean => state.generation === generation
@@ -118,7 +149,7 @@ export function createMailboxService(deps: MailboxServiceDeps): MailboxService {
     try {
       const value = await deps.session.run(
         current.config,
-        (client) => task(client, current.account),
+        (client) => task(client, current.account, isCurrent),
         isCurrent
       )
       return isCurrent() ? { ok: true, value } : failure('not-connected')
@@ -227,6 +258,48 @@ export function createMailboxService(deps: MailboxServiceDeps): MailboxService {
     return outcome.value === null ? fail('invalid') : { ok: true, name, data: outcome.value }
   }
 
+  async function loadContacts(): Promise<MailboxContactsResult> {
+    const generation = state.generation
+    const outcome = await withSession((client, account, isCurrent) =>
+      collectMailboxContacts(client, account.address, isCurrent)
+    )
+    const current = state.generation === generation
+    if (!outcome.ok) {
+      if (outcome.reason === 'not-connected') {
+        return { ok: true, contacts: [] }
+      }
+      if (current) {
+        state.contactsFailure = { result: outcome, expiresAt: now() + FAILED_CONTACTS_RETRY_MS }
+      }
+      return outcome
+    }
+    if (current) {
+      state.contacts = { contacts: outcome.value, expiresAt: now() + CONTACTS_CACHE_TTL_MS }
+    }
+    return { ok: true, contacts: outcome.value }
+  }
+
+  function contacts(): Promise<MailboxContactsResult> {
+    const cached = state.contacts
+    if (cached !== null && cached.expiresAt > now()) {
+      return Promise.resolve({ ok: true, contacts: cached.contacts })
+    }
+    const failed = state.contactsFailure
+    if (failed !== null && failed.expiresAt > now()) {
+      return Promise.resolve(failed.result)
+    }
+    if (state.contactsPending !== null) {
+      return state.contactsPending
+    }
+    const pending: Promise<MailboxContactsResult> = loadContacts().finally(() => {
+      if (state.contactsPending === pending) {
+        state.contactsPending = null
+      }
+    })
+    state.contactsPending = pending
+    return pending
+  }
+
   return {
     status: async () => {
       const account = await deps.accounts.loadAccount()
@@ -247,6 +320,10 @@ export function createMailboxService(deps: MailboxServiceDeps): MailboxService {
     selectFolder,
     list,
     open,
-    close: () => deps.session.close()
+    contacts,
+    close: async () => {
+      startOver()
+      await deps.session.close()
+    }
   }
 }

@@ -48,7 +48,7 @@ export function DocumentCard({
         </span>
         <FormatMenu preferences={preferences} onChange={onPreferencesChange} />
       </div>
-      {attachments > 0 && (
+      {preferences.includeAttachments && attachments > 0 && (
         <p className="flex w-full items-center gap-2 text-sm">
           <Icon name="attach_file" size={20} className="text-on-surface-variant" />
           <span>

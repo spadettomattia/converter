@@ -1,9 +1,11 @@
 import { useCallback, useState, type Dispatch } from 'react'
 
+import { AutoReturnNotice } from '@renderer/components/AutoReturnNotice'
 import { ShareDialog } from '@renderer/components/drive/ShareDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import { useAutoReturn } from '@renderer/hooks/use-auto-return'
 import { useDriveAttachmentsRetry } from '@renderer/hooks/use-drive-attachments-retry'
 import { useFolderAccess } from '@renderer/hooks/use-folder-access'
 import { formatAttachmentCount } from '@renderer/lib/format'
@@ -72,6 +74,11 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
   )
   const retry = useDriveAttachmentsRetry(emailId, uploaded, onUpdated)
   const failed = uploaded.attachments.failed
+  const backToList = useCallback(
+    () => dispatch({ type: 'email-step-set', step: 'choose' }),
+    [dispatch]
+  )
+  const countdown = useAutoReturn(backToList, sharing || retry.pending)
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pt-5 pb-6">
@@ -103,14 +110,24 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
             {retry.error}
           </Banner>
         )}
-        <div className="mt-4 flex flex-wrap justify-center gap-3">
-          <Button variant="outlined" size="lg" onClick={() => setSharing(true)}>
-            <Icon name="person_add" size={20} />
+        <Button
+          size="xl"
+          className="mt-4 h-16 px-10 text-lg"
+          data-testid="done-back"
+          onClick={backToList}
+        >
+          <Icon name="mail" size={26} />
+          Torna alle email
+        </Button>
+        <AutoReturnNotice countdown={countdown} />
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Button variant="outlined" size="md" onClick={() => setSharing(true)}>
+            <Icon name="person_add" size={18} />
             Fallo vedere ad altre persone
           </Button>
           <Button
-            variant="tonal"
-            size="lg"
+            variant="outlined"
+            size="md"
             onClick={() =>
               dispatch({
                 type: 'drive-folder-shown',
@@ -118,12 +135,8 @@ function DoneView({ state, dispatch, uploaded }: DoneViewProps): React.JSX.Eleme
               })
             }
           >
-            <Icon name="folder_open" size={20} />
+            <Icon name="folder_open" size={18} />
             Vai alla cartella
-          </Button>
-          <Button size="lg" onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}>
-            <Icon name="mail" size={20} />
-            Metti un&apos;altra email
           </Button>
         </div>
       </div>
@@ -145,7 +158,7 @@ export function DoneScreen({ state, dispatch }: DoneScreenProps): React.JSX.Elem
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-7">
         <p className="text-on-surface-variant">Non c&apos;è nessun documento appena caricato.</p>
         <Button size="lg" onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}>
-          Metti un&apos;altra email
+          Torna alle email
         </Button>
       </main>
     )

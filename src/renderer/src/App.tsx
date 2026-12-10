@@ -11,7 +11,13 @@ import { DriveScreen } from '@renderer/screens/DriveScreen'
 import { EditScreen } from '@renderer/screens/EditScreen'
 import { FolderScreen } from '@renderer/screens/FolderScreen'
 import { HomeScreen } from '@renderer/screens/HomeScreen'
-import { appReducer, initialState, type AppAction, type AppState } from '@renderer/state/app-state'
+import {
+  appReducer,
+  initialState,
+  type AppAction,
+  type AppState,
+  type ViewId
+} from '@renderer/state/app-state'
 
 type ScreenProps = {
   state: AppState
@@ -51,6 +57,10 @@ function App(): React.JSX.Element {
   const readyVersion = useUpdateReady()
   const [updateDismissed, setUpdateDismissed] = useState(false)
 
+  function navigate(view: ViewId): void {
+    dispatch({ type: 'view-set', view })
+  }
+
   useEffect(() => {
     savePreferences(state.preferences)
   }, [state.preferences])
@@ -58,7 +68,7 @@ function App(): React.JSX.Element {
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col">
-        <AppHeader view={state.view} onNavigate={(view) => dispatch({ type: 'view-set', view })} />
+        <AppHeader view={state.view} onNavigate={navigate} />
         {readyVersion !== null && !updateDismissed && (
           <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
         )}

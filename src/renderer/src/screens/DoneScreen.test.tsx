@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import type { DriveSharing } from '@shared/ipc'
 
@@ -119,11 +119,11 @@ describe('DoneScreen', () => {
     await waitFor(() => expect(window.api.getDriveSharing).toHaveBeenCalled())
   })
 
-  it('starts again with another email', async () => {
+  it('goes back to the email list from the explicit button', async () => {
     setup()
     const { dispatch } = renderDone()
 
-    fireEvent.click(screen.getByRole('button', { name: /Metti un'altra email/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Torna alle email/ }))
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'choose' })
     await waitFor(() => expect(window.api.getDriveSharing).toHaveBeenCalled())
@@ -136,5 +136,57 @@ describe('DoneScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Fallo vedere ad altre persone/ }))
 
     expect(await screen.findByRole('dialog', { name: 'Condividi «Contratti»' })).toBeInTheDocument()
+  })
+
+  describe('auto return', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+    afterEach(() => vi.useRealTimers())
+
+    it('shows the countdown and goes back to the list when it ends', () => {
+      setup()
+      const { getState } = renderDone()
+
+      expect(screen.getByTestId('auto-return-text')).toHaveTextContent('tra 60 secondi')
+      act(() => vi.advanceTimersByTime(15_000))
+      expect(screen.getByTestId('auto-return-text')).toHaveTextContent('tra 45 secondi')
+
+      act(() => vi.advanceTimersByTime(45_000))
+      expect(getState().emailStep).toBe('choose')
+    })
+
+    it('stays on the page for good once stopped', () => {
+      setup()
+      const { getState } = renderDone()
+
+      fireEvent.click(screen.getByTestId('auto-return-stop'))
+      act(() => vi.advanceTimersByTime(120_000))
+
+      expect(screen.queryByTestId('auto-return')).toBeNull()
+      expect(getState().emailStep).toBe('done')
+    })
+
+    it('restarts the countdown from the top after the share dialog closes', async () => {
+      setup()
+      renderDone()
+
+      act(() => vi.advanceTimersByTime(50_000))
+      fireEvent.click(screen.getByRole('button', { name: /Fallo vedere ad altre persone/ }))
+      const dialog = await screen.findByRole('dialog', { name: 'Condividi «Contratti»' })
+      fireEvent.click(within(dialog).getByTestId('share-done'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+      expect(screen.getByTestId('auto-return-text')).toHaveTextContent('tra 60 secondi')
+    })
+
+    it('waits while the share dialog is open', async () => {
+      setup()
+      const { getState } = renderDone()
+
+      fireEvent.click(screen.getByRole('button', { name: /Fallo vedere ad altre persone/ }))
+      await screen.findByRole('dialog', { name: 'Condividi «Contratti»' })
+      act(() => vi.advanceTimersByTime(120_000))
+
+      expect(getState().emailStep).toBe('done')
+    })
   })
 })

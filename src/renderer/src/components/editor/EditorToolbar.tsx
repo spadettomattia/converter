@@ -10,6 +10,7 @@ type ToolbarState = {
   bold: boolean
   italic: boolean
   underline: boolean
+  strike: boolean
   bulletList: boolean
   orderedList: boolean
   link: boolean
@@ -22,6 +23,7 @@ function readToolbarState(editor: Editor): ToolbarState {
     bold: editor.isActive('bold'),
     italic: editor.isActive('italic'),
     underline: editor.isActive('underline'),
+    strike: editor.isActive('strike'),
     bulletList: editor.isActive('bulletList'),
     orderedList: editor.isActive('orderedList'),
     link: editor.isActive('link'),
@@ -86,6 +88,14 @@ export function EditorToolbar({ editor }: { editor: Editor }): React.JSX.Element
         testId="toolbar-underline"
         active={state.underline}
         onClick={() => editor.chain().focus().toggleUnderline().run()}
+      />
+      <ToolbarButton
+        label="Barrato"
+        description="Traccia una linea sopra il testo selezionato, come per cancellarlo. Seleziona prima le parole, poi premi qui."
+        icon="format_strikethrough"
+        testId="toolbar-strike"
+        active={state.strike}
+        onClick={() => editor.chain().focus().toggleStrike().run()}
       />
       <Separator />
       <ToolbarButton

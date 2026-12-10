@@ -55,6 +55,29 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
+  async function openEditStep(): Promise<void> {
+    const api = installMockApi()
+    api.parseEmlFiles.mockResolvedValue([okResult('a.eml')])
+    render(<App />)
+    const row = await addEmail()
+    fireEvent.click(within(row).getByRole('button', { name: /Metti su Drive/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Prima modifico il testo/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Continua/ }))
+    await screen.findByRole('heading', { name: /Modifica/ })
+  }
+
+  it('keeps the conversion in progress when switching section and back', async () => {
+    await openEditStep()
+
+    fireEvent.click(screen.getByTestId('nav-drive'))
+    expect(
+      await screen.findByRole('heading', { name: 'I tuoi documenti su Drive' })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('nav-email'))
+
+    expect(await screen.findByRole('heading', { name: 'Modifica il testo' })).toBeInTheDocument()
+  })
+
   it('shows no update banner when no update is ready', async () => {
     const api = installMockApi()
     render(<App />)

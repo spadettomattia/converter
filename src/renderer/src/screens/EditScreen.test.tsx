@@ -13,9 +13,7 @@ describe('EditScreen', () => {
   it('renders the title, the subject and the body inside the editor', () => {
     renderScreen(EditScreen)
 
-    expect(
-      screen.getByRole('heading', { name: 'Modifica «Report mensile»', level: 2 })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Modifica il testo', level: 2 })).toBeInTheDocument()
     const heading = within(editorElement()).getByRole('heading', { level: 1 })
     expect(heading).toHaveTextContent('Report mensile')
     expect(editorElement()).toHaveTextContent('Ciao Luca')
@@ -78,6 +76,17 @@ describe('EditScreen', () => {
     expect(bold).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(bold)
     expect(bold).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('toggles strikethrough with aria-pressed', () => {
+    renderScreen(EditScreen)
+    const strike = screen.getByTestId('toolbar-strike')
+
+    expect(strike).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(strike)
+    expect(strike).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(strike)
+    expect(strike).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('removes the formatting with Togli stile', () => {
@@ -229,19 +238,25 @@ describe('EditScreen', () => {
     expect(editorElement()).toHaveClass('px-16', 'py-12')
   })
 
-  it('goes back to the choose step', () => {
+  it('goes back to the list from the step header', () => {
     const { dispatch } = renderScreen(EditScreen)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }))
+    fireEvent.click(
+      within(screen.getByTestId('step-header')).getByRole('button', {
+        name: "Torna all'elenco delle email"
+      })
+    )
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'choose' })
-    expect(screen.getByText('Le modifiche si salvano da sole')).toBeInTheDocument()
+    expect(screen.getByTestId('step-header')).not.toHaveTextContent('Passo')
   })
 
-  it('goes forward to the folder step', () => {
+  it('goes forward to the folder step from the bottom of the editor box', async () => {
     const { dispatch } = renderScreen(EditScreen)
 
-    fireEvent.click(screen.getByRole('button', { name: /Avanti: scegli la cartella/ }))
+    const next = await screen.findByTestId('edit-next')
+    expect(screen.getByTestId('step-header')).not.toContainElement(next)
+    fireEvent.click(next)
 
     expect(dispatch).toHaveBeenCalledWith({ type: 'email-step-set', step: 'folder' })
   })

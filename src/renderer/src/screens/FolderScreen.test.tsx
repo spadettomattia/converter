@@ -45,6 +45,11 @@ async function openFolder(id: string): Promise<void> {
   fireEvent.click(await screen.findByTestId(`explorer-folder-${id}`))
 }
 
+async function startUpload(): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+  fireEvent.click(await screen.findByTestId('upload-confirm-yes'))
+}
+
 describe('FolderScreen page', () => {
   it('shows the title and the document card', async () => {
     setup()
@@ -73,8 +78,10 @@ describe('FolderScreen page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Modifica il testo prima/ }))
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'email-step-set', step: 'edit' })
 
-    fireEvent.click(screen.getByRole('button', { name: /Indietro/ }))
+    fireEvent.click(screen.getByRole('button', { name: "Torna all'elenco delle email" }))
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'email-step-set', step: 'choose' })
+
+    expect(screen.getByTestId('step-header')).not.toHaveTextContent('Passo')
     await screen.findByTestId('explorer-folder-mine-1')
   })
 
@@ -104,8 +111,9 @@ describe('FolderScreen destination', () => {
     await screen.findByTestId('explorer-folder-mine-1')
 
     expect(screen.getByRole('button', { name: /Apri prima una cartella/ })).toBeDisabled()
-    expect(screen.getByTestId('folder-hint')).toHaveTextContent(
-      'Clicca su una cartella per aprirla, poi premi il pulsante blu'
+    expect(screen.queryByTestId('folder-hint')).not.toBeInTheDocument()
+    expect(screen.getByTestId('explorer-pick')).toHaveTextContent(
+      'Non la trovi? Aggiungila da Drive'
     )
   })
 
@@ -114,10 +122,8 @@ describe('FolderScreen destination', () => {
     const { getState } = renderFolder()
     await openFolder('mine-1')
 
-    expect(screen.getByTestId('folder-hint')).toHaveTextContent(
-      'Il documento andrà nella cartella che vedi aperta'
-    )
-    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    expect(screen.queryByTestId('folder-hint')).not.toBeInTheDocument()
+    await startUpload()
 
     await waitFor(() => expect(getState().emailStep).toBe('done'))
     expect(api.uploadToDrive).toHaveBeenCalledWith({
@@ -136,6 +142,68 @@ describe('FolderScreen destination', () => {
     })
   })
 
+  it('asks for confirmation naming file and folder before uploading', async () => {
+    const api = setup()
+    renderFolder()
+    await openFolder('mine-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+
+    const dialog = await screen.findByTestId('upload-confirm-dialog')
+    expect(dialog).toHaveTextContent('Mettere il documento su Drive?')
+    expect(dialog).toHaveTextContent(
+      'Sei sicuro di voler inserire «Report mensile.pdf» nella cartella «Contratti»?'
+    )
+    expect(dialog).toHaveTextContent('Metto anche 1 allegato nella stessa cartella')
+    expect(api.uploadToDrive).not.toHaveBeenCalled()
+  })
+
+  it('shows every folder of the destination path in order', async () => {
+    const api = setup()
+    api.listDriveFolders.mockImplementation(async (request) => {
+      if ('section' in request) {
+        return { ok: true, folders: request.section === 'mine' ? [MINE] : [], files: [] }
+      }
+      return { ok: true, folders: [{ ...MINE, id: 'child-1', name: 'Rossi' }], files: [] }
+    })
+    renderFolder()
+    await openFolder('mine-1')
+    await openFolder('child-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Rossi»/ }))
+
+    const path = await screen.findByTestId('upload-confirm-path')
+    expect(path).toHaveTextContent('Google Drive')
+    const folders = within(path).getAllByTestId('upload-confirm-path-folder')
+    expect(folders).toHaveLength(2)
+    expect(folders[0]).toHaveTextContent(/Contratti$/)
+    expect(folders[1]).toHaveTextContent(/Rossi$/)
+    expect(folders[1]).toHaveAttribute('aria-current', 'location')
+  })
+
+  it('does not upload when the confirmation is cancelled', async () => {
+    const api = setup()
+    renderFolder()
+    await openFolder('mine-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Annulla' }))
+
+    await waitFor(() => expect(screen.queryByTestId('upload-confirm-dialog')).toBeNull())
+    expect(api.uploadToDrive).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Mettilo in «Contratti»/ })).toBeEnabled()
+  })
+
+  it('omits the attachments sentence when they are not included', async () => {
+    setup()
+    renderFolder({ preferences: { format: 'pdf', includeAttachments: false } })
+    await openFolder('mine-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+
+    expect(await screen.findByTestId('upload-confirm-dialog')).not.toHaveTextContent('allegat')
+  })
+
   it('uploads the edited text when there is a draft', async () => {
     const api = setup()
     const draft = {
@@ -145,7 +213,7 @@ describe('FolderScreen destination', () => {
     renderFolder({ drafts: { k1: draft } })
     await openFolder('mine-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    await startUpload()
 
     await waitFor(() =>
       expect(api.uploadToDrive).toHaveBeenCalledWith(expect.objectContaining({ content: draft }))
@@ -153,13 +221,15 @@ describe('FolderScreen destination', () => {
   })
 
   it('asks the owner for permission in a read-only folder', async () => {
+    const user = userEvent.setup()
     setup()
     renderFolder()
     await openFolder('shared-1')
 
-    expect(await screen.findByTestId('folder-hint')).toHaveTextContent(
-      'Chiedi a Luca Bassi il permesso di modifica'
-    )
+    await user.hover(await screen.findByTestId('folder-hint'))
+    expect(
+      (await screen.findAllByText('Chiedi a Luca Bassi il permesso di modifica'))[0]
+    ).toBeVisible()
     expect(screen.getByRole('button', { name: /Apri prima una cartella/ })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /Mettilo in/ })).not.toBeInTheDocument()
   })
@@ -170,10 +240,10 @@ describe('FolderScreen destination', () => {
     renderFolder()
     await openFolder('mine-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    await startUpload()
 
     expect(await screen.findByText('Sto mettendo il documento su Google Drive…')).toBeVisible()
-    expect(screen.getByRole('button', { name: /Indietro/ })).toBeDisabled()
+    expect(screen.getByTestId('steps-list')).toBeDisabled()
   })
 
   it('explains why the upload failed', async () => {
@@ -182,7 +252,7 @@ describe('FolderScreen destination', () => {
     const { getState } = renderFolder()
     await openFolder('mine-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    await startUpload()
 
     expect(await screen.findByTestId('upload-error')).toHaveTextContent(
       'Non hai il permesso di salvare in questa cartella.'
@@ -196,7 +266,7 @@ describe('FolderScreen destination', () => {
     renderFolder()
     await openFolder('mine-1')
 
-    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    await startUpload()
 
     expect(await screen.findByTestId('drive-connect')).toHaveTextContent(
       "L'accesso a Google è scaduto"

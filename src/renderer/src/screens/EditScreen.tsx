@@ -1,7 +1,7 @@
 import { useState, type Dispatch } from 'react'
 
 import { EmailEditor } from '@renderer/components/editor/EmailEditor'
-import { ScreenFooter } from '@renderer/components/ScreenFooter'
+import { StepHeader } from '@renderer/components/StepHeader'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { buildEditorContent } from '@renderer/lib/editor-content'
@@ -30,23 +30,33 @@ function FileEditor({ file, draft, dispatch }: FileEditorProps): React.JSX.Eleme
     <EmailEditor
       initialContent={initialContent}
       onContentChange={(content) => dispatch({ type: 'draft-changed', key: file.key, content })}
+      footer={
+        <Button
+          size="xl"
+          data-testid="edit-next"
+          onClick={() => dispatch({ type: 'email-step-set', step: 'folder' })}
+        >
+          Avanti: scegli la cartella
+          <Icon name="arrow_forward" size={22} />
+        </Button>
+      }
     />
   )
 }
 
 export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Element {
   const file = selectedReadyFile(state)
-  const subject = file ? file.document.subject || file.name : ''
+
+  const backToList = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
 
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-4">
-        <h2 className="text-[30px] leading-tight font-semibold tracking-tight text-balance">
-          Modifica «{subject}»
-        </h2>
-        <p className="mt-1.5 mb-4 text-base text-on-surface-variant">
-          Togli o correggi quello che serve. Poi premi <b>Avanti</b> e scegli la cartella.
-        </p>
+      <StepHeader
+        title="Modifica il testo"
+        description="Togli o correggi quello che serve: le modifiche si salvano da sole."
+        onBackToList={backToList}
+      />
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
         {file && (
           <FileEditor
             key={file.key}
@@ -56,31 +66,6 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
           />
         )}
       </main>
-      <ScreenFooter
-        start={
-          <>
-            <Button
-              variant="text"
-              size="lg"
-              data-testid="edit-back"
-              onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
-            >
-              <Icon name="arrow_back" size={20} />
-              Indietro
-            </Button>
-            <span className="text-sm text-on-surface-variant">Le modifiche si salvano da sole</span>
-          </>
-        }
-      >
-        <Button
-          size="xl"
-          data-testid="edit-next"
-          onClick={() => dispatch({ type: 'email-step-set', step: 'folder' })}
-        >
-          Avanti: scegli la cartella
-          <Icon name="arrow_forward" size={22} />
-        </Button>
-      </ScreenFooter>
     </>
   )
 }

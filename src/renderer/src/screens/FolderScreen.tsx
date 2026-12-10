@@ -4,12 +4,13 @@ import { DocumentCard } from '@renderer/components/DocumentCard'
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
-import { FolderFooter } from '@renderer/components/FolderFooter'
-import { ScreenFooter } from '@renderer/components/ScreenFooter'
+import { FolderUploadAction } from '@renderer/components/FolderUploadAction'
+import { StepHeader } from '@renderer/components/StepHeader'
+import { UploadConfirmDialog } from '@renderer/components/UploadConfirmDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
-import { toExplorerFolder } from '@renderer/hooks/use-drive-explorer'
+import { toExplorerFolder, type ExplorerFolder } from '@renderer/hooks/use-drive-explorer'
 import { useDrivePanel } from '@renderer/hooks/use-drive-panel'
 import { useDriveUpload } from '@renderer/hooks/use-drive-upload'
 import { buildEditorContent } from '@renderer/lib/editor-content'
@@ -32,21 +33,24 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
   const drive = useDrivePanel()
   const { control, access } = drive
   const [creating, setCreating] = useState(false)
+  const [confirming, setConfirming] = useState<ExplorerFolder | null>(null)
   const upload = useDriveUpload({ state, file, dispatch, onAuthRequired: drive.requireAuth })
   const draft = state.drafts[file.key]
   const content = useMemo(() => draft ?? buildEditorContent(file.document), [draft, file.document])
   const current = control.current
   const error = upload.error ?? drive.pickError
 
+  const backToList = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
+
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-3">
-        <h2 className="mt-2 text-[30px] leading-tight font-semibold tracking-tight text-balance">
-          Dove lo metto su Drive?
-        </h2>
-        <p className="mt-1.5 text-base text-on-surface-variant">
-          Apri la cartella giusta, poi premi il pulsante blu in basso.
-        </p>
+      <StepHeader
+        title="Dove lo metto su Drive?"
+        description="Apri la cartella giusta, poi premi il pulsante blu in basso."
+        disabled={upload.uploading}
+        onBackToList={backToList}
+      />
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-3 pb-3">
         {error && (
           <Banner className="mt-3" data-testid="upload-error">
             {error}
@@ -74,17 +78,32 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
                 accessLine={access.sentence}
                 onPickFromDrive={() => void drive.pickFromDrive()}
                 onCreateFolder={() => setCreating(true)}
+                footer={
+                  <FolderUploadAction
+                    folder={current}
+                    uploading={upload.uploading}
+                    onUpload={setConfirming}
+                  />
+                }
               />
             </DriveGate>
           </div>
         </div>
       </main>
-      <FolderFooter
-        folder={drive.needsAuth ? null : current}
-        uploading={upload.uploading}
-        onBack={() => dispatch({ type: 'email-step-set', step: 'choose' })}
-        onUpload={(folder) => void upload.upload(folder.id)}
-      />
+      {confirming && (
+        <UploadConfirmDialog
+          file={file}
+          preferences={state.preferences}
+          folderName={confirming.name}
+          trail={control.trail}
+          sharedWith={access.people}
+          onClose={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null)
+            void upload.upload(confirming.id)
+          }}
+        />
+      )}
       {creating && (
         <NewFolderDialog
           parent={current}
@@ -105,21 +124,17 @@ export function FolderScreen({ state, dispatch }: FolderScreenProps): React.JSX.
   if (!file) {
     return (
       <>
-        <main className="flex flex-1 items-center justify-center px-7 text-on-surface-variant">
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-7 text-on-surface-variant">
           Nessuna email scelta.
+          <Button
+            variant="text"
+            size="lg"
+            onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
+          >
+            <Icon name="arrow_back" size={20} />
+            Torna all&apos;elenco delle email
+          </Button>
         </main>
-        <ScreenFooter
-          start={
-            <Button
-              variant="text"
-              size="lg"
-              onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
-            >
-              <Icon name="arrow_back" size={20} />
-              Indietro
-            </Button>
-          }
-        />
       </>
     )
   }

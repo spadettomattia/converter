@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { DriveHistory } from '../../../shared/ipc'
 
+import { GOOGLE_CONTACT_SCOPES, GOOGLE_DRIVE_SCOPE } from './config'
 import { createDriveService, type DriveService, type DriveServiceDeps } from './drive-service'
 import type { DrivePermissionsApi } from './drive-sharing'
 import type { DriveFilesApi } from './drive-upload'
@@ -11,6 +12,7 @@ import {
   AuthFailedError,
   type LoopbackSession
 } from './oauth-loopback'
+import type { PeopleApi } from './people-service'
 import type { RecentFolderStore } from './recent-folder-store'
 import type { TokenStore } from './token-store'
 import type { UploadHistoryStore } from './upload-history-store'
@@ -20,6 +22,7 @@ const PICKED_ID = '1AbC_dEf-123456'
 const FOLDER_ID = 'Folder_abc-12345'
 const FOLDER_MIME = 'application/vnd.google-apps.folder'
 const OWN_EMAIL = 'me@example.com'
+const CONTACT_SCOPES_TEXT = [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES].join(' ')
 
 function driveError(status: number, reason?: string): Error {
   return Object.assign(new Error('drive'), {
@@ -50,13 +53,18 @@ type Harness = {
   }
   readonly exchangeCode: ReturnType<typeof vi.fn>
   readonly account: ReturnType<typeof vi.fn>
+  readonly connections: ReturnType<typeof vi.fn>
+  readonly otherContacts: ReturnType<typeof vi.fn>
+  readonly scopeStore: TokenStore & { scopes: string | null }
   readonly revoke: ReturnType<typeof vi.fn>
   readonly startAuthorization: ReturnType<typeof vi.fn>
   readonly cancel: ReturnType<typeof vi.fn>
   readonly logError: ReturnType<typeof vi.fn>
 }
 
-function harness(options: { configured?: boolean; token?: string | null } = {}): Harness {
+function harness(
+  options: { configured?: boolean; token?: string | null; scopes?: string | null } = {}
+): Harness {
   const tokenStore = {
     token: options.token === undefined ? 'refresh-0' : options.token,
     load: vi.fn(async () => tokenStore.token),
@@ -127,8 +135,27 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     update: vi.fn(async () => ({ data: { id: 'permission-1' } })),
     delete: vi.fn(async () => ({ data: {} }))
   }
-  const exchangeCode = vi.fn(async () => ({ refreshToken: 'refresh-1' }))
+  const exchangeCode = vi.fn(async () => ({
+    refreshToken: 'refresh-1',
+    scopes: [GOOGLE_DRIVE_SCOPE]
+  }))
   const account = vi.fn(async () => ({ id: 'account-1', email: OWN_EMAIL as string | null }))
+  const connections = vi.fn<PeopleApi['connections']>(async () => ({
+    connections: []
+  }))
+  const otherContacts = vi.fn<PeopleApi['otherContacts']>(async () => ({
+    otherContacts: []
+  }))
+  const scopeStore = {
+    scopes: (options.scopes === undefined ? GOOGLE_DRIVE_SCOPE : options.scopes) as string | null,
+    load: vi.fn(async () => scopeStore.scopes),
+    save: vi.fn(async (value: string) => {
+      scopeStore.scopes = value
+    }),
+    clear: vi.fn(async () => {
+      scopeStore.scopes = null
+    })
+  }
   const revoke = vi.fn(async () => undefined)
   const cancel = vi.fn()
   const session: LoopbackSession = {
@@ -145,12 +172,14 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
   const deps: DriveServiceDeps = {
     config: options.configured === false ? null : { clientId: 'id', clientSecret: 'secret' },
     tokenStore,
+    scopeStore,
     recentStore,
     historyStore,
     startAuthorization,
     createClient: () => ({
       exchangeCode,
       account,
+      people: () => ({ connections, otherContacts }),
       files: () => files as unknown as DriveFilesApi,
       permissions: () => permissions as unknown as DrivePermissionsApi,
       revoke
@@ -167,6 +196,9 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     permissions,
     exchangeCode,
     account,
+    connections,
+    otherContacts,
+    scopeStore,
     revoke,
     startAuthorization,
     cancel,
@@ -205,7 +237,8 @@ describe('connect', () => {
 
     expect(await service.connect()).toEqual({ ok: true })
     expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
-      pickFolder: false
+      pickFolder: false,
+      scopes: [GOOGLE_DRIVE_SCOPE]
     })
     expect(tokenStore.token).toBe('refresh-1')
     expect(files.get).not.toHaveBeenCalled()
@@ -331,7 +364,8 @@ describe('pickFolder', () => {
       }
     })
     expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
-      pickFolder: true
+      pickFolder: true,
+      scopes: [GOOGLE_DRIVE_SCOPE]
     })
     expect(files.get).toHaveBeenCalledWith(
       expect.objectContaining({ fileId: PICKED_ID, supportsAllDrives: true })
@@ -1705,7 +1739,8 @@ describe('contacts', () => {
       contacts: [
         { email: 'mario@example.com', name: 'Mario' },
         { email: 'anna@example.com', name: 'Anna Rossi' }
-      ]
+      ],
+      googleContacts: 'not-granted'
     })
   })
 
@@ -1718,40 +1753,213 @@ describe('contacts', () => {
 
     await expect(service.contacts()).resolves.toEqual({
       ok: true,
-      contacts: []
+      contacts: [],
+      googleContacts: 'not-granted'
     })
   })
 
-  it('leaves out the signed-in address from every source', async () => {
-    const { service, historyStore } = harness()
-    historyStore.history = {
-      uploads: [],
-      recipients: [
-        { email: OWN_EMAIL.toUpperCase(), name: 'Io', lastSharedAt: '2026-12-01T10:00:00.000Z' },
-        { email: 'x@example.com', name: null, lastSharedAt: '2026-12-01T10:00:00.000Z' }
-      ]
+  describe('Google contacts', () => {
+    const GOOGLE_PERSON = {
+      names: [{ displayName: 'Luca Verdi' }],
+      emailAddresses: [{ value: 'Luca@Example.com' }]
     }
 
-    const result = await service.contacts()
+    it('merges recipients first, then Google contacts, then people seen on Drive', async () => {
+      const { service, files, historyStore, connections, otherContacts } = harness({
+        scopes: CONTACT_SCOPES_TEXT
+      })
+      historyStore.history = {
+        uploads: [],
+        recipients: [
+          { email: 'mario@example.com', name: 'Mario', lastSharedAt: '2026-12-01T10:00:00.000Z' }
+        ]
+      }
+      connections.mockResolvedValue({ connections: [GOOGLE_PERSON] })
+      otherContacts.mockResolvedValue({
+        otherContacts: [{ emailAddresses: [{ value: 'altro@example.com' }] }]
+      })
+      files.list.mockResolvedValue({ data: { files: [PEOPLE_FOLDER] } })
+      await service.listFolders({ section: 'mine' })
 
-    expect(result.ok && result.contacts.map(({ email }) => email)).toEqual(['x@example.com'])
+      const result = await service.contacts()
+
+      expect(result).toEqual({
+        ok: true,
+        googleContacts: 'granted',
+        contacts: [
+          { email: 'mario@example.com', name: 'Mario' },
+          { email: 'luca@example.com', name: 'Luca Verdi' },
+          { email: 'altro@example.com', name: null },
+          { email: 'anna@example.com', name: 'Anna Rossi' }
+        ]
+      })
+    })
+
+    it('leaves out the signed-in address from every source', async () => {
+      const { service, historyStore, connections } = harness({ scopes: CONTACT_SCOPES_TEXT })
+      historyStore.history = {
+        uploads: [],
+        recipients: [
+          { email: OWN_EMAIL.toUpperCase(), name: 'Io', lastSharedAt: '2026-12-01T10:00:00.000Z' }
+        ]
+      }
+      connections.mockResolvedValue({
+        connections: [{ emailAddresses: [{ value: OWN_EMAIL }, { value: 'x@example.com' }] }]
+      })
+
+      const result = await service.contacts()
+
+      expect(result.ok && result.contacts.map(({ email }) => email)).toEqual(['x@example.com'])
+    })
+
+    it('reads the signed-in address once and reuses it', async () => {
+      const { service, account } = harness()
+
+      await service.contacts()
+      await service.contacts()
+
+      expect(account).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not call the People API without the contacts scopes', async () => {
+      const { service, connections, otherContacts } = harness()
+
+      await expect(service.contacts()).resolves.toMatchObject({ googleContacts: 'not-granted' })
+
+      expect(connections).not.toHaveBeenCalled()
+      expect(otherContacts).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the other sources and reports an error when Google fails', async () => {
+      const { service, historyStore, connections, otherContacts, logError } = harness({
+        scopes: CONTACT_SCOPES_TEXT
+      })
+      historyStore.history = {
+        uploads: [],
+        recipients: [
+          { email: 'mario@example.com', name: 'Mario', lastSharedAt: '2026-12-01T10:00:00.000Z' }
+        ]
+      }
+      connections.mockRejectedValue(driveError(403))
+      otherContacts.mockRejectedValue(new Error('network'))
+
+      await expect(service.contacts()).resolves.toEqual({
+        ok: true,
+        googleContacts: 'error',
+        contacts: [{ email: 'mario@example.com', name: 'Mario' }]
+      })
+      expect(logError).toHaveBeenCalled()
+    })
+
+    it('still lists contacts when the signed-in address cannot be read', async () => {
+      const { service, account, logError } = harness({ scopes: CONTACT_SCOPES_TEXT })
+      account.mockRejectedValue(new Error('offline'))
+
+      await expect(service.contacts()).resolves.toMatchObject({ ok: true })
+      expect(logError).toHaveBeenCalled()
+    })
+
+    it('forgets cached Google contacts when disconnecting', async () => {
+      const { service, connections } = harness({ scopes: CONTACT_SCOPES_TEXT })
+      connections.mockResolvedValue({ connections: [GOOGLE_PERSON] })
+      await service.contacts()
+
+      await service.disconnect()
+
+      const after = await service.contacts()
+      expect(after).toMatchObject({ googleContacts: 'not-granted', contacts: [] })
+    })
+  })
+})
+
+describe('connectContacts', () => {
+  it('does nothing when Drive is not configured', async () => {
+    const { service, startAuthorization } = harness({ configured: false })
+
+    expect(await service.connectContacts()).toEqual({ ok: false, reason: 'not-configured' })
+    expect(startAuthorization).not.toHaveBeenCalled()
   })
 
-  it('reads the signed-in address once and reuses it', async () => {
-    const { service, account } = harness()
+  it('asks for Drive plus both contacts scopes and stores what Google granted', async () => {
+    const { service, deps, startAuthorization, exchangeCode, scopeStore } = harness()
+    exchangeCode.mockResolvedValueOnce({
+      refreshToken: 'refresh-2',
+      scopes: [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES]
+    })
 
-    await service.contacts()
-    await service.contacts()
+    expect(await service.connectContacts()).toEqual({ ok: true })
 
-    expect(account).toHaveBeenCalledTimes(1)
+    expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
+      pickFolder: false,
+      scopes: [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES],
+      loginHint: OWN_EMAIL
+    })
+    expect(scopeStore.scopes).toBe(CONTACT_SCOPES_TEXT)
   })
 
-  it('still lists contacts when the signed-in address cannot be read', async () => {
-    const { service, account, logError } = harness()
-    account.mockRejectedValue(new Error('offline'))
+  it('accepts a partial grant when one contacts box was left checked', async () => {
+    const { service, exchangeCode, scopeStore } = harness()
+    exchangeCode.mockResolvedValueOnce({
+      refreshToken: 'refresh-2',
+      scopes: [GOOGLE_DRIVE_SCOPE, GOOGLE_CONTACT_SCOPES[0]]
+    })
 
-    await expect(service.contacts()).resolves.toMatchObject({ ok: true })
-    expect(logError).toHaveBeenCalled()
+    expect(await service.connectContacts()).toEqual({ ok: true })
+    expect(scopeStore.scopes).toBe(`${GOOGLE_DRIVE_SCOPE} ${GOOGLE_CONTACT_SCOPES[0]}`)
+  })
+
+  it('reports access-denied when the contacts boxes were unchecked', async () => {
+    const { service, scopeStore, tokenStore } = harness()
+
+    expect(await service.connectContacts()).toEqual({ ok: false, reason: 'access-denied' })
+    expect(scopeStore.scopes).toBe(GOOGLE_DRIVE_SCOPE)
+    expect(tokenStore.token).toBe('refresh-1')
+  })
+
+  it('keeps the previous grant when the user cancels', async () => {
+    const { service, startAuthorization, scopeStore, tokenStore } = harness({
+      scopes: CONTACT_SCOPES_TEXT
+    })
+    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthCancelledError()))
+
+    expect(await service.connectContacts()).toEqual({ ok: false, reason: 'cancelled' })
+    expect(scopeStore.scopes).toBe(CONTACT_SCOPES_TEXT)
+    expect(tokenStore.token).toBe('refresh-0')
+  })
+
+  it('maps a refusal on the Google screen to access-denied', async () => {
+    const { service, startAuthorization } = harness()
+    startAuthorization.mockResolvedValueOnce(rejectWith(new AuthDeniedError()))
+
+    expect(await service.connectContacts()).toEqual({ ok: false, reason: 'access-denied' })
+  })
+
+  it('keeps the contacts scopes already granted when logging in again', async () => {
+    const { service, deps, startAuthorization } = harness({ scopes: CONTACT_SCOPES_TEXT })
+
+    await service.connect()
+
+    expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
+      pickFolder: false,
+      scopes: [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES]
+    })
+  })
+
+  it('clears the granted scopes on disconnect', async () => {
+    const { service, scopeStore } = harness({ scopes: CONTACT_SCOPES_TEXT })
+
+    await service.disconnect()
+
+    expect(scopeStore.scopes).toBeNull()
+  })
+
+  it('clears the granted scopes when Google reports an invalid grant', async () => {
+    const { service, scopeStore, files } = harness({ scopes: CONTACT_SCOPES_TEXT })
+    files.list.mockRejectedValue(Object.assign(new Error('x'), { message: 'invalid_grant' }))
+
+    await service.listFolders({ section: 'mine' })
+
+    expect(scopeStore.scopes).toBeNull()
   })
 })
 
@@ -1764,8 +1972,8 @@ describe('account switch during re-authorization', () => {
     permissions: [{ id: 'p1', type: 'user', role: 'writer', emailAddress: 'anna@example.com' }]
   }
 
-  async function withKnownPeople(): Promise<Harness> {
-    const target = harness()
+  async function withKnownPeople(options: { scopes?: string | null } = {}): Promise<Harness> {
+    const target = harness(options)
     target.files.list.mockResolvedValue({ data: { files: [PEOPLE_FOLDER] } })
     await target.service.listFolders({ section: 'mine' })
     return target
@@ -1776,11 +1984,20 @@ describe('account switch during re-authorization', () => {
     return result.ok ? result.contacts.map(({ email }) => email) : []
   }
 
+  it('does not pass a login hint when the own address is unknown', async () => {
+    const { service, startAuthorization, account } = harness()
+    account.mockResolvedValue({ id: 'account-1', email: null })
+
+    await service.connectContacts()
+
+    expect(startAuthorization.mock.calls[0]?.[1]).not.toHaveProperty('loginHint')
+  })
+
   it('keeps the Drive-derived contacts when the same account authorizes again', async () => {
     const target = await withKnownPeople()
     vi.mocked(target.historyStore.useAccount).mockResolvedValue(false)
 
-    await target.service.pickFolder()
+    await target.service.connectContacts()
 
     expect(await contactEmails(target)).toEqual(['anna@example.com'])
   })
@@ -1789,7 +2006,7 @@ describe('account switch during re-authorization', () => {
     const target = await withKnownPeople()
     vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
 
-    await target.service.pickFolder()
+    await target.service.connectContacts()
 
     expect(await contactEmails(target)).toEqual([])
   })
@@ -1798,7 +2015,7 @@ describe('account switch during re-authorization', () => {
     const target = await withKnownPeople()
     vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
 
-    await target.service.pickFolder()
+    await target.service.connectContacts()
 
     expect(target.recentStore.clear).toHaveBeenCalled()
     await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({
@@ -1811,7 +2028,7 @@ describe('account switch during re-authorization', () => {
     const target = await withKnownPeople()
     vi.mocked(target.historyStore.useAccount).mockResolvedValue(false)
 
-    await target.service.pickFolder()
+    await target.service.connectContacts()
 
     expect(target.recentStore.clear).not.toHaveBeenCalled()
     await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({ ok: true })
@@ -1825,5 +2042,77 @@ describe('account switch during re-authorization', () => {
 
     expect(picked.ok).toBe(true)
     await expect(target.service.readSharing(PICKED_ID)).resolves.toMatchObject({ ok: true })
+  })
+
+  it('stores the scopes Google granted for the new account, not the previous ones', async () => {
+    const target = harness({ scopes: CONTACT_SCOPES_TEXT })
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
+
+    await target.service.connect()
+
+    expect(target.deps.startAuthorization).toHaveBeenCalledWith(target.deps.config, {
+      pickFolder: false,
+      scopes: [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES]
+    })
+    expect(target.scopeStore.scopes).toBe(GOOGLE_DRIVE_SCOPE)
+  })
+
+  it('saves the scopes before the token', async () => {
+    const target = harness({ token: null })
+    vi.mocked(target.tokenStore.save).mockRejectedValueOnce(new Error('disk full'))
+
+    await target.service.connect()
+
+    expect(target.scopeStore.save).toHaveBeenCalled()
+    expect(target.scopeStore.scopes).toBe(GOOGLE_DRIVE_SCOPE)
+    expect(target.tokenStore.token).toBeNull()
+    expect(vi.mocked(target.scopeStore.save).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(target.tokenStore.save).mock.invocationCallOrder[0] ?? 0
+    )
+  })
+})
+
+describe('revoked Google contacts access', () => {
+  function googleDenied(body: unknown): Error {
+    return Object.assign(new Error('forbidden'), {
+      status: 403,
+      response: { status: 403, data: { error: body } }
+    })
+  }
+
+  it('clears the credentials and reports not-granted on an invalid grant', async () => {
+    const { service, connections, tokenStore, scopeStore } = harness({
+      scopes: CONTACT_SCOPES_TEXT
+    })
+    connections.mockRejectedValue(Object.assign(new Error('invalid_grant')))
+
+    await expect(service.contacts()).resolves.toMatchObject({ googleContacts: 'not-granted' })
+
+    expect(tokenStore.token).toBeNull()
+    expect(scopeStore.scopes).toBeNull()
+  })
+
+  it('drops the contacts scopes and reports not-granted on insufficient scope', async () => {
+    const { service, connections, tokenStore, scopeStore, logError } = harness({
+      scopes: CONTACT_SCOPES_TEXT
+    })
+    connections.mockRejectedValue(googleDenied({ status: 'PERMISSION_DENIED' }))
+
+    await expect(service.contacts()).resolves.toMatchObject({ googleContacts: 'not-granted' })
+
+    expect(scopeStore.scopes).toBe(GOOGLE_DRIVE_SCOPE)
+    expect(tokenStore.token).toBe('refresh-0')
+    expect(logError).not.toHaveBeenCalled()
+  })
+
+  it('stops calling the People API after the scopes were dropped', async () => {
+    const { service, connections } = harness({ scopes: CONTACT_SCOPES_TEXT })
+    connections.mockRejectedValue(googleDenied({ status: 'PERMISSION_DENIED' }))
+    await service.contacts()
+    connections.mockClear()
+
+    await service.contacts()
+
+    expect(connections).not.toHaveBeenCalled()
   })
 })

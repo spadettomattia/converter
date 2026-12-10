@@ -10,6 +10,7 @@ export const IPC_CHANNELS = {
   driveStatus: 'drive:status',
   driveUpload: 'drive:upload',
   driveConnect: 'drive:connect',
+  driveConnectContacts: 'drive:connect-contacts',
   driveListFolders: 'drive:list-folders',
   driveCreateFolder: 'drive:create-folder',
   drivePickFolder: 'drive:pick-folder',
@@ -339,8 +340,14 @@ export type DriveContact = {
   readonly name: string | null
 }
 
+export type DriveGoogleContactsStatus = 'granted' | 'not-granted' | 'error'
+
 export type DriveContactsResult =
-  | { readonly ok: true; readonly contacts: ReadonlyArray<DriveContact> }
+  | {
+      readonly ok: true
+      readonly contacts: ReadonlyArray<DriveContact>
+      readonly googleContacts: DriveGoogleContactsStatus
+    }
   | { readonly ok: false; readonly reason: 'failed' }
 
 export type DriveCloudState = 'available' | 'trashed' | 'missing' | 'unknown'

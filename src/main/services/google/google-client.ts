@@ -3,8 +3,12 @@ import { OAuth2Client } from 'google-auth-library'
 
 import type { GoogleConfig } from './config'
 import type { GoogleAccount, GoogleClientPort } from './drive-service'
+import { parseGrantedScopes } from './granted-scopes'
+import { PEOPLE_PAGE_SIZE, type PeopleApi } from './people-service'
 import type { DrivePermissionsApi } from './drive-sharing'
 import type { DriveFilesApi } from './drive-upload'
+
+const PEOPLE_API_URL = 'https://people.googleapis.com/v1/'
 
 function createOAuthClient(config: GoogleConfig): OAuth2Client {
   return new OAuth2Client({ clientId: config.clientId, clientSecret: config.clientSecret })
@@ -34,6 +38,27 @@ async function readAccount(auth: OAuth2Client): Promise<GoogleAccount | null> {
   return id ? { id, email: data.user?.emailAddress ?? null } : null
 }
 
+function createPeopleApi(auth: OAuth2Client): PeopleApi {
+  const read = async (path: string, params: Record<string, string>): Promise<unknown> =>
+    (await auth.request<unknown>({ url: `${PEOPLE_API_URL}${path}`, params })).data
+  const withPage = (pageToken: string | null): Record<string, string> =>
+    pageToken === null ? {} : { pageToken }
+  return {
+    connections: (pageToken) =>
+      read('people/me/connections', {
+        personFields: 'names,emailAddresses',
+        pageSize: String(PEOPLE_PAGE_SIZE),
+        ...withPage(pageToken)
+      }),
+    otherContacts: (pageToken) =>
+      read('otherContacts', {
+        readMask: 'names,emailAddresses',
+        pageSize: String(PEOPLE_PAGE_SIZE),
+        ...withPage(pageToken)
+      })
+  }
+}
+
 function createFilesApi(auth: OAuth2Client): DriveFilesApi {
   const { files } = drive({ version: 'v3', auth })
   return {
@@ -58,10 +83,15 @@ export function createGoogleClient(config: GoogleConfig): GoogleClientPort {
         codeVerifier,
         redirect_uri: redirectUri
       })
-      return tokens.refresh_token ? { refreshToken: tokens.refresh_token } : null
+      return tokens.refresh_token
+        ? { refreshToken: tokens.refresh_token, scopes: parseGrantedScopes(tokens.scope) }
+        : null
     },
     account(refreshToken) {
       return readAccount(authorizedClient(config, refreshToken))
+    },
+    people(refreshToken) {
+      return createPeopleApi(authorizedClient(config, refreshToken))
     },
     files(refreshToken) {
       return createFilesApi(authorizedClient(config, refreshToken))

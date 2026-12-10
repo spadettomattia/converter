@@ -54,8 +54,8 @@ Il caricamento su Drive richiede un client OAuth proprio.
 
 1. Copia `.env.example` in `.env.local`.
 2. In Google Cloud Console crea un progetto e un client OAuth di tipo "Desktop app".
-3. Abilita Google Drive API e Google Picker API.
-4. Configura la schermata di consenso con il solo scope `https://www.googleapis.com/auth/drive.file`.
+3. Abilita Google Drive API, Google Picker API e People API.
+4. Configura la schermata di consenso con lo scope `https://www.googleapis.com/auth/drive.file`. Per i suggerimenti dai contatti Google nella finestra di condivisione aggiungi anche `https://www.googleapis.com/auth/contacts.readonly` e `https://www.googleapis.com/auth/contacts.other.readonly`: l'app li richiede solo quando l'utente preme "Collega i contatti", mai al primo collegamento.
 5. Inserisci client ID e client secret in `.env.local` (`MAIN_VITE_GOOGLE_CLIENT_ID`, `MAIN_VITE_GOOGLE_CLIENT_SECRET`).
 
 I valori vengono incorporati nell'app durante la build. Senza di essi l'azione "Carica su Drive" resta disabilitata.

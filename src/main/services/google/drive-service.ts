@@ -59,11 +59,19 @@ import {
 } from './oauth-loopback'
 import type { RecentFolderStore } from './recent-folder-store'
 import { createContactBook, peopleOfPermissions } from './contact-book'
+import {
+  hasContactScope,
+  parseGrantedScopes,
+  scopesToRequest,
+  withoutContactScopes
+} from './granted-scopes'
+import { createPeopleService, type GoogleContactsOutcome, type PeopleApi } from './people-service'
 import type { TokenStore } from './token-store'
 import type { UploadHistoryStore } from './upload-history-store'
 
 export type ExchangedTokens = {
   readonly refreshToken: string
+  readonly scopes: ReadonlyArray<string>
 }
 
 export type GoogleAccount = {
@@ -74,6 +82,7 @@ export type GoogleAccount = {
 export type GoogleClientPort = {
   readonly exchangeCode: (params: AuthorizationResult) => Promise<ExchangedTokens | null>
   readonly account: (refreshToken: string) => Promise<GoogleAccount | null>
+  readonly people: (refreshToken: string) => PeopleApi
   readonly files: (refreshToken: string) => DriveFilesApi
   readonly permissions: (refreshToken: string) => DrivePermissionsApi
   readonly revoke: (refreshToken: string) => Promise<void>
@@ -82,11 +91,16 @@ export type GoogleClientPort = {
 export type DriveServiceDeps = {
   readonly config: GoogleConfig | null
   readonly tokenStore: TokenStore
+  readonly scopeStore: TokenStore
   readonly recentStore: RecentFolderStore
   readonly historyStore: UploadHistoryStore
   readonly startAuthorization: (
     config: GoogleConfig,
-    options: { readonly pickFolder: boolean }
+    options: {
+      readonly pickFolder: boolean
+      readonly scopes: ReadonlyArray<string>
+      readonly loginHint?: string
+    }
   ) => Promise<LoopbackSession>
   readonly createClient: (config: GoogleConfig) => GoogleClientPort
   readonly logError: (error: unknown) => void
@@ -127,6 +141,7 @@ export interface DriveService {
   readonly isConfigured: () => boolean
   readonly status: () => Promise<DriveServiceStatus>
   readonly connect: () => Promise<DriveConnectResult>
+  readonly connectContacts: () => Promise<DriveConnectResult>
   readonly listFolders: (request: DriveFolderListRequest) => Promise<DriveFolderListResult>
   readonly pickFolder: () => Promise<PickOutcome>
   readonly createFolder: (request: DriveCreateFolderRequest) => Promise<DriveCreateFolderResult>
@@ -154,6 +169,7 @@ type Authorized =
   | {
       readonly ok: true
       readonly refreshToken: string
+      readonly scopes: ReadonlyArray<string>
       readonly folder: DriveFile | null
     }
   | { readonly ok: false; readonly reason: PickFailure }
@@ -193,6 +209,7 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
   const contactBook = createContactBook()
   const session = { generation: 0 }
   const identity: { email: string | null; loaded: boolean } = { email: null, loaded: false }
+  const people = createPeopleService({ now: () => Date.now(), logError: deps.logError })
 
   async function exclusive<T>(
     operation: keyof typeof inFlight,
@@ -209,15 +226,30 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
+  async function grantedScopes(): Promise<string[]> {
+    return parseGrantedScopes(await deps.scopeStore.load())
+  }
+
   async function clearCredentials(): Promise<void> {
     identity.email = null
     identity.loaded = false
+    people.clear()
     await deps.tokenStore.clear()
+    await deps.scopeStore.clear()
   }
 
-  async function runRound(config: GoogleConfig, pickFolder: boolean): Promise<Authorized> {
+  async function runRound(
+    config: GoogleConfig,
+    pickFolder: boolean,
+    scopes: ReadonlyArray<string>,
+    loginHint: string | null
+  ): Promise<Authorized> {
     const client = deps.createClient(config)
-    const session = await deps.startAuthorization(config, { pickFolder })
+    const session = await deps.startAuthorization(config, {
+      pickFolder,
+      scopes,
+      ...(loginHint ? { loginHint } : {})
+    })
     pending.session = session
     const authorization = await session.result
     const exchanged = await client.exchangeCode(authorization)
@@ -226,10 +258,10 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       deps.logError(new Error('Google returned no refresh token or folder'))
       return { ok: false, reason: 'failed' }
     }
-    const { refreshToken } = exchanged
+    const { refreshToken, scopes: granted } = exchanged
     const folder =
       pickFolder && folderId ? await getFolder(client.files(refreshToken), folderId) : null
-    return { ok: true, refreshToken, folder }
+    return { ok: true, refreshToken, scopes: granted, folder }
   }
 
   async function bindHistory(config: GoogleConfig, refreshToken: string): Promise<boolean> {
@@ -255,16 +287,24 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     await deps.recentStore.clear()
   }
 
-  async function authorize(config: GoogleConfig, pickFolder: boolean): Promise<Authorized> {
+  async function authorize(
+    config: GoogleConfig,
+    pickFolder: boolean,
+    includeAllContacts = false,
+    loginHint: string | null = null
+  ): Promise<Authorized> {
     if (pending.busy) {
       return { ok: false, reason: 'failed' }
     }
     pending.busy = true
     try {
-      const authorized = await runRound(config, pickFolder)
+      const scopes = scopesToRequest(await grantedScopes(), includeAllContacts)
+      const authorized = await runRound(config, pickFolder, scopes, loginHint)
       if (authorized.ok) {
         identity.email = null
         identity.loaded = false
+        people.clear()
+        await deps.scopeStore.save(authorized.scopes.join(' '))
         await deps.tokenStore.save(authorized.refreshToken)
         if (await bindHistory(config, authorized.refreshToken)) {
           await forgetAccountData()
@@ -346,6 +386,27 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
   function trust(generation: number, items: ReadonlyArray<{ readonly id: string }>): void {
     if (generation === session.generation) {
       items.forEach(({ id }) => shareable.add(id))
+    }
+  }
+
+  async function readGoogleContacts(): Promise<GoogleContactsOutcome> {
+    const drive = await openSession()
+    if (!drive.ok) {
+      return { status: 'not-granted', contacts: [] }
+    }
+    try {
+      const granted = await grantedScopes()
+      const outcome = await people.read(drive.client.people(drive.token), new Set(granted))
+      if (outcome.failure === 'invalid-grant') {
+        await clearCredentials()
+      } else if (outcome.failure === 'insufficient-scope') {
+        people.clear()
+        await deps.scopeStore.save(withoutContactScopes(granted).join(' '))
+      }
+      return outcome
+    } catch (error) {
+      deps.logError(error)
+      return { status: 'error', contacts: [] }
     }
   }
 
@@ -487,6 +548,18 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
       await deps.recentStore.clear()
       return { ok: true }
     },
+    async connectContacts() {
+      if (!deps.config) {
+        return { ok: false, reason: 'not-configured' }
+      }
+      const authorized = await authorize(deps.config, false, true, await readOwnEmail())
+      if (!authorized.ok) {
+        return authorized
+      }
+      return hasContactScope(authorized.scopes)
+        ? { ok: true }
+        : { ok: false, reason: 'access-denied' }
+    },
     async listFolders(request) {
       const generation = session.generation
       const run = await withDrive(async (files) =>
@@ -584,10 +657,12 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     },
     async contacts() {
       const { recipients } = await deps.historyStore.load()
+      const google = await readGoogleContacts()
       const excludeEmail = await readOwnEmail()
       return {
         ok: true,
-        contacts: contactBook.list(recipients, { excludeEmail })
+        contacts: contactBook.list(recipients, { google: google.contacts, excludeEmail }),
+        googleContacts: google.status
       }
     },
     async cloudStatus(fileIds) {

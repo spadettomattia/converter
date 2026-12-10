@@ -112,6 +112,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       attachments: { uploaded: 0, failed: [] }
     }),
     connectDrive: vi.fn<RendererApi['connectDrive']>().mockResolvedValue({ ok: true }),
+    connectDriveContacts: vi
+      .fn<RendererApi['connectDriveContacts']>()
+      .mockResolvedValue({ ok: true }),
     listDriveFolders: vi
       .fn<RendererApi['listDriveFolders']>()
       .mockResolvedValue({ ok: true, folders: [], files: [] }),
@@ -141,7 +144,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .mockResolvedValue({ ok: true, history: { uploads: [], recipients: [] } }),
     getDriveContacts: vi
       .fn<RendererApi['getDriveContacts']>()
-      .mockResolvedValue({ ok: true, contacts: [] }),
+      .mockResolvedValue({ ok: true, contacts: [], googleContacts: 'not-granted' }),
     getDriveCloudStatus: vi
       .fn<RendererApi['getDriveCloudStatus']>()
       .mockResolvedValue({ ok: true, statuses: [] }),

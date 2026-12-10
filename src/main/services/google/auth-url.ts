@@ -7,6 +7,8 @@ export type AuthUrlParams = {
   readonly state: string
   readonly codeChallenge: string
   readonly pickFolder?: boolean
+  readonly scopes?: ReadonlyArray<string>
+  readonly loginHint?: string
 }
 
 function withFolderPicker(authUrl: string): string {
@@ -22,10 +24,13 @@ export function buildAuthUrl(config: GoogleConfig, params: AuthUrlParams): strin
     clientId: config.clientId,
     clientSecret: config.clientSecret
   })
+  const scopes = params.scopes ?? [GOOGLE_DRIVE_SCOPE]
   const url = client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: [GOOGLE_DRIVE_SCOPE],
+    scope: [...scopes],
+    ...(scopes.length > 1 ? { include_granted_scopes: true } : {}),
+    ...(params.loginHint ? { login_hint: params.loginHint } : {}),
     redirect_uri: params.redirectUri,
     state: params.state,
     code_challenge: params.codeChallenge,

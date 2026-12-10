@@ -53,6 +53,7 @@ export interface RendererApi {
   getDriveStatus(): Promise<DriveStatus>
   uploadToDrive(request: DriveUploadRequest): Promise<DriveUploadResult>
   connectDrive(): Promise<DriveConnectResult>
+  connectDriveContacts(): Promise<DriveConnectResult>
   listDriveFolders(request: DriveFolderListRequest): Promise<DriveFolderListResult>
   pickDriveFolder(): Promise<DrivePickFolderResult>
   createDriveFolder(request: DriveCreateFolderRequest): Promise<DriveCreateFolderResult>

@@ -16,6 +16,7 @@ const api: RendererApi = {
   getDriveStatus: () => ipcRenderer.invoke(IPC_CHANNELS.driveStatus),
   uploadToDrive: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveUpload, request),
   connectDrive: () => ipcRenderer.invoke(IPC_CHANNELS.driveConnect),
+  connectDriveContacts: () => ipcRenderer.invoke(IPC_CHANNELS.driveConnectContacts),
   listDriveFolders: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveListFolders, request),
   createDriveFolder: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveCreateFolder, request),
   pickDriveFolder: () => ipcRenderer.invoke(IPC_CHANNELS.drivePickFolder),

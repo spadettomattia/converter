@@ -45,6 +45,7 @@ import { createMailboxService, type MailboxService } from './services/mailbox/ma
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
+const SCOPES_FILE_NAME = 'google-scopes.bin'
 const LEGACY_FOLDER_FILE_NAME = 'drive-folder.json'
 const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
 const UPLOAD_HISTORY_FILE_NAME = 'drive-history.json'
@@ -93,6 +94,12 @@ export function createAppDriveService(): DriveService {
       fs: { readFile, writeFile, rm: (path) => rm(path, { force: true }) },
       logError: logError('Google token store failed')
     }),
+    scopeStore: createTokenStore({
+      filePath: join(app.getPath('userData'), SCOPES_FILE_NAME),
+      safeStorage,
+      fs: { readFile, writeFile, rm: (path) => rm(path, { force: true }) },
+      logError: logError('Google scope store failed')
+    }),
     recentStore: createRecentFolderStore({
       ...userDataTextFile(RECENT_FOLDERS_FILE_NAME, 'Drive recent folders failed'),
       now: () => new Date()
@@ -101,11 +108,11 @@ export function createAppDriveService(): DriveService {
       ...userDataTextFile(UPLOAD_HISTORY_FILE_NAME, 'Drive upload history failed'),
       now: () => new Date()
     }),
-    startAuthorization: (googleConfig, { pickFolder }) =>
+    startAuthorization: (googleConfig, { pickFolder, scopes, loginHint }) =>
       startLoopbackAuthorization({
         createServer,
         openExternal: (url) => shell.openExternal(url),
-        buildAuthUrl: (params) => buildAuthUrl(googleConfig, params),
+        buildAuthUrl: (params) => buildAuthUrl(googleConfig, { ...params, scopes, loginHint }),
         generatePkce: createPkceGenerator(googleConfig),
         generateState: () => randomBytes(STATE_BYTES).toString('base64url'),
         timeoutMs: AUTH_TIMEOUT_MS,

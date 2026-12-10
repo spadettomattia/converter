@@ -97,6 +97,7 @@ function setup(configured = true): Harness {
   const service = {
     isConfigured: vi.fn(() => configured),
     connect: vi.fn(async () => ({ ok: true })),
+    connectContacts: vi.fn(async () => ({ ok: true })),
     listFolders: vi.fn(async () => ({ ok: true, folders: [] })),
     createFolder: vi.fn(async () => ({ ok: true, folder: FOLDER })),
     status: vi.fn(async () => ({ configured, connected: true })),
@@ -115,7 +116,8 @@ function setup(configured = true): Harness {
     history: vi.fn(async () => ({ ok: true, history: HISTORY })),
     contacts: vi.fn(async () => ({
       ok: true,
-      contacts: CONTACTS
+      contacts: CONTACTS,
+      googleContacts: 'granted'
     })),
     cloudStatus: vi.fn(async () => ({ ok: true, statuses: [] })),
     trash: vi.fn(async () => ({ ok: true })),
@@ -663,6 +665,10 @@ describe('registerDriveHandlers', () => {
       ok: false,
       reason: 'failed'
     })
+    expect(await handlerFor(IPC_CHANNELS.driveConnectContacts)(evil)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
     expect(await handlerFor(IPC_CHANNELS.driveListFolders)(evil, { section: 'mine' })).toEqual({
       ok: false,
       reason: 'failed'
@@ -725,6 +731,7 @@ describe('registerDriveHandlers', () => {
     expect(service.status).not.toHaveBeenCalled()
     expect(service.pickFolder).not.toHaveBeenCalled()
     expect(service.connect).not.toHaveBeenCalled()
+    expect(service.connectContacts).not.toHaveBeenCalled()
     expect(service.listFolders).not.toHaveBeenCalled()
     expect(service.createFolder).not.toHaveBeenCalled()
     expect(service.upload).not.toHaveBeenCalled()
@@ -747,6 +754,8 @@ describe('registerDriveHandlers', () => {
       folder: FOLDER
     })
     expect(await handlerFor(IPC_CHANNELS.driveConnect)(trusted)).toEqual({ ok: true })
+    expect(await handlerFor(IPC_CHANNELS.driveConnectContacts)(trusted)).toEqual({ ok: true })
+    expect(service.connectContacts).toHaveBeenCalledTimes(1)
     expect(await handlerFor(IPC_CHANNELS.driveListFolders)(trusted, { section: 'mine' })).toEqual({
       ok: true,
       folders: []
@@ -783,7 +792,8 @@ describe('registerDriveHandlers', () => {
     })
     expect(await handlerFor(IPC_CHANNELS.driveContacts)(trusted)).toEqual({
       ok: true,
-      contacts: CONTACTS
+      contacts: CONTACTS,
+      googleContacts: 'granted'
     })
     expect(
       await handlerFor(IPC_CHANNELS.driveCloudStatus)(trusted, { fileIds: [SHARE_FILE_ID] })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildAuthUrl } from './auth-url'
+import { GOOGLE_CONTACT_SCOPES, GOOGLE_DRIVE_SCOPE } from './config'
 
 const PARAMS = {
   redirectUri: 'http://127.0.0.1:53124',
@@ -29,6 +30,40 @@ describe('buildAuthUrl', () => {
 
   it('asks only for the drive.file scope', () => {
     expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/drive.file')
+  })
+
+  it('does not ask to include the scopes granted earlier on a plain login', () => {
+    expect(url.searchParams.has('include_granted_scopes')).toBe(false)
+  })
+
+  it('keeps the same account when a login hint is given', () => {
+    const hinted = new URL(
+      buildAuthUrl(
+        { clientId: 'client-1', clientSecret: 's' },
+        { ...PARAMS, loginHint: 'me@example.com' }
+      )
+    )
+
+    expect(hinted.searchParams.get('login_hint')).toBe('me@example.com')
+    expect(url.searchParams.has('login_hint')).toBe(false)
+  })
+
+  describe('incremental contacts authorization', () => {
+    const scopes = [GOOGLE_DRIVE_SCOPE, ...GOOGLE_CONTACT_SCOPES]
+    const incremental = new URL(
+      buildAuthUrl({ clientId: 'client-1', clientSecret: 's' }, { ...PARAMS, scopes })
+    )
+
+    it('asks for Drive plus both contacts scopes', () => {
+      expect(incremental.searchParams.get('scope')?.split(' ')).toEqual(scopes)
+    })
+
+    it('includes the scopes granted earlier and keeps consent and PKCE', () => {
+      expect(incremental.searchParams.get('include_granted_scopes')).toBe('true')
+      expect(incremental.searchParams.get('prompt')).toBe('consent')
+      expect(incremental.searchParams.get('access_type')).toBe('offline')
+      expect(incremental.searchParams.get('code_challenge_method')).toBe('S256')
+    })
   })
 
   it('requests an offline refresh token with consent', () => {

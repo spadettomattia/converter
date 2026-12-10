@@ -5,7 +5,7 @@ import { cleanText } from '../clean-text'
 import type { DriveApiPermission } from './drive-sharing'
 
 export const MAX_KNOWN_PEOPLE = 200
-export const MAX_CONTACTS = 200
+export const MAX_CONTACTS = 2000
 export const MAX_CONTACT_NAME_LENGTH = 100
 const MAX_EMAIL_LENGTH = 254
 
@@ -17,6 +17,7 @@ export type KnownPerson = {
 }
 
 export type ListOptions = {
+  readonly google?: ReadonlyArray<KnownPerson>
   readonly excludeEmail?: string | null
 }
 
@@ -64,11 +65,12 @@ export function createContactBook(): ContactBook {
         seen.delete(oldest)
       }
     },
-    list(recipients, { excludeEmail = null } = {}) {
+    list(recipients, { google = [], excludeEmail = null } = {}) {
       const excluded = (excludeEmail ?? '').trim().toLowerCase()
       const merged = new Map<string, DriveContact>()
       const candidates = [
         ...recipients.map((recipient) => toContact(recipient)),
+        ...google.map((person) => toContact(person)),
         ...[...seen.values()].reverse().map((person) => toContact(person))
       ]
       for (const contact of candidates) {

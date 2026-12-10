@@ -226,6 +226,9 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   ipcMain.handle(IPC_CHANNELS.driveConnect, (event) =>
     isTrusted(event) ? service.connect() : CONNECT_REJECTED
   )
+  ipcMain.handle(IPC_CHANNELS.driveConnectContacts, (event) =>
+    isTrusted(event) ? service.connectContacts() : CONNECT_REJECTED
+  )
   ipcMain.handle(IPC_CHANNELS.driveListFolders, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveListFolders(payload, config) : LIST_REJECTED
   )

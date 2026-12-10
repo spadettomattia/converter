@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { ShareAccessList } from '@renderer/components/drive/ShareAccessList'
+import { ShareContactsPrompt } from '@renderer/components/drive/ShareContactsPrompt'
 import { ShareEmailField } from '@renderer/components/drive/ShareEmailField'
 import { ShareInviteOptions } from '@renderer/components/drive/ShareInviteOptions'
 import { Banner } from '@renderer/components/ui/banner'
@@ -109,12 +110,15 @@ export function ShareDialog({
             </p>
           )}
           {sharing && canShare && (
-            <ShareEmailField
-              invite={invite}
-              contacts={contacts}
-              accessEmails={accessEmails}
-              onSuggestionsOpenChange={setSuggestionsOpen}
-            />
+            <div className="flex flex-col gap-2">
+              <ShareEmailField
+                invite={invite}
+                contacts={contacts.contacts}
+                accessEmails={accessEmails}
+                onSuggestionsOpenChange={setSuggestionsOpen}
+              />
+              <ShareContactsPrompt contacts={contacts} />
+            </div>
           )}
           {sharing && canShare && inviting && (
             <ShareInviteOptions invite={invite} itemName={itemName} isFolder={isFolder} />

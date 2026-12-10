@@ -38,7 +38,7 @@
         </p>
         <ul>
           <li>
-            L'app richiede un solo permesso (scope):
+            Al collegamento l'app richiede un solo permesso (scope):
             <code>https://www.googleapis.com/auth/drive.file</code>. Con questo permesso l'app può
             accedere soltanto ai file che crea e alle cartelle o ai file che selezioni
             esplicitamente tramite Google Picker. Non può vedere né leggere gli altri file del tuo
@@ -50,6 +50,22 @@
             direttamente a Google Drive per concedere l'accesso; se lo richiedi, è Google a inviare
             loro l'avviso via email. L'app legge da Drive l'elenco di chi ha già accesso solo per
             mostrartelo.
+          </li>
+          <li>
+            Solo se lo chiedi tu, dalla finestra di condivisione ("Collega i contatti"), l'app
+            richiede in più due permessi di sola lettura:
+            <code>https://www.googleapis.com/auth/contacts.readonly</code> (i tuoi contatti salvati)
+            e <code>https://www.googleapis.com/auth/contacts.other.readonly</code> (gli "Altri
+            contatti" che Google salva quando scrivi a qualcuno). Dai contatti l'app legge soltanto
+            nomi e indirizzi email, e solo per suggerirti gli indirizzi mentre condividi un
+            documento. Nomi e indirizzi dei contatti restano solo nella memoria dell'app, per al
+            massimo 10 minuti, non vengono mai scritti su disco né inviati ad altri. Vengono
+            salvati sul computer soltanto i nomi e gli indirizzi delle persone a cui dai davvero
+            accesso, nell'elenco dei destinatari recenti descritto nel punto seguente. Puoi non concedere questi permessi (le altre
+            funzioni non cambiano) e revocarli in qualsiasi momento da
+            <a href="https://myaccount.google.com/permissions"
+              >https://myaccount.google.com/permissions</a
+            >.
           </li>
           <li>
             Per mostrarti i documenti già caricati e il loro stato su Drive, l'app conserva sul tuo
@@ -127,7 +143,7 @@
         </p>
         <ul>
           <li>
-            The app requests a single scope:
+            When you connect, the app requests a single scope:
             <code>https://www.googleapis.com/auth/drive.file</code>. With this scope the app can
             access only the files it creates and the folders or files you explicitly select with
             the Google Picker. It cannot see or read any other file in your Drive.
@@ -137,6 +153,22 @@
             role you choose (viewer, commenter or editor) are sent directly to Google Drive to grant
             access; if you ask for it, Google sends them the notification email. The app reads the
             list of people who already have access from Drive only to show it to you.
+          </li>
+          <li>
+            Only if you ask for it, from the sharing window ("Collega i contatti"), the app
+            additionally requests two read-only scopes:
+            <code>https://www.googleapis.com/auth/contacts.readonly</code> (your saved contacts) and
+            <code>https://www.googleapis.com/auth/contacts.other.readonly</code> (the "Other
+            contacts" Google saves when you email someone). From your contacts the app reads only
+            names and email addresses, and only to suggest addresses while you share a document.
+            Contact names and addresses stay only in the app's memory, for at most 10 minutes, and are
+            never written to disk or sent anywhere else. Only the names and addresses of people you
+            actually give access to are saved on your computer, in the recent recipients list
+            described in the next point. You can decline these scopes (the other features do not
+            change) and revoke them at any time at
+            <a href="https://myaccount.google.com/permissions"
+              >https://myaccount.google.com/permissions</a
+            >.
           </li>
           <li>
             To show you the documents you uploaded and their status on Drive, the app keeps on your

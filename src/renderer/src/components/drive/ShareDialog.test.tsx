@@ -470,7 +470,7 @@ describe('ShareDialog suggestions', () => {
   }> {
     const user = userEvent.setup()
     const api = installMockApi()
-    api.getDriveContacts.mockResolvedValue({ ok: true, contacts })
+    api.getDriveContacts.mockResolvedValue({ ok: true, contacts, googleContacts: 'granted' })
     api.getDriveSharing.mockResolvedValue(folderSharing())
     api.changeDriveSharing.mockResolvedValue(folderSharing())
     const onClose = vi.fn()
@@ -594,5 +594,108 @@ describe('ShareDialog suggestions', () => {
     await user.keyboard('{Enter}')
 
     expect(screen.getByTestId('share-chip')).toHaveTextContent('gilia@example.org')
+  })
+})
+
+describe('ShareDialog Google contacts', () => {
+  const GOOGLE_PERSON: DriveContact = { email: 'luca@example.com', name: 'Luca Verdi' }
+
+  async function openDialog(
+    initial: Parameters<MockApi['getDriveContacts']['mockResolvedValue']>[0]
+  ): Promise<{ api: MockApi; user: ReturnType<typeof userEvent.setup> }> {
+    const user = userEvent.setup()
+    const api = installMockApi()
+    api.getDriveContacts.mockResolvedValue(initial)
+    api.getDriveSharing.mockResolvedValue(folderSharing())
+    render(<ShareDialog itemId={FOLDER_ID} itemName="Condominio" onClose={vi.fn()} />)
+    await screen.findByTestId('share-invite-input')
+    return { api, user }
+  }
+
+  it('offers to connect the contacts and suggests them right after connecting', async () => {
+    const { api, user } = await openDialog({
+      ok: true,
+      contacts: [],
+      googleContacts: 'not-granted'
+    })
+    api.getDriveContacts.mockResolvedValue({
+      ok: true,
+      contacts: [GOOGLE_PERSON],
+      googleContacts: 'granted'
+    })
+
+    expect(await screen.findByTestId('share-contacts-prompt')).toHaveTextContent(
+      'Vuoi i suggerimenti dai tuoi contatti Google?'
+    )
+    await user.click(screen.getByTestId('share-contacts-connect'))
+
+    await waitFor(() => expect(api.connectDriveContacts).toHaveBeenCalledTimes(1))
+    await waitFor(() =>
+      expect(screen.queryByTestId('share-contacts-prompt')).not.toBeInTheDocument()
+    )
+    await user.type(screen.getByTestId('share-invite-input'), 'luca')
+    expect(await screen.findByTestId('share-suggestion-luca@example.com')).toHaveTextContent(
+      'Luca Verdi'
+    )
+  })
+
+  it('shows progress while waiting for Google', async () => {
+    const { api, user } = await openDialog({
+      ok: true,
+      contacts: [],
+      googleContacts: 'not-granted'
+    })
+    api.connectDriveContacts.mockReturnValue(new Promise(() => undefined))
+
+    await user.click(await screen.findByTestId('share-contacts-connect'))
+
+    expect(await screen.findByText('Attendo la conferma nel browser…')).toBeInTheDocument()
+    expect(screen.queryByTestId('share-contacts-connect')).not.toBeInTheDocument()
+  })
+
+  it('explains when the contacts permission was not given and lets the user retry', async () => {
+    const { api, user } = await openDialog({
+      ok: true,
+      contacts: [],
+      googleContacts: 'not-granted'
+    })
+    api.connectDriveContacts.mockResolvedValue({ ok: false, reason: 'access-denied' })
+
+    await user.click(await screen.findByTestId('share-contacts-connect'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Non hai concesso l’accesso ai contatti'
+    )
+    expect(screen.getByTestId('share-contacts-connect')).toBeInTheDocument()
+  })
+
+  it('stays quiet when the user cancels the Google window', async () => {
+    const { api, user } = await openDialog({
+      ok: true,
+      contacts: [],
+      googleContacts: 'not-granted'
+    })
+    api.connectDriveContacts.mockResolvedValue({ ok: false, reason: 'cancelled' })
+
+    await user.click(await screen.findByTestId('share-contacts-connect'))
+
+    await waitFor(() => expect(api.connectDriveContacts).toHaveBeenCalled())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says it cannot read the Google contacts only when that failed', async () => {
+    await openDialog({ ok: true, contacts: [GOOGLE_PERSON], googleContacts: 'error' })
+
+    expect(await screen.findByTestId('share-contacts-error')).toHaveTextContent(
+      'Non riesco a leggere i contatti Google.'
+    )
+    expect(screen.queryByTestId('share-contacts-prompt')).not.toBeInTheDocument()
+  })
+
+  it('shows neither the prompt nor an error when the contacts are connected', async () => {
+    await openDialog({ ok: true, contacts: [GOOGLE_PERSON], googleContacts: 'granted' })
+
+    expect(screen.queryByTestId('share-contacts-prompt')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('share-contacts-error')).not.toBeInTheDocument()
   })
 })

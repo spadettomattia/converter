@@ -35,3 +35,16 @@ const CREATE_FOLDER_MESSAGES: Readonly<Partial<Record<CreateFolderFailureReason,
 export function createFolderMessage(reason: CreateFolderFailureReason): string {
   return CREATE_FOLDER_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
 }
+
+type ContactsConnectFailure = Exclude<
+  Extract<DriveConnectResult, { ok: false }>['reason'],
+  'cancelled'
+>
+
+const CONTACTS_CONNECT_MESSAGES: Readonly<Partial<Record<ContactsConnectFailure, string>>> = {
+  'access-denied': 'Non hai concesso l’accesso ai contatti: i suggerimenti restano quelli di prima.'
+}
+
+export function contactsConnectMessage(reason: ContactsConnectFailure): string {
+  return CONTACTS_CONNECT_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
+}

@@ -83,20 +83,27 @@ describe('createContactBook', () => {
     expect(book.list(recipients)).toHaveLength(MAX_CONTACTS)
   })
 
-  it('lists recipients, then people seen on Drive', () => {
+  it('lists recipients, then Google contacts, then people seen on Drive', () => {
     const book = createContactBook()
     book.note([{ email: 'seen@example.com' }])
 
-    const contacts = book.list([recipient('r@example.com')])
+    const contacts = book.list([recipient('r@example.com')], {
+      google: [{ email: 'G@example.com', name: 'Gina' }]
+    })
 
-    expect(contacts.map(({ email }) => email)).toEqual(['r@example.com', 'seen@example.com'])
+    expect(contacts.map(({ email }) => email)).toEqual([
+      'r@example.com',
+      'g@example.com',
+      'seen@example.com'
+    ])
   })
 
   it('leaves out the excluded address whatever its case or source', () => {
     const book = createContactBook()
     book.note([{ email: 'ME@example.com' }])
 
-    const contacts = book.list([recipient('me@example.com'), recipient('other@example.com')], {
+    const contacts = book.list([recipient('me@example.com')], {
+      google: [{ email: 'Me@Example.com' }, { email: 'other@example.com' }],
       excludeEmail: ' Me@example.com '
     })
 

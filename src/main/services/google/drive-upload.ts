@@ -5,10 +5,11 @@ import type { DriveApiPermission } from './drive-sharing'
 
 const INVALID_GRANT = 'invalid_grant'
 const ACCESS_FIELDS =
-  'shared, permissions(id,type,role,displayName,emailAddress,domain,deleted), capabilities(canAddChildren,canShare,canTrash)'
+  'shared, permissions(id,type,role,displayName,emailAddress,domain,deleted), capabilities(canAddChildren,canShare,canTrash,canRename)'
 const FOLDER_FIELDS = `id, name, mimeType, parents, ownedByMe, owners(displayName), sharingUser(displayName), ${ACCESS_FIELDS}, modifiedTime`
 const LIST_FIELDS = `nextPageToken, files(${FOLDER_FIELDS})`
 const FILE_FIELDS = 'id, name'
+const RENAME_FIELDS = 'id'
 const FOLDER_QUERY = `mimeType='${DRIVE_FOLDER_MIME_TYPE}' and trashed=false`
 const LIST_PAGE_SIZE = 100
 const MAX_LISTED_FOLDERS = 500
@@ -33,6 +34,7 @@ export type DriveFile = {
     readonly canAddChildren?: boolean | null
     readonly canShare?: boolean | null
     readonly canTrash?: boolean | null
+    readonly canRename?: boolean | null
   } | null
   readonly permissions?: ReadonlyArray<DriveApiPermission> | null
   readonly modifiedTime?: string | null
@@ -73,7 +75,8 @@ export type DriveFilesApi = {
   }) => Promise<{ readonly data: DriveFile }>
   readonly update: (params: {
     readonly fileId: string
-    readonly requestBody: { readonly trashed: boolean }
+    readonly requestBody: { readonly trashed: boolean } | { readonly name: string }
+    readonly fields?: string
     readonly supportsAllDrives: boolean
   }) => Promise<unknown>
 }
@@ -138,6 +141,19 @@ export async function createFolder(
 
 export async function trashFile(files: DriveFilesApi, fileId: string): Promise<void> {
   await files.update({ fileId, requestBody: { trashed: true }, supportsAllDrives: true })
+}
+
+export async function renameFile(
+  files: DriveFilesApi,
+  fileId: string,
+  name: string
+): Promise<void> {
+  await files.update({
+    fileId,
+    requestBody: { name },
+    fields: RENAME_FIELDS,
+    supportsAllDrives: true
+  })
 }
 
 function requireSafeParent(parentId: string): void {

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { accessOf } from './drive-access'
 
-const NO_ACCESS = { people: [], anyoneWithLink: false, canShare: false, canTrash: false }
+const NO_ACCESS = {
+  people: [],
+  anyoneWithLink: false,
+  canShare: false,
+  canTrash: false,
+  canRename: false
+}
 
 describe('accessOf', () => {
   it('gives no access details with safe defaults', () => {
@@ -18,14 +24,15 @@ describe('accessOf', () => {
         { id: 'p2', type: 'group', role: 'reader', emailAddress: 'team@example.com' },
         { id: 'p3', type: 'domain', role: 'reader', domain: 'example.com' }
       ],
-      capabilities: { canShare: true, canTrash: true }
+      capabilities: { canShare: true, canTrash: true, canRename: true }
     })
 
     expect(access).toEqual({
       people: ['Anna', 'team@example.com', 'example.com'],
       anyoneWithLink: false,
       canShare: true,
-      canTrash: true
+      canTrash: true,
+      canRename: true
     })
   })
 

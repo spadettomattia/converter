@@ -34,6 +34,7 @@ export function accessOf(file: DriveFile): DriveItemAccess {
       (permission) => !permission.deleted && permission.type === LINK_KIND
     ),
     canShare: file.capabilities?.canShare ?? false,
-    canTrash: file.capabilities?.canTrash ?? false
+    canTrash: file.capabilities?.canTrash ?? false,
+    canRename: file.capabilities?.canRename ?? false
   }
 }

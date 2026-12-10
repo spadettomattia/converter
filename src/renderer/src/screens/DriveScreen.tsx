@@ -3,6 +3,7 @@ import { useState, type Dispatch } from 'react'
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
+import { RenameDialog } from '@renderer/components/drive/RenameDialog'
 import { ShareDialog } from '@renderer/components/drive/ShareDialog'
 import { TrashDialog } from '@renderer/components/drive/TrashDialog'
 import { Banner } from '@renderer/components/ui/banner'
@@ -10,6 +11,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { toExplorerFolder, type ExplorerItem } from '@renderer/hooks/use-drive-explorer'
 import { useDrivePanel } from '@renderer/hooks/use-drive-panel'
+import { joinNames } from '@renderer/lib/share-people'
 import type { AppAction, AppState } from '@renderer/state/app-state'
 
 type DriveScreenProps = {
@@ -21,6 +23,7 @@ type OpenDialog =
   | { readonly kind: 'none' }
   | { readonly kind: 'new-folder' }
   | { readonly kind: 'share'; readonly item: ExplorerItem }
+  | { readonly kind: 'rename'; readonly item: ExplorerItem }
   | { readonly kind: 'trash'; readonly item: ExplorerItem }
 
 const CLOSED: OpenDialog = { kind: 'none' }
@@ -73,13 +76,14 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
           onPickFromDrive={() => void drive.pickFromDrive()}
           onCreateFolder={() => setDialog({ kind: 'new-folder' })}
           onShareItem={(item) => setDialog({ kind: 'share', item })}
+          onRenameItem={(item) => setDialog({ kind: 'rename', item })}
           onTrashItem={(item) => setDialog({ kind: 'trash', item })}
         />
       </DriveGate>
       {dialog.kind === 'new-folder' && (
         <NewFolderDialog
           parent={current}
-          accessText={current ? access.sentence : null}
+          accessText={current && access.people.length > 0 ? joinNames(access.people) : null}
           onClose={() => setDialog(CLOSED)}
           onCreated={(folder) => {
             setDialog(CLOSED)
@@ -94,6 +98,16 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
           onClose={() => setDialog(CLOSED)}
           onChanged={() => {
             setAccessKey((key) => key + 1)
+            control.reload()
+          }}
+        />
+      )}
+      {dialog.kind === 'rename' && (
+        <RenameDialog
+          item={dialog.item}
+          onClose={() => setDialog(CLOSED)}
+          onRenamed={() => {
+            setDialog(CLOSED)
             control.reload()
           }}
         />

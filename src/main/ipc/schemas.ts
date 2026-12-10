@@ -9,6 +9,7 @@ import type {
   DriveCloudStatusRequest,
   DriveSharingChange,
   DriveSharingRequest,
+  DriveRenameRequest,
   DriveTrashRequest,
   EmlFileEntry,
   ExportRequest,
@@ -142,15 +143,19 @@ export const exportRequestSchema: z.ZodType<ExportRequest> = z.object({
 })
 
 const MAX_DRIVE_FOLDER_NAME_LENGTH = 100
-const FORBIDDEN_FOLDER_NAME_CHARS = /[\p{Cc}/\\]/u
+const FORBIDDEN_FOLDER_NAME_CHARS = /[\p{Cc}؜‎‏‪-‮⁦-⁩/\\]/u
 export const DRIVE_ROOT_ID = 'root'
 
-export const driveFolderNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(MAX_DRIVE_FOLDER_NAME_LENGTH)
-  .refine((name) => !FORBIDDEN_FOLDER_NAME_CHARS.test(name))
+function driveNameSchema(maxLength: number): z.ZodString {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(maxLength)
+    .refine((name) => !FORBIDDEN_FOLDER_NAME_CHARS.test(name))
+}
+
+export const driveFolderNameSchema = driveNameSchema(MAX_DRIVE_FOLDER_NAME_LENGTH)
 
 export const driveFolderIdSchema = z.string().regex(DRIVE_FILE_ID_PATTERN)
 
@@ -195,6 +200,11 @@ export const driveSharingRequestSchema: z.ZodType<DriveSharingRequest> = z.objec
 
 export const driveTrashRequestSchema: z.ZodType<DriveTrashRequest> = z.object({
   fileId: driveFileIdSchema
+})
+
+export const driveRenameRequestSchema: z.ZodType<DriveRenameRequest> = z.object({
+  fileId: driveFileIdSchema,
+  name: driveNameSchema(MAX_FILE_NAME_LENGTH)
 })
 
 export const driveSharingChangeSchema: z.ZodType<DriveSharingChange> = z.discriminatedUnion(

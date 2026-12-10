@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'react'
+
 import { ShareAccessList } from '@renderer/components/drive/ShareAccessList'
 import { ShareEmailField } from '@renderer/components/drive/ShareEmailField'
 import { ShareInviteOptions } from '@renderer/components/drive/ShareInviteOptions'
@@ -5,6 +7,7 @@ import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
+import { useDriveContacts } from '@renderer/hooks/use-drive-contacts'
 import { useDriveSharing, type SharingEdit } from '@renderer/hooks/use-drive-sharing'
 import { useShareInvite, type ShareInviteControl } from '@renderer/hooks/use-share-invite'
 import { submitLabel } from '@renderer/lib/share-invite'
@@ -55,7 +58,7 @@ function DialogActions({
         onClick={() => void invite.submit()}
       >
         <Icon name="send" size={18} />
-        {submitLabel(invite.emails.length)}
+        {submitLabel(invite.recipients.length)}
       </Button>
     </>
   )
@@ -69,7 +72,13 @@ export function ShareDialog({
 }: ShareDialogProps): React.JSX.Element {
   const { sharing, loading, pending, error, change } = useDriveSharing(itemId)
   const invite = useShareInvite(change, onChanged)
-  const inviting = invite.emails.length > 0
+  const contacts = useDriveContacts()
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const accessEmails = useMemo(
+    () => (sharing?.permissions ?? []).flatMap((permission) => permission.email ?? []),
+    [sharing]
+  )
+  const inviting = invite.recipients.length > 0
   const canShare = sharing?.canShare === true
   const isFolder = sharing?.isFolder !== false
 
@@ -86,6 +95,7 @@ export function ShareDialog({
         icon="person_add"
         className="w-[640px]"
         data-testid="share-dialog"
+        onEscapeKeyDown={(event) => suggestionsOpen && event.preventDefault()}
         actions={<DialogActions invite={invite} inviting={inviting} onClose={onClose} />}
       >
         <div className="flex flex-col gap-5">
@@ -98,7 +108,14 @@ export function ShareDialog({
                 : 'Non puoi cambiare chi ha accesso a questo file: chiedilo a chi lo gestisce.'}
             </p>
           )}
-          {sharing && canShare && <ShareEmailField invite={invite} />}
+          {sharing && canShare && (
+            <ShareEmailField
+              invite={invite}
+              contacts={contacts}
+              accessEmails={accessEmails}
+              onSuggestionsOpenChange={setSuggestionsOpen}
+            />
+          )}
           {sharing && canShare && inviting && (
             <ShareInviteOptions invite={invite} itemName={itemName} isFolder={isFolder} />
           )}

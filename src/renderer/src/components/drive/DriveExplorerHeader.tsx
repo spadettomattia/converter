@@ -3,11 +3,15 @@ import type { ReactNode } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import type { DriveExplorerControl } from '@renderer/hooks/use-drive-explorer'
+import type { AccessSentence } from '@renderer/lib/folder-access'
+import { cn } from '@renderer/lib/utils'
+
+export type DriveAccessLine = string | AccessSentence | null
 
 type DriveExplorerHeaderProps = {
   control: DriveExplorerControl
   actions?: ReactNode
-  accessLine?: ReactNode
+  accessLine?: DriveAccessLine
 }
 
 const DRIVE_NAME = 'Google Drive'
@@ -74,6 +78,43 @@ function Path({ control }: { control: DriveExplorerControl }): React.JSX.Element
   )
 }
 
+function AccessDescription({
+  folderName,
+  accessLine
+}: {
+  folderName: string
+  accessLine: DriveAccessLine | undefined
+}): React.JSX.Element {
+  if (typeof accessLine !== 'object' || accessLine === null) {
+    return (
+      <div className="mt-1.5 flex min-h-8 items-center gap-2 text-sm text-on-surface-variant">
+        <Icon name="group" size={20} className="shrink-0" />
+        <span className="min-w-0 flex-1">{accessLine}</span>
+      </div>
+    )
+  }
+  return (
+    <div
+      data-testid="explorer-folder-access"
+      className="mt-1.5 flex min-h-8 items-start gap-2 text-[15px] leading-6 text-on-surface-variant"
+    >
+      <Icon
+        name="group"
+        size={20}
+        className={cn('mt-0.5 shrink-0', accessLine.shared && 'text-primary')}
+      />
+      <span className="min-w-0 flex-1">
+        {`La cartella «${folderName}» `}
+        {accessLine.segments.map(({ text, strong }, index) => (
+          <span key={index} className={cn(strong && 'font-medium text-on-surface')}>
+            {text}
+          </span>
+        ))}
+      </span>
+    </div>
+  )
+}
+
 export function DriveExplorerHeader({
   control,
   actions,
@@ -110,12 +151,7 @@ export function DriveExplorerHeader({
           {actions}
         </div>
       </div>
-      {current && (
-        <div className="mt-1.5 flex min-h-8 items-center gap-2 text-[13px] text-on-surface-variant">
-          <Icon name="group" size={18} className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{accessLine}</span>
-        </div>
-      )}
+      {current && <AccessDescription folderName={current.name} accessLine={accessLine} />}
     </div>
   )
 }

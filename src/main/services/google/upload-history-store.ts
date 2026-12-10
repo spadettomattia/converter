@@ -5,7 +5,7 @@ import { createAtomicTextFile, type AtomicTextFileDeps } from './atomic-text-fil
 import { DRIVE_FILE_ID_PATTERN } from './config'
 
 export const MAX_HISTORY_UPLOADS = 500
-export const MAX_RECENT_RECIPIENTS = 20
+export const MAX_RECENT_RECIPIENTS = 200
 export const MAX_HISTORY_NAME_LENGTH = 255
 export const MAX_HISTORY_FILE_BYTES = 1024 * 1024
 const MAX_EMAIL_LENGTH = 254
@@ -50,7 +50,7 @@ export interface UploadHistoryStore {
   load(): Promise<DriveHistory>
   recordUpload(upload: RecordedUpload): Promise<void>
   rememberRecipient(recipient: SharedRecipient): Promise<void>
-  useAccount(accountId: string): Promise<void>
+  useAccount(accountId: string): Promise<boolean>
   clear(): Promise<void>
 }
 
@@ -150,10 +150,14 @@ export function createUploadHistoryStore(deps: UploadHistoryStoreDeps): UploadHi
     recordUpload: (upload) => change((history, now) => withUpload(history, upload, now)),
     rememberRecipient: (recipient) =>
       change((history, now) => withRecipient(history, recipient, now)),
-    useAccount: (accountId) =>
-      change((history) =>
-        history.account === accountId ? history : { ...EMPTY_HISTORY, account: accountId }
-      ),
+    async useAccount(accountId) {
+      let switched = false
+      await change((history) => {
+        switched = history.account !== accountId
+        return switched ? { ...EMPTY_HISTORY, account: accountId } : history
+      })
+      return switched
+    },
     clear: () => file.remove()
   }
 }

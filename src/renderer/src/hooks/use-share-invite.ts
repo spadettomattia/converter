@@ -9,6 +9,7 @@ const DEFAULT_ROLE: DriveShareRole = 'writer'
 
 export type ShareInviteControl = {
   readonly emails: ReadonlyArray<string>
+  readonly recipients: ReadonlyArray<string>
   readonly draft: string
   readonly invalid: boolean
   readonly role: DriveShareRole
@@ -86,10 +87,22 @@ export function useShareInvite(change: Change, onChanged?: () => void): ShareInv
   }
 
   async function submit(): Promise<void> {
+    const parsed = addAddresses(emails, draft)
+    if (parsed.rest !== '') {
+      setInvalid(true)
+      return
+    }
+    if (parsed.emails.length === 0) {
+      return
+    }
+    setEmails(parsed.emails)
+    setDraftText('')
     setBusy(true)
-    const left = await shareEach(change, emails, (email) => addEdit(email, role, notify, message))
+    const left = await shareEach(change, parsed.emails, (email) =>
+      addEdit(email, role, notify, message)
+    )
     setBusy(false)
-    if (left.length < emails.length) {
+    if (left.length < parsed.emails.length) {
       onChanged?.()
     }
     if (left.length === 0) {
@@ -102,6 +115,7 @@ export function useShareInvite(change: Change, onChanged?: () => void): ShareInv
 
   return {
     emails,
+    recipients: addAddresses(emails, draft).emails,
     draft,
     invalid,
     role,

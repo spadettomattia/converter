@@ -25,6 +25,7 @@ import {
   handleDriveListFolders,
   handleDriveSharing,
   handleDriveOpenFile,
+  handleDriveRename,
   handleDriveTrash,
   handleDriveUpload,
   handleDriveUploadAttachments,
@@ -43,11 +44,12 @@ const FOLDER = {
   canAddChildren: true,
   lastUsedAt: null,
   modifiedTime: null,
-  access: { people: [], anyoneWithLink: false, canShare: true, canTrash: true }
+  access: { people: [], anyoneWithLink: false, canShare: true, canTrash: true, canRename: true }
 }
 
 const EMPTY_ATTACHMENTS = { uploaded: 0, failed: [] }
 const HISTORY = { uploads: [], recipients: [] }
+const CONTACTS = [{ email: 'anna@example.com', name: 'Anna Rossi' }]
 
 function fileAttachment(id: string, filename: string, byte: number, inline = false): never {
   return {
@@ -111,8 +113,13 @@ function setup(configured = true): Harness {
     readSharing: vi.fn(async () => ({ ok: true, sharing: SHARING })),
     changeSharing: vi.fn(async () => ({ ok: true, sharing: SHARING })),
     history: vi.fn(async () => ({ ok: true, history: HISTORY })),
+    contacts: vi.fn(async () => ({
+      ok: true,
+      contacts: CONTACTS
+    })),
     cloudStatus: vi.fn(async () => ({ ok: true, statuses: [] })),
     trash: vi.fn(async () => ({ ok: true })),
+    rename: vi.fn(async () => ({ ok: true })),
     cancelAuth: vi.fn(),
     disconnect: vi.fn(async () => undefined)
   }
@@ -173,6 +180,31 @@ describe('handleDriveSharing', () => {
       reason: 'invalid'
     })
     expect(service.readSharing).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDriveRename', () => {
+  it('renames with the trimmed name', async () => {
+    const { deps, service } = setup()
+
+    expect(
+      await handleDriveRename({ fileId: SHARE_FILE_ID, name: '  Nuovo nome  ' }, deps)
+    ).toEqual({ ok: true })
+    expect(service.rename).toHaveBeenCalledWith({ fileId: SHARE_FILE_ID, name: 'Nuovo nome' })
+  })
+
+  it.each([
+    null,
+    {},
+    { fileId: SHARE_FILE_ID },
+    { fileId: SHARE_FILE_ID, name: '   ' },
+    { fileId: SHARE_FILE_ID, name: 'a/b' },
+    { fileId: '../x', name: 'Nome' }
+  ])('rejects %j without calling Drive', async (payloadValue) => {
+    const { deps, service } = setup()
+
+    expect(await handleDriveRename(payloadValue, deps)).toEqual({ ok: false, reason: 'invalid' })
+    expect(service.rename).not.toHaveBeenCalled()
   })
 })
 
@@ -667,6 +699,10 @@ describe('registerDriveHandlers', () => {
       ok: false,
       reason: 'failed'
     })
+    expect(await handlerFor(IPC_CHANNELS.driveContacts)(evil)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
     expect(
       await handlerFor(IPC_CHANNELS.driveCloudStatus)(evil, { fileIds: [SHARE_FILE_ID] })
     ).toEqual({ ok: false, reason: 'failed' })
@@ -675,8 +711,14 @@ describe('registerDriveHandlers', () => {
       reason: 'invalid'
     })
 
+    expect(
+      await handlerFor(IPC_CHANNELS.driveRename)(evil, { fileId: SHARE_FILE_ID, name: 'Nome' })
+    ).toEqual({ ok: false, reason: 'invalid' })
+
+    expect(service.rename).not.toHaveBeenCalled()
     expect(service.trash).not.toHaveBeenCalled()
     expect(service.history).not.toHaveBeenCalled()
+    expect(service.contacts).not.toHaveBeenCalled()
     expect(service.cloudStatus).not.toHaveBeenCalled()
     expect(service.readSharing).not.toHaveBeenCalled()
     expect(service.changeSharing).not.toHaveBeenCalled()
@@ -739,6 +781,10 @@ describe('registerDriveHandlers', () => {
       ok: true,
       history: HISTORY
     })
+    expect(await handlerFor(IPC_CHANNELS.driveContacts)(trusted)).toEqual({
+      ok: true,
+      contacts: CONTACTS
+    })
     expect(
       await handlerFor(IPC_CHANNELS.driveCloudStatus)(trusted, { fileIds: [SHARE_FILE_ID] })
     ).toEqual({ ok: true, statuses: [] })
@@ -746,6 +792,11 @@ describe('registerDriveHandlers', () => {
       ok: true
     })
 
+    expect(
+      await handlerFor(IPC_CHANNELS.driveRename)(trusted, { fileId: SHARE_FILE_ID, name: 'Nome' })
+    ).toEqual({ ok: true })
+
+    expect(service.rename).toHaveBeenCalledWith({ fileId: SHARE_FILE_ID, name: 'Nome' })
     expect(service.trash).toHaveBeenCalledWith({ fileId: SHARE_FILE_ID })
     expect(service.cancelAuth).toHaveBeenCalledTimes(1)
     expect(service.disconnect).toHaveBeenCalledTimes(1)

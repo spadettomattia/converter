@@ -11,6 +11,7 @@ import {
   listChildren,
   listFolders,
   requireUploadableFolder,
+  renameFile,
   trashFile,
   uploadToFolder,
   type DriveFilesApi
@@ -144,7 +145,7 @@ describe('listFolders', () => {
       includeItemsFromAllDrives: true,
       corpora: 'allDrives'
     })
-    expect(params.fields).toContain('capabilities(canAddChildren,canShare,canTrash)')
+    expect(params.fields).toContain('capabilities(canAddChildren,canShare,canTrash,canRename)')
     expect(params.fields).toContain('sharingUser(displayName)')
     expect(params.fields).toContain(
       'permissions(id,type,role,displayName,emailAddress,domain,deleted)'
@@ -338,6 +339,21 @@ describe('trashFile', () => {
     expect(update).toHaveBeenCalledWith({
       fileId: 'Doc_1234567',
       requestBody: { trashed: true },
+      supportsAllDrives: true
+    })
+  })
+})
+
+describe('renameFile', () => {
+  it('changes only the name and asks back the id', async () => {
+    const { api, update } = filesApi()
+
+    await renameFile(api, 'Doc_1234567', 'Nuovo nome')
+
+    expect(update).toHaveBeenCalledWith({
+      fileId: 'Doc_1234567',
+      requestBody: { name: 'Nuovo nome' },
+      fields: 'id',
       supportsAllDrives: true
     })
   })

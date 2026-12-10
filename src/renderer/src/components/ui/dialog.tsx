@@ -64,7 +64,7 @@ function DialogContent({
             {description}
           </DialogPrimitive.Description>
         )}
-        {children && <div className="mt-5 min-h-0 overflow-y-auto">{children}</div>}
+        {children && <div className="mt-2 min-h-0 overflow-y-auto pt-3">{children}</div>}
         {actions && <div className="mt-6 flex justify-end gap-2">{actions}</div>}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

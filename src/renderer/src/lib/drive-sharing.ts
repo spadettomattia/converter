@@ -64,12 +64,13 @@ export const SHARING_ERROR_MESSAGES: Readonly<Record<DriveSharingFailureReason, 
   failed: 'Non riesco ad aggiornare la condivisione. Riprova.'
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MAX_EMAIL_LENGTH = 254
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i
 const EDITABLE_ROLES: ReadonlyArray<DriveAccessRole> = ['reader', 'commenter', 'writer']
 const EDITABLE_KINDS: ReadonlyArray<DrivePermission['kind']> = ['user', 'group']
 
 export function isValidEmail(value: string): boolean {
-  return EMAIL_PATTERN.test(value)
+  return value.length <= MAX_EMAIL_LENGTH && EMAIL_PATTERN.test(value)
 }
 
 export function personName(permission: DrivePermission): string {

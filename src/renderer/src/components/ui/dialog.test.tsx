@@ -30,6 +30,12 @@ function Harness({ withDescription = true }: { withDescription?: boolean }): Rea
 }
 
 describe('Dialog', () => {
+  it('keeps room above the content for floating field labels', () => {
+    render(<Harness />)
+
+    expect(screen.getByText('Contenuto').parentElement).toHaveClass('pt-3', 'overflow-y-auto')
+  })
+
   it('renders headline, supporting text, icon, content and actions', () => {
     render(<Harness />)
 

@@ -26,7 +26,13 @@ describe('toDriveFolder', () => {
       canAddChildren: false,
       lastUsedAt: null,
       modifiedTime: null,
-      access: { people: [], anyoneWithLink: false, canShare: false, canTrash: false }
+      access: {
+        people: [],
+        anyoneWithLink: false,
+        canShare: false,
+        canTrash: false,
+        canRename: false
+      }
     })
   })
 
@@ -41,7 +47,12 @@ describe('toDriveFolder', () => {
           { id: 'p1', type: 'user', role: 'reader', displayName: 'Anna' },
           { id: 'anyoneWithLink', type: 'anyone', role: 'reader' }
         ],
-        capabilities: { canAddChildren: true, canShare: true, canTrash: true }
+        capabilities: {
+          canAddChildren: true,
+          canShare: true,
+          canTrash: true,
+          canRename: true
+        }
       },
       {}
     )
@@ -49,7 +60,8 @@ describe('toDriveFolder', () => {
       people: ['Anna'],
       anyoneWithLink: true,
       canShare: true,
-      canTrash: true
+      canTrash: true,
+      canRename: true
     })
   })
 
@@ -130,7 +142,7 @@ describe('toDriveFileItem', () => {
         ownedByMe: false,
         shared: true,
         owners: [{ displayName: 'Bruno' }],
-        capabilities: { canShare: false, canTrash: false }
+        capabilities: { canShare: false, canTrash: false, canRename: false }
       })
     ).toEqual({
       id: 'd',
@@ -139,7 +151,13 @@ describe('toDriveFileItem', () => {
       modifiedTime: null,
       ownedByMe: false,
       shared: true,
-      access: { people: ['Bruno'], anyoneWithLink: false, canShare: false, canTrash: false }
+      access: {
+        people: ['Bruno'],
+        anyoneWithLink: false,
+        canShare: false,
+        canTrash: false,
+        canRename: false
+      }
     })
   })
 })

@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import type { DrivePermission, DriveSharing, DriveSharingResult } from '@shared/ipc'
+import type { DriveContact, DrivePermission, DriveSharing, DriveSharingResult } from '@shared/ipc'
 
 import { ShareDialog } from '@renderer/components/drive/ShareDialog'
+import { AUTO_ADD_DELAY_MS } from '@renderer/components/drive/ShareEmailField'
 import { installMockApi, MOCK_FILE_SHARING, type MockApi } from '@renderer/test/mock-api'
 
 const FOLDER_ID = 'folder-id-0001'
@@ -135,6 +136,125 @@ describe('ShareDialog', () => {
 
     expect(screen.getByTestId('share-chip')).toHaveTextContent('laura@example.com')
     expect(screen.getByTestId('share-submit')).toHaveTextContent('Condividi con 1 persona')
+  })
+
+  it('explains how to add people with a helper text', async () => {
+    setup()
+
+    expect(await screen.findByTestId('share-invite-help')).toHaveTextContent(
+      'Scrivi un indirizzo o un nome: lo aggiungo appena è completo.'
+    )
+    expect(screen.queryByTestId('share-add')).not.toBeInTheDocument()
+  })
+
+  describe('adding on its own', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function typingSetup(): Promise<{
+      user: ReturnType<typeof userEvent.setup>
+      input: HTMLElement
+    }> {
+      setup()
+      const input = await screen.findByTestId('share-invite-input')
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      return { user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }), input }
+    }
+
+    it('adds a complete address when the typing pauses', async () => {
+      const { user, input } = await typingSetup()
+
+      await user.click(input)
+      await user.paste('mario@example.com')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS - 100))
+      expect(screen.queryByTestId('share-chip')).not.toBeInTheDocument()
+      await act(() => vi.advanceTimersByTime(200))
+
+      expect(screen.getByTestId('share-chip')).toHaveTextContent('mario@example.com')
+      expect(input).toHaveValue('')
+      expect(input).toHaveFocus()
+    })
+
+    it('waits for more typing before adding', async () => {
+      const { user, input } = await typingSetup()
+
+      await user.click(input)
+      await user.paste('mario@example.co')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS - 100))
+      await user.type(input, 'm')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS - 100))
+      expect(screen.queryByTestId('share-chip')).not.toBeInTheDocument()
+      await act(() => vi.advanceTimersByTime(200))
+
+      expect(screen.getByTestId('share-chip')).toHaveTextContent('mario@example.com')
+    })
+
+    it('never adds a partial address on its own', async () => {
+      const { user, input } = await typingSetup()
+
+      await user.click(input)
+      await user.paste('mario@example.c')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS * 3))
+
+      expect(screen.queryByTestId('share-chip')).not.toBeInTheDocument()
+      expect(input).toHaveValue('mario@example.c')
+      expect(screen.queryByText('Scrivi un indirizzo email valido.')).not.toBeInTheDocument()
+    })
+
+    it('ignores an address that was already added', async () => {
+      const { user, input } = await typingSetup()
+
+      await user.click(input)
+      await user.paste('mario@example.com')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS + 100))
+      await user.paste('MARIO@example.com')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS + 100))
+
+      expect(screen.getAllByTestId('share-chip')).toHaveLength(1)
+      expect(input).toHaveValue('')
+    })
+
+    it('removes the last chip with Backspace on an empty field', async () => {
+      const { user, input } = await typingSetup()
+
+      await user.click(input)
+      await user.paste('mario@example.com')
+      await act(() => vi.advanceTimersByTime(AUTO_ADD_DELAY_MS + 100))
+      await user.keyboard('{Backspace}')
+
+      expect(screen.queryByTestId('share-chip')).not.toBeInTheDocument()
+    })
+  })
+
+  it('shares with the typed address without pressing Enter first', async () => {
+    const user = userEvent.setup()
+    const { api } = setup()
+
+    await addPeople(user, 'laura@example.com{Enter}')
+    await user.type(screen.getByTestId('share-invite-input'), 'luca@example.org')
+    expect(screen.getByTestId('share-submit')).toHaveTextContent('Condividi con 2 persone')
+    await user.click(screen.getByTestId('share-submit'))
+
+    await waitFor(() => expect(api.changeDriveSharing).toHaveBeenCalledTimes(2))
+    expect(api.changeDriveSharing).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ email: 'luca@example.org' })
+    )
+  })
+
+  it('shares with a single typed address that was never committed', async () => {
+    const user = userEvent.setup()
+    const { api } = setup()
+
+    await addPeople(user, 'laura@example.com')
+    await user.click(screen.getByTestId('share-submit'))
+
+    await waitFor(() =>
+      expect(api.changeDriveSharing).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'laura@example.com', action: 'add' })
+      )
+    )
   })
 
   it('refuses an invalid address and keeps it to fix', async () => {
@@ -332,5 +452,147 @@ describe('ShareDialog', () => {
     await user.click(screen.getByTestId('share-done'))
 
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ShareDialog suggestions', () => {
+  const CONTACTS: ReadonlyArray<DriveContact> = [
+    { email: 'jose@example.com', name: 'José Verdi' },
+    { email: 'giulia@example.com', name: 'Giulia Neri' },
+    { email: 'anna@example.com', name: 'Anna Rossi' },
+    { email: 'gino@studio.it', name: null }
+  ]
+
+  async function suggestionSetup(contacts = CONTACTS): Promise<{
+    user: ReturnType<typeof userEvent.setup>
+    input: HTMLElement
+    setupResult: Setup
+  }> {
+    const user = userEvent.setup()
+    const api = installMockApi()
+    api.getDriveContacts.mockResolvedValue({ ok: true, contacts })
+    api.getDriveSharing.mockResolvedValue(folderSharing())
+    api.changeDriveSharing.mockResolvedValue(folderSharing())
+    const onClose = vi.fn()
+    const onChanged = vi.fn()
+    render(
+      <ShareDialog
+        itemId={FOLDER_ID}
+        itemName="Condominio"
+        onClose={onClose}
+        onChanged={onChanged}
+      />
+    )
+    const input = await screen.findByTestId('share-invite-input')
+    await waitFor(() => expect(api.getDriveContacts).toHaveBeenCalledTimes(1))
+    return { user, input, setupResult: { api, onClose, onChanged } }
+  }
+
+  it('suggests people by name or address ignoring case and accents', async () => {
+    const { user, input } = await suggestionSetup()
+
+    await user.type(input, 'JOSE')
+
+    const list = await screen.findByTestId('share-suggestions')
+    expect(list).toHaveAttribute('role', 'listbox')
+    const option = within(list).getByTestId('share-suggestion-jose@example.com')
+    expect(option).toHaveAttribute('role', 'option')
+    expect(option).toHaveTextContent('José Verdi')
+    expect(option).toHaveTextContent('jose@example.com')
+    expect(within(list).getAllByRole('option')).toHaveLength(1)
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('shows the address alone for a contact without a name', async () => {
+    const { user, input } = await suggestionSetup()
+
+    await user.type(input, 'gino')
+
+    const option = await screen.findByTestId('share-suggestion-gino@studio.it')
+    expect(option).toHaveTextContent('gino@studio.it')
+  })
+
+  it('leaves out people who already have access and people already chosen', async () => {
+    const { user, input } = await suggestionSetup()
+
+    await user.type(input, 'ann')
+    expect(screen.queryByTestId('share-suggestions')).not.toBeInTheDocument()
+
+    await user.clear(input)
+    await user.type(input, 'gi')
+    expect(await screen.findAllByRole('option')).toHaveLength(2)
+    await user.click(screen.getByTestId('share-suggestion-giulia@example.com'))
+    await user.type(input, 'gi')
+
+    expect(screen.queryByTestId('share-suggestion-giulia@example.com')).not.toBeInTheDocument()
+    expect(screen.getByTestId('share-suggestion-gino@studio.it')).toBeInTheDocument()
+  })
+
+  it('adds a suggestion with a click and keeps the focus in the field', async () => {
+    const { user, input, setupResult } = await suggestionSetup()
+
+    await user.type(input, 'giu')
+    await user.click(await screen.findByTestId('share-suggestion-giulia@example.com'))
+
+    expect(screen.getByTestId('share-chip')).toHaveTextContent('giulia@example.com')
+    expect(input).toHaveValue('')
+    expect(input).toHaveFocus()
+    expect(setupResult.onClose).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('share-suggestions')).not.toBeInTheDocument()
+  })
+
+  it('moves through suggestions with the arrows and picks one with Enter', async () => {
+    const { user, input } = await suggestionSetup()
+
+    await user.type(input, 'gi')
+    await screen.findByTestId('share-suggestions')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+
+    const second = screen.getByTestId('share-suggestion-gino@studio.it')
+    expect(second).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', second.id)
+    await user.keyboard('{ArrowUp}')
+    const first = screen.getByTestId('share-suggestion-giulia@example.com')
+    expect(input).toHaveAttribute('aria-activedescendant', first.id)
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByTestId('share-chip')).toHaveTextContent('giulia@example.com')
+    expect(input).toHaveValue('')
+  })
+
+  it('closes the suggestions with Escape without closing the dialog', async () => {
+    const { user, input, setupResult } = await suggestionSetup()
+
+    await user.type(input, 'gi')
+    await screen.findByTestId('share-suggestions')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByTestId('share-suggestions')).not.toBeInTheDocument()
+    expect(setupResult.onClose).not.toHaveBeenCalled()
+    await user.type(input, 'u')
+    expect(await screen.findByTestId('share-suggestions')).toBeInTheDocument()
+  })
+
+  it('shows at most six suggestions', async () => {
+    const many = Array.from({ length: 10 }, (_, index) => ({
+      email: `persona${index}@example.com`,
+      name: `Persona ${index}`
+    }))
+    const { user, input } = await suggestionSetup(many)
+
+    await user.type(input, 'persona')
+
+    expect(await screen.findAllByRole('option')).toHaveLength(6)
+  })
+
+  it('keeps Enter for the typed address when no suggestion is highlighted', async () => {
+    const { user, input } = await suggestionSetup()
+
+    await user.type(input, 'gi')
+    await screen.findByTestId('share-suggestions')
+    await user.paste('lia@example.org')
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByTestId('share-chip')).toHaveTextContent('gilia@example.org')
   })
 })

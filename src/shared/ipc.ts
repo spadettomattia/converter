@@ -20,8 +20,10 @@ export const IPC_CHANNELS = {
   driveSharing: 'drive:sharing',
   driveChangeSharing: 'drive:change-sharing',
   driveHistory: 'drive:history',
+  driveContacts: 'drive:contacts',
   driveCloudStatus: 'drive:cloud-status',
   driveTrash: 'drive:trash',
+  driveRename: 'drive:rename',
   openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
@@ -110,6 +112,7 @@ export type DriveItemAccess = {
   readonly anyoneWithLink: boolean
   readonly canShare: boolean
   readonly canTrash: boolean
+  readonly canRename: boolean
 }
 
 export type DriveFolder = {
@@ -138,6 +141,19 @@ export type DriveTrashRequest = {
 }
 
 export type DriveTrashResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false
+      readonly reason:
+        'invalid' | 'not-configured' | 'auth-required' | 'access-denied' | 'not-found' | 'failed'
+    }
+
+export type DriveRenameRequest = {
+  readonly fileId: string
+  readonly name: string
+}
+
+export type DriveRenameResult =
   | { readonly ok: true }
   | {
       readonly ok: false
@@ -317,6 +333,15 @@ export type DriveHistory = {
   readonly uploads: ReadonlyArray<DriveHistoryEntry>
   readonly recipients: ReadonlyArray<DriveRecipient>
 }
+
+export type DriveContact = {
+  readonly email: string
+  readonly name: string | null
+}
+
+export type DriveContactsResult =
+  | { readonly ok: true; readonly contacts: ReadonlyArray<DriveContact> }
+  | { readonly ok: false; readonly reason: 'failed' }
 
 export type DriveCloudState = 'available' | 'trashed' | 'missing' | 'unknown'
 

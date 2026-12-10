@@ -311,6 +311,15 @@ describe('upload history store', () => {
     expect((await store.load()).uploads).toEqual([])
   })
 
+  it('reports whether the account changed', async () => {
+    const { deps } = setup()
+    const store = createUploadHistoryStore(deps)
+
+    expect(await store.useAccount('account-1')).toBe(true)
+    expect(await store.useAccount('account-1')).toBe(false)
+    expect(await store.useAccount('account-2')).toBe(true)
+  })
+
   it('clears the file', async () => {
     const { deps, files } = setup('{}')
 

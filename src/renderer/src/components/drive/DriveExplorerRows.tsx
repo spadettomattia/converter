@@ -1,6 +1,5 @@
 import type { DriveFileItem, DriveFolder, DriveItemAccess } from '@shared/ipc'
 
-import { Button } from '@renderer/components/ui/button'
 import {
   DATA_LIST_MAIN,
   DATA_LIST_SLOT,
@@ -8,13 +7,21 @@ import {
   DataListRow,
   DataListSlot
 } from '@renderer/components/ui/data-list'
+import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import { Tooltip } from '@renderer/components/ui/tooltip'
 import type { ExplorerItem } from '@renderer/hooks/use-drive-explorer'
-import { itemAccessText } from '@renderer/lib/folder-access'
+import {
+  isSharedWithOthers,
+  itemAccessFullText,
+  itemAccessSegments,
+  type ItemKind
+} from '@renderer/lib/folder-access'
 import { cn } from '@renderer/lib/utils'
 
 const ROW_CLASS = cn(
   DATA_LIST_MAIN,
+  '@max-4xl:grid-cols-1 @max-4xl:gap-1',
   'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
 )
 
@@ -35,6 +42,7 @@ const DEFAULT_FILE_ICON = {
 
 type ItemActions = {
   onShare?: (item: ExplorerItem) => void
+  onRename?: (item: ExplorerItem) => void
   onTrash?: (item: ExplorerItem) => void
 }
 
@@ -58,35 +66,54 @@ function AccessLine({
   id,
   access,
   ownedByMe,
+  kind,
   readOnly = false
 }: {
   id: string
   access: DriveItemAccess
   ownedByMe: boolean
+  kind: ItemKind
   readOnly?: boolean
 }): React.JSX.Element {
-  const text = itemAccessText(access, ownedByMe)
+  const segments = itemAccessSegments(access, ownedByMe, kind)
+  const shared = isSharedWithOthers(access, ownedByMe)
+  const fullText = itemAccessFullText(access, ownedByMe, kind)
   return (
     <span
       data-testid={`explorer-access-${id}`}
-      className="flex min-w-0 items-center gap-1.5 text-sm text-on-surface-variant"
+      title={readOnly ? `${fullText} · solo lettura` : fullText}
+      className="flex min-w-0 items-center gap-1.5 text-[15px] leading-5 text-on-surface-variant @max-4xl:pl-14"
     >
-      <Icon name={readOnly ? 'lock' : 'group'} size={16} className="shrink-0" />
-      <span className="truncate">{readOnly ? `${text} · solo lettura` : text}</span>
+      <Icon
+        name={readOnly ? 'lock' : 'group'}
+        size={18}
+        className={cn('shrink-0', shared && !readOnly && 'text-primary')}
+      />
+      <span className="truncate">
+        {segments.map(({ text, strong }, index) => (
+          <span key={index} className={cn(strong && 'font-medium text-on-surface')}>
+            {text}
+          </span>
+        ))}
+        {readOnly && ' · solo lettura'}
+      </span>
     </span>
   )
 }
 
 export function RowActionsSpacer({
   share,
+  rename,
   trash
 }: {
   share: boolean
+  rename: boolean
   trash: boolean
 }): React.JSX.Element {
   return (
     <>
       {share && <DataListSlot width={DATA_LIST_SLOT.labelled} />}
+      {rename && <DataListSlot width={DATA_LIST_SLOT.compact} />}
       {trash && <DataListSlot width={DATA_LIST_SLOT.icon} />}
     </>
   )
@@ -96,6 +123,7 @@ function RowActions({
   item,
   access,
   onShare,
+  onRename,
   onTrash
 }: ItemActions & {
   item: ExplorerItem
@@ -107,6 +135,7 @@ function RowActions({
         <DataListSlot width={DATA_LIST_SLOT.labelled}>
           {access.canShare && (
             <DataListAction
+              variant="tonal"
               icon="person_add"
               label="Condividi"
               aria-label={`Condividi «${item.name}»`}
@@ -115,19 +144,33 @@ function RowActions({
           )}
         </DataListSlot>
       )}
+      {onRename && (
+        <DataListSlot width={DATA_LIST_SLOT.compact}>
+          {access.canRename && (
+            <DataListAction
+              variant="text"
+              icon="edit"
+              label="Rinomina"
+              aria-label={`Rinomina «${item.name}»`}
+              onClick={() => onRename(item)}
+            />
+          )}
+        </DataListSlot>
+      )}
       {onTrash && (
         <DataListSlot width={DATA_LIST_SLOT.icon}>
           {access.canTrash && (
-            <Button
-              variant="text"
-              size="icon"
-              aria-label={`Elimina «${item.name}»`}
-              title="Elimina"
-              className="text-on-surface-variant"
-              onClick={() => onTrash(item)}
-            >
-              <Icon name="delete" size={20} />
-            </Button>
+            <Tooltip content="Elimina">
+              <Button
+                variant="text"
+                size="icon"
+                aria-label={`Elimina «${item.name}»`}
+                className="text-error"
+                onClick={() => onTrash(item)}
+              >
+                <Icon name="delete" size={20} />
+              </Button>
+            </Tooltip>
           )}
         </DataListSlot>
       )}
@@ -165,6 +208,7 @@ export function FolderRow({ folder, onOpen, ...actions }: FolderRowProps): React
           id={folder.id}
           access={folder.access}
           ownedByMe={folder.ownedByMe}
+          kind="folder"
           readOnly={readOnly}
         />
       </button>
@@ -209,7 +253,7 @@ export function FileRow({
             )}
           </span>
         </span>
-        <AccessLine id={file.id} access={file.access} ownedByMe={file.ownedByMe} />
+        <AccessLine id={file.id} access={file.access} ownedByMe={file.ownedByMe} kind="file" />
       </button>
     </DataListRow>
   )

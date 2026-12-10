@@ -11,10 +11,13 @@ import type {
   DriveCloudStatusRequest,
   DriveCloudStatusResult,
   DriveHistoryResult,
+  DriveContactsResult,
   DriveSharingChange,
   DriveSharingRequest,
   DriveSharingResult,
   DriveStatus,
+  DriveRenameRequest,
+  DriveRenameResult,
   DriveTrashRequest,
   DriveTrashResult,
   DriveUploadRequest,
@@ -60,7 +63,9 @@ export interface RendererApi {
   getDriveSharing(request: DriveSharingRequest): Promise<DriveSharingResult>
   changeDriveSharing(change: DriveSharingChange): Promise<DriveSharingResult>
   trashDriveItem(request: DriveTrashRequest): Promise<DriveTrashResult>
+  renameDriveItem(request: DriveRenameRequest): Promise<DriveRenameResult>
   getDriveHistory(): Promise<DriveHistoryResult>
+  getDriveContacts(): Promise<DriveContactsResult>
   getDriveCloudStatus(request: DriveCloudStatusRequest): Promise<DriveCloudStatusResult>
   openAttachment(request: OpenAttachmentRequest): Promise<OpenAttachmentResult>
   getMailboxStatus(): Promise<MailboxStatus>

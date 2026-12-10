@@ -42,7 +42,15 @@ describe('useFolderAccess', () => {
 
     await waitFor(() =>
       expect(result.current).toEqual({
-        sentence: 'Di Studio Bianchi, la vedono anche Mario Rossi',
+        sentence: {
+          segments: [
+            { text: 'è di ', strong: false },
+            { text: 'Studio Bianchi', strong: true },
+            { text: '; la vedono anche: ', strong: false },
+            { text: 'Mario Rossi', strong: true }
+          ],
+          shared: true
+        },
         people: ['Studio Bianchi', 'Mario Rossi'],
         canShare: true
       })

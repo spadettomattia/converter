@@ -43,7 +43,9 @@ describe('DriveScreen', () => {
 
     fireEvent.click(await screen.findByTestId('explorer-pick'))
 
-    expect(await screen.findByText('La vedono anche Mario Rossi')).toBeInTheDocument()
+    expect(await screen.findByTestId('explorer-folder-access')).toHaveTextContent(
+      `La cartella «${MOCK_DRIVE_FOLDER.name}» la vedono anche: Mario Rossi`
+    )
     expect(api.listDriveFolders).toHaveBeenLastCalledWith({ parentId: MOCK_DRIVE_FOLDER.id })
     fireEvent.click(await screen.findByTestId('drive-share'))
     expect(await screen.findByTestId('share-dialog')).toBeInTheDocument()
@@ -121,6 +123,29 @@ describe('DriveScreen', () => {
     expect(await screen.findByTestId('share-dialog')).toHaveTextContent('Condividi «Archivio»')
     expect(api.getDriveSharing).toHaveBeenCalledWith({ fileId: MOCK_DRIVE_FOLDER.id })
     expect(screen.queryByTestId('explorer-back')).not.toBeInTheDocument()
+  })
+
+  it('renames a folder from the list, then reloads', async () => {
+    const api = installMockApi({ getDriveStatus: vi.fn().mockResolvedValue(CONNECTED) })
+    api.listDriveFolders.mockImplementation(async (request) => ({
+      ok: true,
+      folders: 'section' in request && request.section === 'mine' ? [MOCK_DRIVE_FOLDER] : [],
+      files: []
+    }))
+    renderScreen()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Rinomina «Archivio»' }))
+    const input = await screen.findByTestId('rename-name')
+    fireEvent.change(input, { target: { value: 'Archivio 2026' } })
+    const listed = api.listDriveFolders.mock.calls.length
+    fireEvent.click(screen.getByTestId('rename-confirm'))
+
+    await waitFor(() => expect(screen.queryByTestId('rename-dialog')).not.toBeInTheDocument())
+    expect(api.renameDriveItem).toHaveBeenCalledWith({
+      fileId: MOCK_DRIVE_FOLDER.id,
+      name: 'Archivio 2026'
+    })
+    await waitFor(() => expect(api.listDriveFolders.mock.calls.length).toBeGreaterThan(listed))
   })
 
   it('moves a folder to the Drive trash after asking, then reloads the list', async () => {

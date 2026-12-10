@@ -19,6 +19,7 @@ const INPUT = { fileName: 'Report.pdf', mimeType: 'application/pdf', bytes: new 
 const PICKED_ID = '1AbC_dEf-123456'
 const FOLDER_ID = 'Folder_abc-12345'
 const FOLDER_MIME = 'application/vnd.google-apps.folder'
+const OWN_EMAIL = 'me@example.com'
 
 function driveError(status: number, reason?: string): Error {
   return Object.assign(new Error('drive'), {
@@ -48,7 +49,7 @@ type Harness = {
     delete: ReturnType<typeof vi.fn>
   }
   readonly exchangeCode: ReturnType<typeof vi.fn>
-  readonly accountId: ReturnType<typeof vi.fn>
+  readonly account: ReturnType<typeof vi.fn>
   readonly revoke: ReturnType<typeof vi.fn>
   readonly startAuthorization: ReturnType<typeof vi.fn>
   readonly cancel: ReturnType<typeof vi.fn>
@@ -88,7 +89,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
         ]
       }
     }),
-    useAccount: vi.fn(async () => undefined),
+    useAccount: vi.fn(async () => false),
     rememberRecipient: vi.fn(async (recipient: { email: string; name: string | null }) => {
       historyStore.history = {
         ...historyStore.history,
@@ -126,8 +127,8 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     update: vi.fn(async () => ({ data: { id: 'permission-1' } })),
     delete: vi.fn(async () => ({ data: {} }))
   }
-  const exchangeCode = vi.fn(async () => 'refresh-1')
-  const accountId = vi.fn(async () => 'account-1')
+  const exchangeCode = vi.fn(async () => ({ refreshToken: 'refresh-1' }))
+  const account = vi.fn(async () => ({ id: 'account-1', email: OWN_EMAIL as string | null }))
   const revoke = vi.fn(async () => undefined)
   const cancel = vi.fn()
   const session: LoopbackSession = {
@@ -149,7 +150,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     startAuthorization,
     createClient: () => ({
       exchangeCode,
-      accountId,
+      account,
       files: () => files as unknown as DriveFilesApi,
       permissions: () => permissions as unknown as DrivePermissionsApi,
       revoke
@@ -165,7 +166,7 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
     files,
     permissions,
     exchangeCode,
-    accountId,
+    account,
     revoke,
     startAuthorization,
     cancel,
@@ -203,23 +204,25 @@ describe('connect', () => {
     const { service, deps, startAuthorization, tokenStore, files } = harness({ token: null })
 
     expect(await service.connect()).toEqual({ ok: true })
-    expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: false })
+    expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
+      pickFolder: false
+    })
     expect(tokenStore.token).toBe('refresh-1')
     expect(files.get).not.toHaveBeenCalled()
   })
 
   it('ties the upload history to the connected account', async () => {
-    const { service, historyStore, accountId } = harness({ token: null })
+    const { service, historyStore, account } = harness({ token: null })
 
     await service.connect()
 
-    expect(accountId).toHaveBeenCalledWith('refresh-1')
+    expect(account).toHaveBeenCalledWith('refresh-1')
     expect(historyStore.useAccount).toHaveBeenCalledWith('account-1')
   })
 
   it('forgets the upload history when the account cannot be identified', async () => {
-    const { service, historyStore, accountId, logError } = harness({ token: null })
-    accountId.mockRejectedValueOnce(new Error('offline'))
+    const { service, historyStore, account, logError } = harness({ token: null })
+    account.mockRejectedValueOnce(new Error('offline'))
 
     expect(await service.connect()).toEqual({ ok: true })
     expect(historyStore.useAccount).not.toHaveBeenCalled()
@@ -318,10 +321,18 @@ describe('pickFolder', () => {
         canAddChildren: true,
         lastUsedAt: '2026-04-01T00:00:00.000Z',
         modifiedTime: null,
-        access: { people: [], anyoneWithLink: false, canShare: false, canTrash: false }
+        access: {
+          people: [],
+          anyoneWithLink: false,
+          canShare: false,
+          canTrash: false,
+          canRename: false
+        }
       }
     })
-    expect(startAuthorization).toHaveBeenCalledWith(deps.config, { pickFolder: true })
+    expect(startAuthorization).toHaveBeenCalledWith(deps.config, {
+      pickFolder: true
+    })
     expect(files.get).toHaveBeenCalledWith(
       expect.objectContaining({ fileId: PICKED_ID, supportsAllDrives: true })
     )
@@ -1347,6 +1358,76 @@ describe('trash', () => {
   })
 })
 
+describe('rename', () => {
+  const LISTED_FILE = 'Listed_file_1234'
+
+  async function listedHarness(): Promise<Harness> {
+    const listed = harness()
+    listed.files.list.mockResolvedValue({
+      data: { files: [{ id: LISTED_FILE, name: 'Verbale.pdf', mimeType: 'application/pdf' }] }
+    })
+    await listed.service.listFolders({ parentId: 'root' })
+    return listed
+  }
+
+  it('renames a listed item sending only the name', async () => {
+    const { service, files } = await listedHarness()
+
+    expect(await service.rename({ fileId: LISTED_FILE, name: 'Nuovo.pdf' })).toEqual({ ok: true })
+    expect(files.update).toHaveBeenCalledWith({
+      fileId: LISTED_FILE,
+      requestBody: { name: 'Nuovo.pdf' },
+      fields: 'id',
+      supportsAllDrives: true
+    })
+  })
+
+  it('keeps the item known after renaming it', async () => {
+    const { service, files } = await listedHarness()
+
+    await service.rename({ fileId: LISTED_FILE, name: 'Uno.pdf' })
+
+    expect(await service.rename({ fileId: LISTED_FILE, name: 'Due.pdf' })).toEqual({ ok: true })
+    expect(files.update).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses an id the app never showed', async () => {
+    const { service, files } = harness()
+
+    expect(await service.rename({ fileId: 'Unknown_id_12345', name: 'Nome' })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(files.update).not.toHaveBeenCalled()
+  })
+
+  it('needs a stored token', async () => {
+    const { service, files, tokenStore } = await listedHarness()
+    tokenStore.token = null
+
+    expect(await service.rename({ fileId: LISTED_FILE, name: 'Nome' })).toEqual({
+      ok: false,
+      reason: 'auth-required'
+    })
+    expect(files.update).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [driveError(403, 'insufficientFilePermissions'), 'access-denied'],
+    [driveError(404), 'not-found'],
+    [new Error('socket hang up'), 'failed']
+  ] as const)('maps %s to %s and logs it', async (error, reason) => {
+    const { service, files, logError } = await listedHarness()
+    files.update.mockRejectedValueOnce(error)
+
+    expect(await service.rename({ fileId: LISTED_FILE, name: 'Nome' })).toEqual({
+      ok: false,
+      reason
+    })
+    expect(logError).toHaveBeenCalledWith(error)
+  })
+})
+
 describe('disconnect', () => {
   it('revokes the token and forgets it with the recent folders', async () => {
     const { service, revoke, tokenStore, recentStore } = harness()
@@ -1587,5 +1668,162 @@ describe('upload history', () => {
     await target.service.disconnect()
 
     expect(target.historyStore.clear).toHaveBeenCalled()
+  })
+})
+
+describe('contacts', () => {
+  const PEOPLE_FOLDER = {
+    id: 'Top_mine_12345',
+    name: 'Mie',
+    ownedByMe: true,
+    parents: ['rootid'],
+    permissions: [
+      {
+        id: 'p1',
+        type: 'user',
+        role: 'writer',
+        emailAddress: 'Anna@example.com',
+        displayName: 'Anna Rossi'
+      },
+      { id: 'p2', type: 'anyone', role: 'reader' }
+    ]
+  }
+
+  it('merges past recipients with the people seen on listed folders', async () => {
+    const { service, files, historyStore } = harness()
+    historyStore.history = {
+      uploads: [],
+      recipients: [
+        { email: 'mario@example.com', name: 'Mario', lastSharedAt: '2026-12-01T10:00:00.000Z' }
+      ]
+    }
+    files.list.mockResolvedValue({ data: { files: [PEOPLE_FOLDER] } })
+    await service.listFolders({ section: 'mine' })
+
+    await expect(service.contacts()).resolves.toEqual({
+      ok: true,
+      contacts: [
+        { email: 'mario@example.com', name: 'Mario' },
+        { email: 'anna@example.com', name: 'Anna Rossi' }
+      ]
+    })
+  })
+
+  it('forgets the people seen on Drive when disconnecting', async () => {
+    const { service, files } = harness()
+    files.list.mockResolvedValue({ data: { files: [PEOPLE_FOLDER] } })
+    await service.listFolders({ section: 'mine' })
+
+    await service.disconnect()
+
+    await expect(service.contacts()).resolves.toEqual({
+      ok: true,
+      contacts: []
+    })
+  })
+
+  it('leaves out the signed-in address from every source', async () => {
+    const { service, historyStore } = harness()
+    historyStore.history = {
+      uploads: [],
+      recipients: [
+        { email: OWN_EMAIL.toUpperCase(), name: 'Io', lastSharedAt: '2026-12-01T10:00:00.000Z' },
+        { email: 'x@example.com', name: null, lastSharedAt: '2026-12-01T10:00:00.000Z' }
+      ]
+    }
+
+    const result = await service.contacts()
+
+    expect(result.ok && result.contacts.map(({ email }) => email)).toEqual(['x@example.com'])
+  })
+
+  it('reads the signed-in address once and reuses it', async () => {
+    const { service, account } = harness()
+
+    await service.contacts()
+    await service.contacts()
+
+    expect(account).toHaveBeenCalledTimes(1)
+  })
+
+  it('still lists contacts when the signed-in address cannot be read', async () => {
+    const { service, account, logError } = harness()
+    account.mockRejectedValue(new Error('offline'))
+
+    await expect(service.contacts()).resolves.toMatchObject({ ok: true })
+    expect(logError).toHaveBeenCalled()
+  })
+})
+
+describe('account switch during re-authorization', () => {
+  const PEOPLE_FOLDER = {
+    id: 'Top_mine_12345',
+    name: 'Mie',
+    ownedByMe: true,
+    parents: ['rootid'],
+    permissions: [{ id: 'p1', type: 'user', role: 'writer', emailAddress: 'anna@example.com' }]
+  }
+
+  async function withKnownPeople(): Promise<Harness> {
+    const target = harness()
+    target.files.list.mockResolvedValue({ data: { files: [PEOPLE_FOLDER] } })
+    await target.service.listFolders({ section: 'mine' })
+    return target
+  }
+
+  async function contactEmails(target: Harness): Promise<string[]> {
+    const result = await target.service.contacts()
+    return result.ok ? result.contacts.map(({ email }) => email) : []
+  }
+
+  it('keeps the Drive-derived contacts when the same account authorizes again', async () => {
+    const target = await withKnownPeople()
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(false)
+
+    await target.service.pickFolder()
+
+    expect(await contactEmails(target)).toEqual(['anna@example.com'])
+  })
+
+  it('forgets the Drive-derived contacts when another account authorizes', async () => {
+    const target = await withKnownPeople()
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
+
+    await target.service.pickFolder()
+
+    expect(await contactEmails(target)).toEqual([])
+  })
+
+  it('forgets files and recent folders when another account authorizes', async () => {
+    const target = await withKnownPeople()
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
+
+    await target.service.pickFolder()
+
+    expect(target.recentStore.clear).toHaveBeenCalled()
+    await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+  })
+
+  it('keeps files and recent folders when the same account authorizes again', async () => {
+    const target = await withKnownPeople()
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(false)
+
+    await target.service.pickFolder()
+
+    expect(target.recentStore.clear).not.toHaveBeenCalled()
+    await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({ ok: true })
+  })
+
+  it('keeps trusting the folder picked while the account changes', async () => {
+    const target = harness()
+    vi.mocked(target.historyStore.useAccount).mockResolvedValue(true)
+
+    const picked = await target.service.pickFolder()
+
+    expect(picked.ok).toBe(true)
+    await expect(target.service.readSharing(PICKED_ID)).resolves.toMatchObject({ ok: true })
   })
 })

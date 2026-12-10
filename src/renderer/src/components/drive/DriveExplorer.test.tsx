@@ -88,10 +88,48 @@ describe('DriveExplorer', () => {
     expect(list).not.toContainElement(screen.getByTestId('explorer-pick'))
   })
 
+  it('puts the Drive picker on the left of the footer action in one row', () => {
+    installMockApi()
+    render(
+      <DriveExplorer
+        control={control([CONDOMINIO])}
+        footer={<button type="button">Mettilo qui</button>}
+        onPickFromDrive={vi.fn()}
+        onCreateFolder={vi.fn()}
+      />
+    )
+
+    const row = screen.getByTestId('explorer-pick').parentElement
+    expect(row).toContainElement(screen.getByRole('button', { name: 'Mettilo qui' }))
+    expect(row?.firstElementChild).toBe(screen.getByTestId('explorer-pick'))
+  })
+
   it('names the sharing column of the list', () => {
     renderExplorer(control([CONDOMINIO]))
 
     expect(screen.getByTestId('data-list-columns')).toHaveTextContent('Chi può vederlo')
+  })
+
+  it('describes who sees the open folder under its name', () => {
+    installMockApi()
+    render(
+      <DriveExplorer
+        control={control([CONDOMINIO])}
+        accessLine={{
+          segments: [
+            { text: 'la vedono anche: ', strong: false },
+            { text: 'Mario Rossi, Luca e Anna', strong: true }
+          ],
+          shared: true
+        }}
+        onPickFromDrive={vi.fn()}
+        onCreateFolder={vi.fn()}
+      />
+    )
+
+    expect(screen.getByTestId('explorer-folder-access')).toHaveTextContent(
+      'La cartella «Condominio» la vedono anche: Mario Rossi, Luca e Anna'
+    )
   })
 
   it('adds a folder from the last row of a folder the user can write to', () => {

@@ -12,6 +12,7 @@ import {
   driveCreateFolderRequestSchema,
   driveSharingChangeSchema,
   driveSharingRequestSchema,
+  driveRenameRequestSchema,
   driveTrashRequestSchema,
   driveFolderListRequestSchema,
   exportRequestSchema,
@@ -396,4 +397,38 @@ describe('driveTrashRequestSchema', () => {
       expect(driveTrashRequestSchema.safeParse(value).success).toBe(false)
     }
   )
+})
+
+describe('driveRenameRequestSchema', () => {
+  it('trims the new name', () => {
+    expect(
+      driveRenameRequestSchema.parse({ fileId: '1AbC_dEf-123456', name: ' Verbale.pdf ' })
+    ).toEqual({
+      fileId: '1AbC_dEf-123456',
+      name: 'Verbale.pdf'
+    })
+  })
+
+  it('accepts a long file name up to the file name limit', () => {
+    const name = 'a'.repeat(260)
+    expect(driveRenameRequestSchema.safeParse({ fileId: '1AbC_dEf-123456', name }).success).toBe(
+      true
+    )
+  })
+
+  it.each([
+    null,
+    {},
+    { fileId: '1AbC_dEf-123456' },
+    { fileId: '1AbC_dEf-123456', name: '' },
+    { fileId: '1AbC_dEf-123456', name: '   ' },
+    { fileId: '1AbC_dEf-123456', name: 'a/b' },
+    { fileId: '1AbC_dEf-123456', name: 'a\\b' },
+    { fileId: '1AbC_dEf-123456', name: 'a\u0000b' },
+    { fileId: '1AbC_dEf-123456', name: 'fattura‮fdp.exe' },
+    { fileId: '1AbC_dEf-123456', name: 'a'.repeat(261) },
+    { fileId: '../../etc', name: 'Nome' }
+  ])('rejects %j', (value) => {
+    expect(driveRenameRequestSchema.safeParse(value).success).toBe(false)
+  })
 })

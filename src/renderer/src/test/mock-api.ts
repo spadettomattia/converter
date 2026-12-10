@@ -17,7 +17,8 @@ export const MOCK_ACCESS: DriveItemAccess = {
   people: [],
   anyoneWithLink: false,
   canShare: true,
-  canTrash: true
+  canTrash: true,
+  canRename: true
 }
 
 export const MOCK_DRIVE_FOLDER: DriveFolder = {
@@ -131,12 +132,16 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .fn<RendererApi['getDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
     trashDriveItem: vi.fn<RendererApi['trashDriveItem']>().mockResolvedValue({ ok: true }),
+    renameDriveItem: vi.fn<RendererApi['renameDriveItem']>().mockResolvedValue({ ok: true }),
     changeDriveSharing: vi
       .fn<RendererApi['changeDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
     getDriveHistory: vi
       .fn<RendererApi['getDriveHistory']>()
       .mockResolvedValue({ ok: true, history: { uploads: [], recipients: [] } }),
+    getDriveContacts: vi
+      .fn<RendererApi['getDriveContacts']>()
+      .mockResolvedValue({ ok: true, contacts: [] }),
     getDriveCloudStatus: vi
       .fn<RendererApi['getDriveCloudStatus']>()
       .mockResolvedValue({ ok: true, statuses: [] }),

@@ -2,7 +2,10 @@ import type { ReactNode } from 'react'
 
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
-import { DriveExplorerHeader } from '@renderer/components/drive/DriveExplorerHeader'
+import {
+  DriveExplorerHeader,
+  type DriveAccessLine
+} from '@renderer/components/drive/DriveExplorerHeader'
 import {
   FileRow,
   FolderRow,
@@ -23,11 +26,13 @@ import {
 type DriveExplorerProps = {
   control: DriveExplorerControl
   actions?: ReactNode
-  accessLine?: ReactNode
+  footer?: ReactNode
+  accessLine?: DriveAccessLine
   highlightedFileId?: string | null
   onPickFromDrive: () => void
   onCreateFolder: () => void
   onShareItem?: (item: ExplorerItem) => void
+  onRenameItem?: (item: ExplorerItem) => void
   onTrashItem?: (item: ExplorerItem) => void
 }
 
@@ -39,18 +44,26 @@ function openFile(file: DriveFileItem): void {
 
 function Columns({
   onShareItem,
+  onRenameItem,
   onTrashItem
-}: Pick<DriveExplorerProps, 'onShareItem' | 'onTrashItem'>): React.JSX.Element {
+}: Pick<DriveExplorerProps, 'onShareItem' | 'onRenameItem' | 'onTrashItem'>): React.JSX.Element {
   return (
     <DataListColumns
       name="Nome"
       detail="Chi può vederlo"
-      actions={<RowActionsSpacer share={Boolean(onShareItem)} trash={Boolean(onTrashItem)} />}
+      hideDetailWhenNarrow
+      actions={
+        <RowActionsSpacer
+          share={Boolean(onShareItem)}
+          rename={Boolean(onRenameItem)}
+          trash={Boolean(onTrashItem)}
+        />
+      }
     />
   )
 }
 
-type ContentProps = Omit<DriveExplorerProps, 'actions' | 'accessLine'> & {
+type ContentProps = Omit<DriveExplorerProps, 'actions' | 'accessLine' | 'footer'> & {
   content: Extract<ExplorerContent, { status: 'root' | 'folder' }>
 }
 
@@ -95,7 +108,7 @@ function EmptyRoot({ onPickFromDrive, onCreateFolder }: ContentProps): React.JSX
 }
 
 function RootContent(props: ContentProps): React.JSX.Element {
-  const { content, control, onPickFromDrive, onCreateFolder, onShareItem, onTrashItem } = props
+  const { content, control, onCreateFolder, onShareItem, onRenameItem, onTrashItem } = props
   if (content.status !== 'root') {
     return <></>
   }
@@ -106,7 +119,7 @@ function RootContent(props: ContentProps): React.JSX.Element {
   return (
     <>
       <div data-testid="explorer-root-list" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <Columns {...{ onShareItem, onTrashItem }} />
+        <Columns {...{ onShareItem, onRenameItem, onTrashItem }} />
         <section aria-label="Il mio Drive">
           <DataListGroupTitle>Il mio Drive</DataListGroupTitle>
           <ul>
@@ -116,6 +129,7 @@ function RootContent(props: ContentProps): React.JSX.Element {
                 folder={folder}
                 onOpen={open}
                 onShare={onShareItem}
+                onRename={onRenameItem}
                 onTrash={onTrashItem}
               />
             ))}
@@ -132,6 +146,7 @@ function RootContent(props: ContentProps): React.JSX.Element {
                   folder={folder}
                   onOpen={open}
                   onShare={onShareItem}
+                  onRename={onRenameItem}
                   onTrash={onTrashItem}
                 />
               ))}
@@ -139,18 +154,42 @@ function RootContent(props: ContentProps): React.JSX.Element {
           </section>
         )}
       </div>
-      <div className="shrink-0 p-3">
-        <button
-          type="button"
-          data-testid="explorer-pick"
-          onClick={onPickFromDrive}
-          className="state-layer flex w-full cursor-pointer items-center gap-3 rounded-md border-2 border-dashed border-outline-variant p-3 text-left text-sm font-medium text-primary"
-        >
-          <Icon name="add_link" size={22} />
-          Non vedi una cartella? Aggiungila da Google Drive (serve una volta sola)
-        </button>
-      </div>
     </>
+  )
+}
+
+function PickFromDriveButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      data-testid="explorer-pick"
+      onClick={onClick}
+      className="state-layer flex min-w-0 cursor-pointer items-center gap-3 rounded-md border-2 border-dashed border-outline-variant px-4 py-3 text-left text-sm font-medium text-primary"
+    >
+      <Icon name="add_link" size={22} />
+      Non la trovi? Aggiungila da Drive
+    </button>
+  )
+}
+
+function ExplorerBottomBar({
+  content,
+  footer,
+  onPickFromDrive
+}: Pick<DriveExplorerProps, 'footer' | 'onPickFromDrive'> & {
+  content: ExplorerContent
+}): React.JSX.Element | null {
+  const rootWithFolders =
+    content.status === 'root' && (content.mine.length > 0 || content.shared.length > 0)
+  const showPicker = rootWithFolders || (Boolean(footer) && content.status === 'folder')
+  if (!showPicker && !footer) {
+    return null
+  }
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-3 p-3">
+      {showPicker ? <PickFromDriveButton onClick={onPickFromDrive} /> : <span />}
+      {footer}
+    </div>
   )
 }
 
@@ -160,6 +199,7 @@ function FolderContent({
   highlightedFileId,
   onCreateFolder,
   onShareItem,
+  onRenameItem,
   onTrashItem
 }: ContentProps): React.JSX.Element {
   if (content.status !== 'folder') {
@@ -169,7 +209,7 @@ function FolderContent({
   const canCreate = control.current?.canAddChildren === true
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <Columns {...{ onShareItem, onTrashItem }} />
+      <Columns {...{ onShareItem, onRenameItem, onTrashItem }} />
       {empty && (
         <p
           data-testid="explorer-empty-folder"
@@ -186,6 +226,7 @@ function FolderContent({
               folder={folder}
               onOpen={(next) => control.openFolder(toExplorerFolder(next))}
               onShare={onShareItem}
+              onRename={onRenameItem}
               onTrash={onTrashItem}
             />
           ))}
@@ -196,6 +237,7 @@ function FolderContent({
               highlighted={file.id === highlightedFileId}
               onOpen={openFile}
               onShare={onShareItem}
+              onRename={onRenameItem}
               onTrash={onTrashItem}
             />
           ))}
@@ -207,7 +249,7 @@ function FolderContent({
 }
 
 export function DriveExplorer(props: DriveExplorerProps): React.JSX.Element {
-  const { control, actions, accessLine } = props
+  const { control, actions, accessLine, footer } = props
   const { content } = control
 
   return (
@@ -238,6 +280,11 @@ export function DriveExplorer(props: DriveExplorerProps): React.JSX.Element {
       )}
       {content.status === 'root' && <RootContent {...props} content={content} />}
       {content.status === 'folder' && <FolderContent {...props} content={content} />}
+      <ExplorerBottomBar
+        content={content}
+        footer={footer}
+        onPickFromDrive={props.onPickFromDrive}
+      />
     </section>
   )
 }

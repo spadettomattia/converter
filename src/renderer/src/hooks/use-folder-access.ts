@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 
 import type { DriveSharing } from '@shared/ipc'
 
-import { accessSentence, describeAccess } from '@renderer/lib/folder-access'
+import { accessSentence, describeAccess, type AccessSentence } from '@renderer/lib/folder-access'
 
 export type FolderAccessState = {
-  readonly sentence: string | null
+  readonly sentence: AccessSentence | null
   readonly people: ReadonlyArray<string>
   readonly canShare: boolean
 }

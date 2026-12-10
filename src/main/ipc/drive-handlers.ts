@@ -10,8 +10,10 @@ import {
   type DriveFolderListResult,
   type DriveHistoryResult,
   type DrivePickFolderResult,
+  type DriveContactsResult,
   type DriveSharingResult,
   type DriveStatus,
+  type DriveRenameResult,
   type DriveTrashResult,
   type DriveUploadFailureReason,
   type DriveUploadResult
@@ -32,6 +34,7 @@ import {
   driveFolderListRequestSchema,
   driveSharingChangeSchema,
   driveSharingRequestSchema,
+  driveRenameRequestSchema,
   driveTrashRequestSchema
 } from './schemas'
 import {
@@ -61,8 +64,10 @@ const LIST_REJECTED: DriveFolderListResult = { ok: false, reason: 'failed' }
 const CREATE_REJECTED: DriveCreateFolderResult = { ok: false, reason: 'invalid' }
 const SHARING_REJECTED: DriveSharingResult = { ok: false, reason: 'invalid' }
 const HISTORY_REJECTED: DriveHistoryResult = { ok: false, reason: 'failed' }
+const CONTACTS_REJECTED: DriveContactsResult = { ok: false, reason: 'failed' }
 const STATUS_REJECTED: DriveCloudStatusResult = { ok: false, reason: 'failed' }
 const TRASH_REJECTED: DriveTrashResult = { ok: false, reason: 'invalid' }
+const RENAME_REJECTED: DriveRenameResult = { ok: false, reason: 'invalid' }
 
 const openFileSchema = z.object({
   fileId: z.string().regex(DRIVE_FILE_ID_PATTERN),
@@ -167,6 +172,14 @@ export function handleDriveTrash(
   return request.success ? service.trash(request.data) : Promise.resolve(TRASH_REJECTED)
 }
 
+export function handleDriveRename(
+  payload: unknown,
+  { service }: DriveHandlerDeps
+): Promise<DriveRenameResult> {
+  const request = driveRenameRequestSchema.safeParse(payload)
+  return request.success ? service.rename(request.data) : Promise.resolve(RENAME_REJECTED)
+}
+
 export function handleDriveCloudStatus(
   payload: unknown,
   { service }: DriveHandlerDeps
@@ -241,8 +254,14 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   ipcMain.handle(IPC_CHANNELS.driveTrash, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveTrash(payload, config) : TRASH_REJECTED
   )
+  ipcMain.handle(IPC_CHANNELS.driveRename, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveRename(payload, config) : RENAME_REJECTED
+  )
   ipcMain.handle(IPC_CHANNELS.driveHistory, (event) =>
     isTrusted(event) ? service.history() : HISTORY_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.driveContacts, (event) =>
+    isTrusted(event) ? service.contacts() : CONTACTS_REJECTED
   )
   ipcMain.handle(IPC_CHANNELS.driveCloudStatus, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveCloudStatus(payload, config) : STATUS_REJECTED

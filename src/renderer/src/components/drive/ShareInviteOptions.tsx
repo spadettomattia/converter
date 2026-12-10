@@ -65,7 +65,7 @@ export function ShareInviteOptions({
       </div>
       {invite.notify && <MessageField invite={invite} />}
       <Banner variant="info">
-        {inviteSentence(invite.emails, itemName, invite.role, isFolder)}
+        {inviteSentence(invite.recipients, itemName, invite.role, isFolder)}
       </Banner>
       {invite.failed.length > 0 && <Banner>{failureSentence(invite.failed)}</Banner>}
     </div>

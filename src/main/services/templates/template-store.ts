@@ -81,7 +81,10 @@ function samePage(left: TemplatePage, right: TemplatePage): boolean {
   )
 }
 
-function samePages(left: ReadonlyArray<TemplatePage>, right: ReadonlyArray<TemplatePage>): boolean {
+export function samePages(
+  left: ReadonlyArray<TemplatePage>,
+  right: ReadonlyArray<TemplatePage>
+): boolean {
   return left.length === right.length && left.every((page, index) => samePage(page, right[index]))
 }
 

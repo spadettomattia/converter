@@ -100,6 +100,15 @@ export type TemplateSaveResult =
   | { readonly ok: true; readonly template: TemplateDefinition }
   | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
 
+export type TemplatePreviewResult =
+  | {
+      readonly ok: true
+      readonly pdf: Uint8Array
+      readonly overflowFieldIds: ReadonlyArray<string>
+      readonly invalidFieldIds: ReadonlyArray<string>
+    }
+  | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
+
 export type TemplateRemoveResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
 

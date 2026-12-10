@@ -45,6 +45,7 @@ import type {
   TemplateIdRequest,
   TemplateImportResult,
   TemplateListResult,
+  TemplatePreviewResult,
   TemplateRemoveResult,
   TemplateSaveRequest,
   TemplateSaveResult
@@ -93,5 +94,6 @@ export interface RendererApi {
   getTemplate(request: TemplateIdRequest): Promise<TemplateGetResult>
   saveTemplate(request: TemplateSaveRequest): Promise<TemplateSaveResult>
   removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>
+  previewTemplate(request: TemplateSaveRequest): Promise<TemplatePreviewResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

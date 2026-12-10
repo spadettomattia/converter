@@ -170,6 +170,45 @@ describe('TemplateEditorScreen', () => {
     expect(vi.mocked(api.saveTemplate).mock.lastCall?.[0].template.name).toBe('ODS')
   })
 
+  it('shows a test print of the fields as they are now and names those that do not fit', async () => {
+    const api = installTemplate()
+    vi.mocked(api.previewTemplate).mockResolvedValue({
+      ok: true,
+      pdf: new Uint8Array([1]),
+      overflowFieldIds: ['capo'],
+      invalidFieldIds: []
+    })
+    renderScreen(TemplateEditorScreen, EDITOR_STATE)
+
+    fireEvent.click(await screen.findByTestId('template-test-print'))
+
+    expect(await screen.findByTestId('template-preview-overflow')).toHaveTextContent(
+      'Capo servizio'
+    )
+    expect(await screen.findByTestId('template-preview-page-0')).toBeVisible()
+    expect(api.previewTemplate).toHaveBeenCalledWith({ template: TEMPLATE })
+  })
+
+  it('says when the test print cannot be made', async () => {
+    const api = installTemplate()
+    vi.mocked(api.previewTemplate).mockResolvedValue({ ok: false, reason: 'failed' })
+    renderScreen(TemplateEditorScreen, EDITOR_STATE)
+
+    fireEvent.click(await screen.findByTestId('template-test-print'))
+
+    expect(await screen.findByTestId('template-preview-error')).toBeVisible()
+  })
+
+  it('does not offer a test print while a name is missing', async () => {
+    installTemplate()
+    renderScreen(TemplateEditorScreen, EDITOR_STATE)
+    fireEvent.click(await screen.findByTestId('segment-template'))
+
+    fireEvent.change(screen.getByTestId('template-name'), { target: { value: '' } })
+
+    expect(screen.getByTestId('template-test-print')).toBeDisabled()
+  })
+
   it('makes the template the default one from its settings', async () => {
     installTemplate()
     const { getState } = renderScreen(TemplateEditorScreen, EDITOR_STATE)

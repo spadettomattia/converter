@@ -47,6 +47,7 @@ const api: RendererApi = {
   getTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesGet, request),
   saveTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesSave, request),
   removeTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesRemove, request),
+  previewTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesPreview, request),
   onUpdateReady: (listener) => {
     const handler = (_event: unknown, payload: unknown): void => {
       const info = parseUpdateReadyInfo(payload)

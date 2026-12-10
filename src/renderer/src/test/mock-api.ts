@@ -163,6 +163,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .fn<RendererApi['saveTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'missing' }),
     removeTemplate: vi.fn<RendererApi['removeTemplate']>().mockResolvedValue({ ok: true }),
+    previewTemplate: vi
+      .fn<RendererApi['previewTemplate']>()
+      .mockResolvedValue({ ok: false, reason: 'missing' }),
     onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined),
     getMailboxStatus: vi
       .fn<RendererApi['getMailboxStatus']>()

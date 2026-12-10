@@ -5,6 +5,7 @@ import type {
   TemplateGetResult,
   TemplateImportResult,
   TemplateListResult,
+  TemplatePreviewResult,
   TemplateRemoveResult,
   TemplateSaveResult
 } from '../../shared/template'
@@ -16,6 +17,7 @@ export type TemplateHandlersConfig = TrustedSenderConfig & {
   readonly store: TemplateStore
   readonly pickPdf: (event: IpcMainInvokeEvent) => Promise<string | null>
   readonly importFromPath: (path: string) => Promise<TemplateImportResult>
+  readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
   readonly logError: (error: unknown) => void
 }
 
@@ -57,6 +59,14 @@ export function handleTemplateSave(
   return request.success ? store.save(request.data.template) : Promise.resolve(INVALID)
 }
 
+export function handleTemplatePreview(
+  config: TemplateHandlersConfig,
+  payload: unknown
+): Promise<TemplatePreviewResult> {
+  const request = templateSaveRequestSchema.safeParse(payload)
+  return request.success ? config.preview(request.data.template) : Promise.resolve(INVALID)
+}
+
 export function handleTemplateRemove(
   store: TemplateStore,
   payload: unknown
@@ -83,5 +93,8 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesPreview, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplatePreview(config, payload) : INVALID
   )
 }

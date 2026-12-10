@@ -42,9 +42,11 @@ import {
   MAX_MAIL_ACCOUNT_FILE_BYTES
 } from './services/mailbox/mail-account-store'
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
+import { fillTemplatePdf } from './services/templates/fill-pdf'
+import { previewTemplate } from './services/templates/template-preview'
 import { importTemplateFromPath } from './services/templates/template-service'
 import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
-import type { TemplateImportResult } from '../shared/template'
+import type { TemplateImportResult, TemplatePreviewResult } from '../shared/template'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
@@ -220,6 +222,18 @@ export function createTemplateImporter(
     logError: logError('Template import failed')
   }
   return (path) => importTemplateFromPath(deps, path)
+}
+
+export function createTemplatePreviewer(
+  store: TemplateStore
+): (template: unknown) => Promise<TemplatePreviewResult> {
+  const deps = {
+    getTemplate: (id: string) => store.get(id),
+    fill: fillTemplatePdf,
+    now: () => new Date(),
+    logError: logError('Template preview failed')
+  }
+  return (template) => previewTemplate(deps, template)
 }
 
 export async function pickTemplatePdf(event: IpcMainInvokeEvent): Promise<string | null> {

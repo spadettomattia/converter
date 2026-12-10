@@ -5,9 +5,12 @@ import type { TemplateDefinition } from '@shared/template'
 import { StepHeader } from '@renderer/components/StepHeader'
 import { FieldProperties } from '@renderer/components/templates/FieldProperties'
 import { TemplatePages } from '@renderer/components/templates/TemplatePages'
+import { TemplatePreviewDialog } from '@renderer/components/templates/TemplatePreviewDialog'
 import { TemplateSettings } from '@renderer/components/templates/TemplateSettings'
 import { ToolRail } from '@renderer/components/templates/ToolRail'
 import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
+import { Icon } from '@renderer/components/ui/icon'
 import { SegmentedButton } from '@renderer/components/ui/segmented-button'
 import { useTemplateAutosave } from '@renderer/hooks/use-template-autosave'
 import { GENERIC_ERROR_MESSAGE } from '@renderer/lib/failure-messages'
@@ -118,6 +121,7 @@ function TemplateEditor({
 }: TemplateEditorProps): React.JSX.Element {
   const [state, dispatch] = useReducer(editorReducer, initial, createEditorState)
   const [panel, setPanel] = useState<'field' | 'template'>('field')
+  const [previewing, setPreviewing] = useState(false)
   const { pdf, failed: pdfFailed } = usePdfDocument(pdfData)
   const problems = templateProblems(state.template)
   const invalid = hasProblems(problems)
@@ -207,9 +211,22 @@ function TemplateEditor({
                 cambiare un campo, cliccalo con «Sposta».
               </p>
             )}
+            <Button
+              variant="outlined"
+              className="mt-auto shrink-0"
+              data-testid="template-test-print"
+              disabled={invalid}
+              onClick={() => setPreviewing(true)}
+            >
+              <Icon name="visibility" size={20} />
+              Prova di stampa
+            </Button>
           </aside>
         </div>
       </main>
+      {previewing && (
+        <TemplatePreviewDialog template={state.template} onClose={() => setPreviewing(false)} />
+      )}
     </>
   )
 }

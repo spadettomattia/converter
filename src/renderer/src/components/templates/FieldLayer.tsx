@@ -213,6 +213,15 @@ export function FieldLayer({
             style={box(shown, scale)}
             onPointerDown={(event) => startOnField(event, field)}
           >
+            {field.type === 'multiline' &&
+              Array.from({ length: (field.lines ?? 1) - 1 }, (_, index) => (
+                <span
+                  key={index}
+                  data-testid={`template-field-${field.id}-line`}
+                  className="pointer-events-none absolute inset-x-0 border-b border-dashed border-primary/60"
+                  style={{ top: `${((index + 1) * 100) / (field.lines ?? 1)}%` }}
+                />
+              ))}
             <span className="pointer-events-none absolute bottom-full -left-[1.5px] mb-0.5 rounded-t-[4px] rounded-br-[4px] bg-primary px-1.5 py-px text-[10px] font-semibold whitespace-nowrap text-on-primary">
               {field.label}
             </span>

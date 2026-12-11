@@ -25,7 +25,16 @@ import { Icon } from '@renderer/components/ui/icon'
 import { SegmentedButton } from '@renderer/components/ui/segmented-button'
 import { Switch } from '@renderer/components/ui/switch'
 import { TextField } from '@renderer/components/ui/text-field'
-import { type EditorAction, FIELD_KINDS, type FieldChanges } from '@renderer/lib/template-editor'
+import {
+  type EditorAction,
+  FIELD_KINDS,
+  type FieldChanges,
+  lineSpacingOf,
+  MAX_LINE_SPACING,
+  MIN_LINE_SPACING,
+  withLines,
+  withLineSpacing
+} from '@renderer/lib/template-editor'
 
 const PREFILL_LABELS: Readonly<Record<TemplatePrefillKind | 'none' | 'fixed', string>> = {
   none: 'Niente, lo scrivo io',
@@ -100,26 +109,42 @@ export function FieldProperties({ field, dispatch }: FieldPropertiesProps): Reac
         supportingText={field.label.trim() === '' ? 'Dai un nome al campo per salvarlo' : undefined}
         onChange={(event) => change({ label: event.target.value })}
       />
-      <div className={field.type === 'multiline' ? 'grid grid-cols-2 gap-3' : 'grid gap-3'}>
-        <PanelSelect
-          label="Tipo"
-          value={field.type}
-          options={TYPE_OPTIONS}
-          testId="field-type"
-          onValueChange={(type) => change({ type: type as TemplateFieldType })}
-        />
-        {field.type === 'multiline' && (
-          <NumberField
-            key={`lines-${field.id}`}
-            label="Righe"
-            value={field.lines ?? 1}
-            min={1}
-            max={MAX_TEMPLATE_FIELD_LINES}
-            testId="field-lines"
-            onCommit={(lines) => change({ lines: Math.round(lines) })}
-          />
-        )}
-      </div>
+      <PanelSelect
+        label="Tipo"
+        value={field.type}
+        options={TYPE_OPTIONS}
+        testId="field-type"
+        onValueChange={(type) => change({ type: type as TemplateFieldType })}
+      />
+      {field.type === 'multiline' && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <NumberField
+              key={`lines-${field.id}`}
+              label="Righe"
+              value={field.lines ?? 1}
+              min={1}
+              max={MAX_TEMPLATE_FIELD_LINES}
+              testId="field-lines"
+              onCommit={(lines) => change(withLines(field, Math.round(lines)))}
+            />
+            <NumberField
+              key={`spacing-${field.id}-${field.rect.height}`}
+              label="Interlinea (pt)"
+              value={lineSpacingOf(field)}
+              min={MIN_LINE_SPACING}
+              max={MAX_LINE_SPACING}
+              step={0.5}
+              testId="field-line-spacing"
+              onCommit={(spacing) => change(withLineSpacing(field, spacing))}
+            />
+          </div>
+          <p className="-mt-2 px-1 text-xs text-on-surface-variant">
+            Le righe tratteggiate sul riquadro mostrano dove va il testo: falle coincidere con le
+            righe del modulo.
+          </p>
+        </>
+      )}
       {field.type === 'date' && (
         <PanelSelect
           label="Cosa scrivere della data"

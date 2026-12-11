@@ -6,6 +6,7 @@ import type {
   TemplateRect
 } from '@shared/template'
 import { MAX_TEMPLATE_FIELD_LINES, MAX_TEMPLATE_FIELDS } from '@shared/limits'
+import { formatNumber } from '@shared/numbering'
 
 export type EditorTool = 'move' | TemplateFieldType
 
@@ -130,13 +131,35 @@ export function fileNameExample(
   year: number
 ): string {
   const labels = new Map(template.fields.map((field) => [field.id, field.label]))
+  const numbering = template.numbering
+  if (numbering) {
+    labels.set(numbering.fieldId, formatNumber(numbering.pattern, EXAMPLE_NUMBER, year))
+  }
   const name = pattern
     .replace(/\{n(?::(\d))?\}/g, (_, digits?: string) =>
       String(EXAMPLE_NUMBER).padStart(Number(digits ?? 0), '0')
     )
     .replace(/\{yyyy\}/g, String(year))
     .replace(/\{campo:([A-Za-z0-9-]+)\}/g, (_, id: string) => labels.get(id) ?? '')
+    .replace(/[\\/]/g, '-')
   return `${name.trim()}.pdf`
+}
+
+export const MIN_LINE_SPACING = 4
+export const MAX_LINE_SPACING = 72
+const SPACING_PRECISION = 10
+
+export function lineSpacingOf(field: TemplateField): number {
+  const spacing = field.rect.height / (field.lines ?? 1)
+  return Math.round(spacing * SPACING_PRECISION) / SPACING_PRECISION
+}
+
+export function withLines(field: TemplateField, lines: number): FieldChanges {
+  return { lines, rect: { ...field.rect, height: lines * lineSpacingOf(field) } }
+}
+
+export function withLineSpacing(field: TemplateField, spacing: number): FieldChanges {
+  return { rect: { ...field.rect, height: (field.lines ?? 1) * spacing } }
 }
 
 export function linesFor(height: number, fontSize: number): number {

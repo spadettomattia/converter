@@ -1,6 +1,9 @@
 import type { TemplateDefinition, TemplateField } from '@shared/template'
 
 import {
+  lineSpacingOf,
+  withLines,
+  withLineSpacing,
   clampRect,
   createEditorState,
   editorReducer,
@@ -315,6 +318,16 @@ describe('fileNameExample', () => {
       fileNameExample('ODS {n:3}-{yyyy} {campo:testo-1} {campo:sparito} {n}', state.template, 2026)
     ).toBe('ODS 007-2026 Testo 1  7.pdf')
   })
+
+  it('writes the numbering field as a number and turns slashes into dashes', () => {
+    const state = withField(createEditorState(TEMPLATE))
+    const template = {
+      ...state.template,
+      numbering: { fieldId: 'testo-1', pattern: '{n:3}/{yyyy}', resetYearly: true }
+    }
+
+    expect(fileNameExample('ODS {campo:testo-1}', template, 2026)).toBe('ODS 007-2026.pdf')
+  })
 })
 
 describe('pasted control characters', () => {
@@ -335,5 +348,32 @@ describe('pasted control characters', () => {
     expect(only(pasted).label).toBe('Capo servizio')
     expect(pasted.template.name).toBe('Ordine  di Servizio')
     expect(pasted.template.fileNamePattern).toBe('ODS {n}')
+  })
+})
+
+describe('line spacing', () => {
+  const field = {
+    id: 'personale',
+    label: 'Personale',
+    type: 'multiline' as const,
+    page: 0,
+    rect: { x: 50, y: 100, width: 400, height: 54 },
+    fontSize: 12,
+    minFontSize: 7,
+    align: 'left' as const,
+    lines: 3,
+    required: false
+  }
+
+  it('reads the distance between lines from the box', () => {
+    expect(lineSpacingOf(field)).toBe(18)
+  })
+
+  it('resizes the box to the new spacing', () => {
+    expect(withLineSpacing(field, 21.5)).toEqual({ rect: { ...field.rect, height: 64.5 } })
+  })
+
+  it('keeps the spacing when lines are added', () => {
+    expect(withLines(field, 4)).toEqual({ lines: 4, rect: { ...field.rect, height: 72 } })
   })
 })

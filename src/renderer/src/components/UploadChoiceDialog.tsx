@@ -5,9 +5,10 @@ import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
 import { RadioGroup, RadioGroupItem } from '@renderer/components/ui/radio-group'
+import { useTemplates } from '@renderer/hooks/use-templates'
 import type { AppAction, OutputFormat, ReadyFile } from '@renderer/state/app-state'
 
-type UploadChoice = 'folder' | 'edit'
+type UploadChoice = 'folder' | 'edit' | 'fill'
 
 type UploadChoiceDialogProps = {
   file: ReadyFile
@@ -63,7 +64,10 @@ export function UploadChoiceDialog({
   dispatch,
   onClose
 }: UploadChoiceDialogProps): React.JSX.Element {
-  const [choice, setChoice] = useState<UploadChoice>('edit')
+  const [picked, setPicked] = useState<UploadChoice | null>(null)
+  const { templates } = useTemplates()
+  const canFill = (templates?.length ?? 0) > 0
+  const choice = picked ?? (canFill ? 'fill' : 'edit')
   const subject = file.document.subject || file.name
 
   function proceed(): void {
@@ -93,16 +97,26 @@ export function UploadChoiceDialog({
         <RadioGroup
           aria-label="Come vuoi metterla su Drive?"
           value={choice}
-          onValueChange={(next) => setChoice(next as UploadChoice)}
+          onValueChange={(next) => setPicked(next as UploadChoice)}
           className="gap-3"
         >
+          {canFill && (
+            <ChoiceCard
+              value="fill"
+              icon="assignment"
+              iconClassName="bg-secondary-container text-on-secondary-container"
+              title="Compilo un modulo"
+              text="Riempio un modello PDF con i dati dell'email, poi scegli la cartella."
+              recommended
+            />
+          )}
           <ChoiceCard
             value="edit"
             icon="edit_document"
             iconClassName="bg-tertiary-container text-on-tertiary-container"
             title="Prima modifico il testo"
             text="Togli o correggi parti dell'email, poi scegli la cartella."
-            recommended
+            recommended={!canFill}
           />
           <ChoiceCard
             value="folder"

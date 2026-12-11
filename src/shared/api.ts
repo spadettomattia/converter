@@ -41,6 +41,7 @@ import type {
   MailboxStatus
 } from './mailbox'
 import type {
+  TemplateFillRequest,
   TemplateGetResult,
   TemplateIdRequest,
   TemplateImportResult,
@@ -96,5 +97,6 @@ export interface RendererApi {
   removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>
   previewTemplate(request: TemplateSaveRequest): Promise<TemplatePreviewResult>
   duplicateTemplate(request: TemplateIdRequest): Promise<TemplateSaveResult>
+  fillTemplate(request: TemplateFillRequest): Promise<TemplatePreviewResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

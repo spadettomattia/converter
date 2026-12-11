@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 
 import { IPC_CHANNELS } from '../../shared/ipc'
 import type {
+  TemplateFillRequest,
   TemplateGetResult,
   TemplateImportResult,
   TemplateListResult,
@@ -10,7 +11,11 @@ import type {
   TemplateSaveResult
 } from '../../shared/template'
 import type { TemplateStore } from '../services/templates/template-store'
-import { templateIdRequestSchema, templateSaveRequestSchema } from './schemas'
+import {
+  templateFillRequestSchema,
+  templateIdRequestSchema,
+  templateSaveRequestSchema
+} from './schemas'
 import { createTrustedSenderCheck, type TrustedSenderConfig } from './trusted-sender'
 
 export type TemplateHandlersConfig = TrustedSenderConfig & {
@@ -18,6 +23,7 @@ export type TemplateHandlersConfig = TrustedSenderConfig & {
   readonly pickPdf: (event: IpcMainInvokeEvent) => Promise<string | null>
   readonly importFromPath: (path: string) => Promise<TemplateImportResult>
   readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
+  readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
   readonly logError: (error: unknown) => void
 }
 
@@ -67,6 +73,14 @@ export function handleTemplatePreview(
   return request.success ? config.preview(request.data.template) : Promise.resolve(INVALID)
 }
 
+export function handleTemplateFill(
+  config: TemplateHandlersConfig,
+  payload: unknown
+): Promise<TemplatePreviewResult> {
+  const request = templateFillRequestSchema.safeParse(payload)
+  return request.success ? config.fill(request.data) : Promise.resolve(INVALID)
+}
+
 export function handleTemplateDuplicate(
   store: TemplateStore,
   payload: unknown
@@ -101,6 +115,9 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesFill, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateFill(config, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesDuplicate, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateDuplicate(store, payload) : INVALID

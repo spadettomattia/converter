@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TemplateDefinition, TemplateField, TemplateGetResult } from '../../../shared/template'
 import { readPdfPages } from './__fixtures__/read-pdf'
 import { fillTemplatePdf } from './fill-pdf'
-import { previewTemplate, sampleValues, type TemplatePreviewDeps } from './template-preview'
+import {
+  fillStoredTemplate,
+  previewTemplate,
+  sampleValues,
+  type TemplatePreviewDeps
+} from './template-preview'
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const A4 = { width: 595, height: 842, originX: 0, originY: 0, rotation: 0 } as const
@@ -140,5 +145,38 @@ describe('previewTemplate', () => {
 
     expect(result).toEqual({ ok: false, reason: 'failed' })
     expect(preview.logError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('fillStoredTemplate', () => {
+  it('fills the saved template with the values written for an email', async () => {
+    const stored = definition([field({ id: 'capo', label: 'Capo servizio' })])
+
+    const result = await fillStoredTemplate(
+      deps({ ok: true, template: stored, pdf: await blankPdf() }),
+      { id: ID, values: { capo: 'Rossi Marco', sparito: 'x' } }
+    )
+
+    expect(result).toMatchObject({ ok: true, overflowFieldIds: [], invalidFieldIds: [] })
+    const [page] = await readPdfPages(result.ok ? result.pdf : new Uint8Array())
+    expect(page.texts.map((text) => text.text)).toEqual(['Rossi Marco'])
+  })
+
+  it('reports a template that is no longer on disk', async () => {
+    const result = await fillStoredTemplate(deps({ ok: false, reason: 'missing' }), {
+      id: ID,
+      values: {}
+    })
+
+    expect(result).toEqual({ ok: false, reason: 'missing' })
+  })
+
+  it('logs and reports a PDF that cannot be filled', async () => {
+    const fill = deps({ ok: true, template: definition([]), pdf: new Uint8Array([1, 2, 3]) })
+
+    const result = await fillStoredTemplate(fill, { id: ID, values: {} })
+
+    expect(result).toEqual({ ok: false, reason: 'failed' })
+    expect(fill.logError).toHaveBeenCalledTimes(1)
   })
 })

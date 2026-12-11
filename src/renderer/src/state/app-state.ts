@@ -3,11 +3,12 @@ import type { JSONContent } from '@tiptap/core'
 import type { EmailDocument } from '@shared/email'
 import type { DriveAttachmentsOutcome, EmlFailureReason, EmlParseResult } from '@shared/ipc'
 import type { OutputFormat } from '@shared/output-format'
+import type { TemplateValue, TemplateValues } from '@shared/template'
 
 import { DEFAULT_PREFERENCES, type Preferences } from '@renderer/lib/preferences'
 
 export type ViewId = 'home' | 'email' | 'drive' | 'templates'
-export type EmailStepId = 'choose' | 'edit' | 'folder' | 'done'
+export type EmailStepId = 'choose' | 'edit' | 'fill' | 'folder' | 'done'
 export type { OutputFormat, Preferences }
 
 export type ChosenFolder = { readonly id: string; readonly name: string }
@@ -46,6 +47,13 @@ export type ImportedFile =
 
 export type ReadyFile = Extract<ImportedFile, { status: 'ready' }>
 
+export type FillDraft = {
+  readonly templateId: string
+  readonly values: TemplateValues
+}
+
+export type OpenStep = 'edit' | 'fill' | 'folder'
+
 export type AppState = {
   readonly view: ViewId
   readonly emailStep: EmailStepId
@@ -53,6 +61,7 @@ export type AppState = {
   readonly selectedKey: string | null
   readonly preferences: Preferences
   readonly drafts: Readonly<Record<string, JSONContent>>
+  readonly fills: Readonly<Record<string, FillDraft>>
   readonly uploaded: DriveUploadDone | null
   readonly driveStart: ChosenFolder | null
   readonly openTemplateId: string | null
@@ -64,10 +73,22 @@ export type AppAction =
   | { readonly type: 'files-added'; readonly files: ReadonlyArray<ImportedFile> }
   | { readonly type: 'file-resolved'; readonly file: ImportedFile }
   | { readonly type: 'file-removed'; readonly key: string }
-  | { readonly type: 'file-opened'; readonly key: string; readonly next: 'edit' | 'folder' }
+  | { readonly type: 'file-opened'; readonly key: string; readonly next: OpenStep }
   | { readonly type: 'listed-file-stored'; readonly file: ReadyFile }
   | { readonly type: 'preferences-set'; readonly preferences: Partial<Preferences> }
   | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
+  | {
+      readonly type: 'fill-started'
+      readonly key: string
+      readonly templateId: string
+      readonly values: TemplateValues
+    }
+  | {
+      readonly type: 'fill-value-changed'
+      readonly key: string
+      readonly fieldId: string
+      readonly value: TemplateValue
+    }
   | { readonly type: 'upload-succeeded'; readonly result: DriveUploadDone }
   | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
   | { readonly type: 'template-opened'; readonly id: string }
@@ -80,6 +101,7 @@ export const initialState: AppState = {
   selectedKey: null,
   preferences: DEFAULT_PREFERENCES,
   drafts: {},
+  fills: {},
   uploaded: null,
   driveStart: null,
   openTemplateId: null
@@ -101,7 +123,7 @@ export function toImportedFile(key: string, result: EmlParseResult): ImportedFil
     : { ...base, status: 'error', reason: result.reason }
 }
 
-function openFile(state: AppState, key: string, next: 'edit' | 'folder'): AppState {
+function openFile(state: AppState, key: string, next: OpenStep): AppState {
   const target = state.files.find((file) => file.key === key)
   return target && isReady(target)
     ? { ...state, view: 'email', emailStep: next, selectedKey: key, uploaded: null }
@@ -125,7 +147,24 @@ function removeFile(state: AppState, key: string): AppState {
     selectedKey: state.selectedKey === key ? null : state.selectedKey,
     drafts: Object.fromEntries(
       Object.entries(state.drafts).filter(([draftKey]) => draftKey !== key)
-    )
+    ),
+    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
+  }
+}
+
+function changeFillValue(
+  state: AppState,
+  key: string,
+  fieldId: string,
+  value: TemplateValue
+): AppState {
+  const fill = state.fills[key]
+  if (!fill) {
+    return state
+  }
+  return {
+    ...state,
+    fills: { ...state.fills, [key]: { ...fill, values: { ...fill.values, [fieldId]: value } } }
   }
 }
 
@@ -174,6 +213,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, preferences: { ...state.preferences, ...action.preferences } }
     case 'draft-changed':
       return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
+    case 'fill-started':
+      return {
+        ...state,
+        fills: {
+          ...state.fills,
+          [action.key]: { templateId: action.templateId, values: action.values }
+        }
+      }
+    case 'fill-value-changed':
+      return changeFillValue(state, action.key, action.fieldId, action.value)
     case 'upload-succeeded':
       return state.emailStep === 'folder' || state.emailStep === 'done'
         ? { ...state, emailStep: 'done', uploaded: action.result }

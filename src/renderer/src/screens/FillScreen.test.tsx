@@ -1,0 +1,233 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+
+import type { RendererApi } from '@shared/api'
+import type { TemplateDefinition, TemplateField, TemplateSummary } from '@shared/template'
+
+import { installMockApi } from '@renderer/test/mock-api'
+import { renderScreen, stateFor } from '@renderer/test/screen-harness'
+
+import { FillScreen } from './FillScreen'
+
+vi.mock('@renderer/lib/pdf-render', () => ({
+  loadPdf: vi.fn(() => ({
+    document: Promise.resolve({
+      getPage: vi.fn().mockResolvedValue({
+        getViewport: () => ({ width: 595, height: 842 }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() })
+      })
+    }),
+    destroy: vi.fn()
+  }))
+}))
+
+const ODS_ID = '11111111-1111-4111-8111-111111111111'
+const VERBALE_ID = '22222222-2222-4222-8222-222222222222'
+
+function field(overrides: Partial<TemplateField> & Pick<TemplateField, 'id'>): TemplateField {
+  return {
+    label: overrides.id,
+    type: 'text',
+    page: 0,
+    rect: { x: 0, y: 0, width: 100, height: 20 },
+    fontSize: 11,
+    minFontSize: 7,
+    align: 'left',
+    required: false,
+    ...overrides
+  }
+}
+
+const ODS: TemplateDefinition = {
+  schemaVersion: 1,
+  id: ODS_ID,
+  name: 'Ordine di Servizio',
+  pages: [{ width: 595, height: 842, originX: 0, originY: 0, rotation: 0 }],
+  fields: [
+    field({ id: 'oggetto', label: 'Oggetto', prefill: { kind: 'email-subject' } }),
+    field({ id: 'capo', label: 'Capo servizio', required: true }),
+    field({ id: 'zona', label: 'Zona controllo', type: 'multiline', lines: 9 }),
+    field({ id: 'auto', label: 'Automezzo', type: 'checkbox' })
+  ],
+  fileNamePattern: 'ODS',
+  createdAt: '2026-12-10T10:00:00.000Z',
+  updatedAt: '2026-12-10T10:00:00.000Z'
+}
+
+const VERBALE: TemplateDefinition = {
+  ...ODS,
+  id: VERBALE_ID,
+  name: 'Verbale',
+  fields: [field({ id: 'luogo', label: 'Luogo' })]
+}
+
+const summaryOf = (template: TemplateDefinition): TemplateSummary => ({
+  id: template.id,
+  name: template.name,
+  pageCount: 1,
+  fieldCount: template.fields.length,
+  updatedAt: template.updatedAt
+})
+
+function installTemplates(
+  templates: ReadonlyArray<TemplateDefinition> = [ODS]
+): ReturnType<typeof installMockApi> {
+  return installMockApi({
+    listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: templates.map(summaryOf) }),
+    getTemplate: vi.fn<RendererApi['getTemplate']>(({ id }) => {
+      const template = templates.find((candidate) => candidate.id === id)
+      return Promise.resolve(
+        template
+          ? { ok: true, template, pdf: new Uint8Array([1]) }
+          : { ok: false, reason: 'missing' }
+      )
+    }),
+    fillTemplate: vi.fn().mockResolvedValue({
+      ok: true,
+      pdf: new Uint8Array([1]),
+      overflowFieldIds: [],
+      invalidFieldIds: []
+    })
+  })
+}
+
+function fillState(defaultTemplateId: string | null = ODS_ID): ReturnType<typeof stateFor> {
+  const state = stateFor(
+    { emailStep: 'fill' },
+    {
+      subject: 'Rifiuti in Via dei Prati',
+      html: '<p>In Via dei Prati ci sono dei materassi.</p>',
+      text: 'In Via dei Prati ci sono dei materassi.'
+    }
+  )
+  return { ...state, preferences: { ...state.preferences, defaultTemplateId } }
+}
+
+describe('FillScreen', () => {
+  it('opens the default template already filled from the email', async () => {
+    installTemplates()
+    const { getState } = renderScreen(FillScreen, fillState())
+
+    expect(await screen.findByTestId('fill-field-oggetto')).toHaveValue('Rifiuti in Via dei Prati')
+    expect(screen.getByTestId('fill-template-card')).toHaveTextContent('Ordine di Servizio')
+    expect(getState().fills.k1).toEqual({
+      templateId: ODS_ID,
+      values: { oggetto: 'Rifiuti in Via dei Prati' }
+    })
+  })
+
+  it('keeps what is written and shows it in the preview', async () => {
+    const api = installTemplates()
+    const { getState } = renderScreen(FillScreen, fillState())
+
+    fireEvent.change(await screen.findByTestId('fill-field-capo'), {
+      target: { value: 'Rossi Marco' }
+    })
+    fireEvent.click(screen.getByTestId('fill-field-auto'))
+
+    expect(getState().fills.k1.values).toMatchObject({ capo: 'Rossi Marco', auto: true })
+    await waitFor(() =>
+      expect(api.fillTemplate).toHaveBeenLastCalledWith({
+        id: ODS_ID,
+        values: { oggetto: 'Rifiuti in Via dei Prati', capo: 'Rossi Marco', auto: true }
+      })
+    )
+    expect(await screen.findByTestId('fill-preview-page-0')).toBeVisible()
+  })
+
+  it('warns under a field whose text does not fit in the form', async () => {
+    const api = installTemplates()
+    vi.mocked(api.fillTemplate).mockResolvedValue({
+      ok: true,
+      pdf: new Uint8Array([1]),
+      overflowFieldIds: ['oggetto'],
+      invalidFieldIds: []
+    })
+
+    renderScreen(FillScreen, fillState())
+
+    await waitFor(() =>
+      expect(screen.getByTestId('fill-field-oggetto')).toHaveAccessibleDescription(
+        /Non ci sta tutto/
+      )
+    )
+  })
+
+  it('asks for the required fields before choosing the folder', async () => {
+    installTemplates()
+    const { getState } = renderScreen(FillScreen, fillState())
+    await screen.findByTestId('fill-field-capo')
+
+    fireEvent.click(screen.getByTestId('fill-next'))
+
+    expect(screen.getByTestId('fill-missing')).toHaveTextContent('Capo servizio')
+    expect(screen.getByTestId('fill-field-capo')).toHaveFocus()
+    expect(getState().emailStep).toBe('fill')
+
+    fireEvent.change(screen.getByTestId('fill-field-capo'), { target: { value: 'Rossi' } })
+    fireEvent.click(screen.getByTestId('fill-next'))
+
+    expect(getState().emailStep).toBe('folder')
+  })
+
+  it('adds the text selected in the email to a field', async () => {
+    installTemplates()
+    const { getState } = renderScreen(FillScreen, fillState())
+    await screen.findByTestId('fill-field-zona')
+    const body = await screen.findByTestId('fill-email-body')
+    await waitFor(() => expect(body).toHaveTextContent('materassi'))
+
+    const textNode = within(body).getByText(/materassi/).firstChild as Text
+    const range = document.createRange()
+    range.setStart(textNode, 3)
+    range.setEnd(textNode, 20)
+    act(() => {
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(range)
+    })
+    fireEvent.mouseUp(body)
+    fireEvent.click(await screen.findByTestId('fill-insert-zona'))
+
+    expect(getState().fills.k1.values.zona).toBe('Via dei Prati ci')
+  })
+
+  it('closes the insert menu when the selection goes away', async () => {
+    installTemplates()
+    renderScreen(FillScreen, fillState())
+    await screen.findByTestId('fill-field-zona')
+    const body = await screen.findByTestId('fill-email-body')
+    await waitFor(() => expect(body).toHaveTextContent('materassi'))
+    const range = document.createRange()
+    range.selectNodeContents(within(body).getByText(/materassi/))
+    act(() => {
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(range)
+    })
+    fireEvent.mouseUp(body)
+    expect(await screen.findByTestId('fill-insert-menu')).toBeVisible()
+
+    act(() => {
+      window.getSelection()?.removeAllRanges()
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+
+    expect(screen.queryByTestId('fill-insert-menu')).not.toBeInTheDocument()
+  })
+
+  it('lets the user pick a template when there is no default', async () => {
+    installTemplates([ODS, VERBALE])
+    const { getState } = renderScreen(FillScreen, fillState(null))
+
+    fireEvent.click(await screen.findByTestId(`fill-choose-${VERBALE_ID}`))
+
+    expect(await screen.findByTestId('fill-field-luogo')).toBeVisible()
+    expect(getState().fills.k1.templateId).toBe(VERBALE_ID)
+  })
+
+  it('says when there is no template to fill', async () => {
+    installMockApi()
+
+    renderScreen(FillScreen, fillState(null))
+
+    expect(await screen.findByTestId('fill-no-templates')).toBeVisible()
+  })
+})

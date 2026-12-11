@@ -9,6 +9,7 @@ import { ChooseScreen } from '@renderer/screens/ChooseScreen'
 import { DoneScreen } from '@renderer/screens/DoneScreen'
 import { DriveScreen } from '@renderer/screens/DriveScreen'
 import { EditScreen } from '@renderer/screens/EditScreen'
+import { FillScreen } from '@renderer/screens/FillScreen'
 import { FolderScreen } from '@renderer/screens/FolderScreen'
 import { HomeScreen } from '@renderer/screens/HomeScreen'
 import { TemplateEditorScreen } from '@renderer/screens/TemplateEditorScreen'
@@ -36,6 +37,8 @@ function EmailSection({ state, dispatch }: ScreenProps): React.JSX.Element {
       return <ChooseScreen state={state} dispatch={dispatch} />
     case 'edit':
       return <EditScreen state={state} dispatch={dispatch} />
+    case 'fill':
+      return <FillScreen state={state} dispatch={dispatch} />
     case 'folder':
       return <FolderScreen state={state} dispatch={dispatch} />
     case 'done':

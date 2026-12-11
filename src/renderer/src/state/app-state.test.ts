@@ -70,10 +70,53 @@ describe('appReducer', () => {
       selectedKey: null,
       preferences: { format: 'pdf', includeAttachments: true, defaultTemplateId: null },
       drafts: {},
+      fills: {},
       uploaded: null,
       driveStart: null,
       openTemplateId: null
     })
+  })
+
+  it('opens a ready file on the fill step', () => {
+    const state = stateWith({ view: 'email', files: [ready] })
+
+    expect(appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })).toMatchObject({
+      emailStep: 'fill',
+      selectedKey: 'b'
+    })
+  })
+
+  it('keeps the form values of each email and starts over with another template', () => {
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: { capo: 'Rossi' }
+    })
+    const changed = appReducer(started, {
+      type: 'fill-value-changed',
+      key: 'b',
+      fieldId: 'auto',
+      value: true
+    })
+    const other = appReducer(changed, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'verbale',
+      values: {}
+    })
+
+    expect(changed.fills).toEqual({
+      b: { templateId: 'ods', values: { capo: 'Rossi', auto: true } }
+    })
+    expect(started.fills.b.values).toEqual({ capo: 'Rossi' })
+    expect(other.fills.b).toEqual({ templateId: 'verbale', values: {} })
+  })
+
+  it('ignores a form value for an email without a form', () => {
+    expect(
+      appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })
+    ).toBe(initialState)
   })
 
   it('opens a template in the templates view and goes back to the list', () => {
@@ -143,12 +186,17 @@ describe('appReducer', () => {
       file: { ...ready, key: 'a' }
     })
     const removed = appReducer(
-      { ...resolved, selectedKey: 'a', drafts: { a: { type: 'doc' } } },
+      {
+        ...resolved,
+        selectedKey: 'a',
+        drafts: { a: { type: 'doc' } },
+        fills: { a: { templateId: 'ods', values: {} } }
+      },
       { type: 'file-removed', key: 'a' }
     )
 
     expect(resolved.files[0]).toMatchObject({ key: 'a', status: 'ready' })
-    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {} })
+    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {}, fills: {} })
   })
 
   it('ignores a resolution for a file that was removed', () => {

@@ -1,6 +1,7 @@
 import type {
   TemplateDefinition,
   TemplateField,
+  TemplateFillRequest,
   TemplateGetResult,
   TemplatePreviewResult,
   TemplateValue,
@@ -65,15 +66,32 @@ export async function previewTemplate(
   if (!samePages(stored.template.pages, edited.pages)) {
     return { ok: false, reason: 'invalid' }
   }
+  return fillSafely(deps, {
+    template: edited,
+    pdf: stored.pdf,
+    values: sampleValues(edited, deps.now())
+  })
+}
+
+async function fillSafely(
+  deps: TemplatePreviewDeps,
+  request: FillRequest
+): Promise<TemplatePreviewResult> {
   try {
-    const filled = await deps.fill({
-      template: edited,
-      pdf: stored.pdf,
-      values: sampleValues(edited, deps.now())
-    })
-    return { ok: true, ...filled }
+    return { ok: true, ...(await deps.fill(request)) }
   } catch (error) {
     deps.logError(error)
     return { ok: false, reason: 'failed' }
   }
+}
+
+export async function fillStoredTemplate(
+  deps: TemplatePreviewDeps,
+  request: TemplateFillRequest
+): Promise<TemplatePreviewResult> {
+  const stored = await deps.getTemplate(request.id)
+  if (!stored.ok) {
+    return stored
+  }
+  return fillSafely(deps, { template: stored.template, pdf: stored.pdf, values: request.values })
 }

@@ -43,10 +43,14 @@ import {
 } from './services/mailbox/mail-account-store'
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
 import { fillTemplatePdf } from './services/templates/fill-pdf'
-import { previewTemplate } from './services/templates/template-preview'
+import { fillStoredTemplate, previewTemplate } from './services/templates/template-preview'
 import { importTemplateFromPath } from './services/templates/template-service'
 import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
-import type { TemplateImportResult, TemplatePreviewResult } from '../shared/template'
+import type {
+  TemplateFillRequest,
+  TemplateImportResult,
+  TemplatePreviewResult
+} from '../shared/template'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
@@ -224,16 +228,22 @@ export function createTemplateImporter(
   return (path) => importTemplateFromPath(deps, path)
 }
 
-export function createTemplatePreviewer(
-  store: TemplateStore
-): (template: unknown) => Promise<TemplatePreviewResult> {
+export type TemplateFiller = {
+  readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
+  readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
+}
+
+export function createTemplateFiller(store: TemplateStore): TemplateFiller {
   const deps = {
     getTemplate: (id: string) => store.get(id),
     fill: fillTemplatePdf,
     now: () => new Date(),
-    logError: logError('Template preview failed')
+    logError: logError('Template fill failed')
   }
-  return (template) => previewTemplate(deps, template)
+  return {
+    preview: (template) => previewTemplate(deps, template),
+    fill: (request) => fillStoredTemplate(deps, request)
+  }
 }
 
 export async function pickTemplatePdf(event: IpcMainInvokeEvent): Promise<string | null> {

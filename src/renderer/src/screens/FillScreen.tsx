@@ -1,0 +1,341 @@
+import { useEffect, useState, type Dispatch } from 'react'
+
+import type {
+  TemplateDefinition,
+  TemplateField,
+  TemplateSummary,
+  TemplateValue
+} from '@shared/template'
+
+import { EmailSelectionPane } from '@renderer/components/fill/EmailSelectionPane'
+import { FillField, type FieldNotice } from '@renderer/components/fill/FillField'
+import { FillPreview } from '@renderer/components/fill/FillPreview'
+import { TemplatePicker } from '@renderer/components/fill/TemplatePicker'
+import { StepHeader } from '@renderer/components/StepHeader'
+import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
+import { Icon } from '@renderer/components/ui/icon'
+import { useFilledPreview, type FilledPreview } from '@renderer/hooks/use-filled-preview'
+import {
+  useTemplateDefinition,
+  type TemplateDefinitionLoad
+} from '@renderer/hooks/use-template-definition'
+import { useTemplates } from '@renderer/hooks/use-templates'
+import {
+  appendText,
+  chooseTemplateId,
+  fillInputId,
+  formOrder,
+  missingRequired
+} from '@renderer/lib/template-fill'
+import { prefillValues } from '@renderer/lib/template-prefill'
+import {
+  selectedReadyFile,
+  type AppAction,
+  type AppState,
+  type FillDraft,
+  type ReadyFile
+} from '@renderer/state/app-state'
+
+const TITLE = 'Compila il modulo'
+const DESCRIPTION = 'Scrivi i dati che conosci: il resto si può completare a penna.'
+
+type FillScreenProps = {
+  state: AppState
+  dispatch: Dispatch<AppAction>
+}
+
+type FileFillProps = {
+  file: ReadyFile
+  fill: FillDraft | undefined
+  defaultId: string | null
+  dispatch: Dispatch<AppAction>
+  onBack: () => void
+}
+
+type FormProps = {
+  file: ReadyFile
+  template: TemplateDefinition
+  fill: FillDraft
+  isDefault: boolean
+  missing: ReadonlyArray<TemplateField> | null
+  onChangeTemplate: (() => void) | null
+  dispatch: Dispatch<AppAction>
+}
+
+function noticeFor(
+  field: TemplateField,
+  preview: FilledPreview,
+  missing: ReadonlyArray<TemplateField> | null
+): FieldNotice | null {
+  if (missing?.includes(field)) {
+    return 'missing'
+  }
+  if (preview.status !== 'ready') {
+    return null
+  }
+  if (preview.invalidFieldIds.includes(field.id)) {
+    return 'invalid'
+  }
+  return preview.overflowFieldIds.includes(field.id) ? 'overflow' : null
+}
+
+function TemplateCard({
+  name,
+  isDefault,
+  onChange
+}: {
+  name: string
+  isDefault: boolean
+  onChange: (() => void) | null
+}): React.JSX.Element {
+  return (
+    <div
+      data-testid="fill-template-card"
+      className="flex items-center gap-3 rounded-lg bg-primary-container px-4 py-3 text-on-primary-container"
+    >
+      <Icon name="assignment" size={24} filled />
+      <span className="min-w-0 flex-1">
+        <b className="block truncate text-[15px] font-semibold">{name}</b>
+        <span className="text-sm">{isDefault ? 'Modello predefinito' : 'Modello scelto'}</span>
+      </span>
+      {onChange && (
+        <Button variant="text" size="sm" data-testid="fill-change-template" onClick={onChange}>
+          Cambia
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function FillForm({
+  file,
+  template,
+  fill,
+  isDefault,
+  missing,
+  onChangeTemplate,
+  dispatch
+}: FormProps): React.JSX.Element {
+  const preview = useFilledPreview(template.id, fill.values)
+
+  function change(field: TemplateField, value: TemplateValue): void {
+    dispatch({ type: 'fill-value-changed', key: file.key, fieldId: field.id, value })
+  }
+
+  function insert(field: TemplateField, text: string): void {
+    const current = fill.values[field.id]
+    change(
+      field,
+      appendText(typeof current === 'string' ? current : '', text, field.type === 'multiline')
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 gap-3.5">
+      <EmailSelectionPane
+        file={file}
+        fields={template.fields}
+        values={fill.values}
+        onInsert={insert}
+      />
+      <section className="flex w-[380px] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-container-low p-4 [--field-bg:var(--surface-container-low)]">
+        <TemplateCard name={template.name} isDefault={isDefault} onChange={onChangeTemplate} />
+        {missing && missing.length > 0 && (
+          <Banner data-testid="fill-missing">
+            {`Prima di andare avanti compila: ${missing.map((field) => field.label).join(', ')}.`}
+          </Banner>
+        )}
+        {formOrder(template.fields).map((field) => (
+          <FillField
+            key={field.id}
+            field={field}
+            value={fill.values[field.id]}
+            notice={noticeFor(field, preview, missing)}
+            onChange={(value) => change(field, value)}
+          />
+        ))}
+      </section>
+      <FillPreview template={template} preview={preview} />
+    </div>
+  )
+}
+
+function NoTemplates({ onOpenTemplates }: { onOpenTemplates: () => void }): React.JSX.Element {
+  return (
+    <section
+      data-testid="fill-no-templates"
+      className="mx-auto flex max-w-[480px] flex-col items-center gap-3 py-16 text-center"
+    >
+      <Icon name="assignment" size={40} className="text-on-surface-variant" />
+      <h2 className="text-lg font-semibold text-on-surface">Non c&apos;è ancora un modello</h2>
+      <p className="text-sm text-on-surface-variant">
+        Crea un modello da un PDF nella sezione Modelli, poi torna qui a compilarlo.
+      </p>
+      <Button variant="tonal" onClick={onOpenTemplates}>
+        Vai ai modelli
+      </Button>
+    </section>
+  )
+}
+
+function LoadingStatus({ text }: { text: string }): React.JSX.Element {
+  return (
+    <p role="status" className="py-16 text-center text-sm text-on-surface-variant">
+      {text}
+    </p>
+  )
+}
+
+type FillStatusProps = {
+  templates: ReadonlyArray<TemplateSummary> | null
+  templatesFailed: boolean
+  templateId: string | null
+  load: TemplateDefinitionLoad
+  picking: boolean
+  onPick: (id: string) => void
+  onStartPicking: () => void
+  onCancelPicking: (() => void) | null
+  onOpenTemplates: () => void
+}
+
+function FillStatus(props: FillStatusProps): React.JSX.Element {
+  const { templates, templateId, load, picking } = props
+  if (templates && templates.length > 0 && (picking || templateId === null)) {
+    return (
+      <TemplatePicker
+        templates={templates}
+        currentId={templateId}
+        onPick={props.onPick}
+        onCancel={props.onCancelPicking ?? undefined}
+      />
+    )
+  }
+  if (templateId === null && templates) {
+    return <NoTemplates onOpenTemplates={props.onOpenTemplates} />
+  }
+  if (load.status === 'failed' || (templateId === null && props.templatesFailed)) {
+    return (
+      <Banner
+        data-testid="fill-template-error"
+        actionLabel={templates && templates.length > 0 ? 'Scegli un altro modello' : undefined}
+        onAction={props.onStartPicking}
+      >
+        Non riesco ad aprire il modello. Riprova tra poco.
+      </Banner>
+    )
+  }
+  return <LoadingStatus text="Sto preparando il modulo…" />
+}
+
+function useStartFill(
+  file: ReadyFile,
+  fill: FillDraft | undefined,
+  template: TemplateDefinition | null,
+  dispatch: Dispatch<AppAction>
+): void {
+  const startedId = fill?.templateId
+  useEffect(() => {
+    if (template && startedId !== template.id) {
+      dispatch({
+        type: 'fill-started',
+        key: file.key,
+        templateId: template.id,
+        values: prefillValues(template, file.document, new Date())
+      })
+    }
+  }, [template, startedId, file.key, file.document, dispatch])
+}
+
+function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): React.JSX.Element {
+  const { templates, failed } = useTemplates()
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const templateId =
+    pickedId ?? fill?.templateId ?? (templates ? chooseTemplateId(templates, defaultId) : null)
+  const load = useTemplateDefinition(templateId)
+  const template = load.status === 'ready' ? load.template : null
+  useStartFill(file, fill, template, dispatch)
+  const ready = !picking && template && fill?.templateId === template.id ? fill : null
+  const missing = template && ready ? missingRequired(formOrder(template.fields), ready.values) : []
+
+  function next(): void {
+    setChecked(true)
+    if (missing.length > 0) {
+      document.getElementById(fillInputId(missing[0]))?.focus()
+      return
+    }
+    dispatch({ type: 'email-step-set', step: 'folder' })
+  }
+
+  function pick(id: string): void {
+    setPickedId(id)
+    setPicking(false)
+    setChecked(false)
+  }
+
+  return (
+    <>
+      <StepHeader
+        title={TITLE}
+        description={DESCRIPTION}
+        action={ready && <NextButton onClick={next} />}
+        onBackToList={onBack}
+      />
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
+        {template && ready ? (
+          <FillForm
+            file={file}
+            template={template}
+            fill={ready}
+            isDefault={template.id === defaultId}
+            missing={checked ? missing : null}
+            onChangeTemplate={templates && templates.length > 1 ? () => setPicking(true) : null}
+            dispatch={dispatch}
+          />
+        ) : (
+          <FillStatus
+            templates={templates}
+            templatesFailed={failed}
+            templateId={templateId}
+            load={load}
+            picking={picking}
+            onPick={pick}
+            onStartPicking={() => setPicking(true)}
+            onCancelPicking={picking && fill ? () => setPicking(false) : null}
+            onOpenTemplates={() => dispatch({ type: 'view-set', view: 'templates' })}
+          />
+        )}
+      </main>
+    </>
+  )
+}
+
+function NextButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  return (
+    <Button size="lg" data-testid="fill-next" onClick={onClick}>
+      Avanti: scegli la cartella
+      <Icon name="arrow_forward" size={22} />
+    </Button>
+  )
+}
+
+export function FillScreen({ state, dispatch }: FillScreenProps): React.JSX.Element {
+  const file = selectedReadyFile(state)
+  const back = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
+
+  if (!file) {
+    return <StepHeader title={TITLE} description={DESCRIPTION} onBackToList={back} />
+  }
+  return (
+    <FileFill
+      key={file.key}
+      file={file}
+      fill={state.fills[file.key]}
+      defaultId={state.preferences.defaultTemplateId}
+      dispatch={dispatch}
+      onBack={back}
+    />
+  )
+}

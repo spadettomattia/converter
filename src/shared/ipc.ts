@@ -217,6 +217,7 @@ export type DriveUploadRequest = ExportRequest & { readonly folderId: string }
 export type DriveFormUploadRequest = DriveUploadRequest & {
   readonly form: TemplateFillRequest
   readonly includeReport: boolean
+  readonly fileName?: string
 }
 
 export type DriveAttachmentFailure = {

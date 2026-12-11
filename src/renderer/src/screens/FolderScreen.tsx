@@ -3,7 +3,7 @@ import { useMemo, useState, type Dispatch } from 'react'
 import { DocumentCard } from '@renderer/components/DocumentCard'
 import { FormCard } from '@renderer/components/fill/FormCard'
 import { useTemplateDefinition } from '@renderer/hooks/use-template-definition'
-import { formDocumentName } from '@renderer/lib/template-fill'
+import { chosenDocumentName, formDocumentName } from '@renderer/lib/template-fill'
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
@@ -42,12 +42,14 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
   const fill = state.formFlow ? state.fills[file.key] : undefined
   const formLoad = useTemplateDefinition(fill?.templateId ?? null)
   const formTemplate = formLoad.status === 'ready' ? formLoad.template : null
-  const formFileName = formTemplate && fill ? formDocumentName(formTemplate, fill.values) : null
+  const proposedName = formTemplate && fill ? formDocumentName(formTemplate, fill.values) : null
+  const formFileName = fill?.fileName ? chosenDocumentName(fill.fileName) : proposedName
   const content = useMemo(() => draft ?? buildEditorContent(file.document), [draft, file.document])
   const current = control.current
   const error = upload.error ?? drive.pickError
 
   const backToList = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
+  const backToForm = (): void => dispatch({ type: 'email-step-set', step: 'fill' })
 
   return (
     <>
@@ -55,7 +57,8 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
         title="Dove lo metto su Drive?"
         description="Apri la cartella giusta, poi premi il pulsante blu in basso."
         disabled={upload.uploading}
-        onBackToList={backToList}
+        {...(fill && { backText: 'Torna al modulo', backLabel: 'Torna al modulo' })}
+        onBackToList={fill ? backToForm : backToList}
       />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-3 pb-3">
         {error && (
@@ -67,14 +70,17 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
           {fill ? (
             <FormCard
               file={file}
-              templateName={formTemplate?.name ?? null}
-              fileName={formFileName}
+              fill={fill}
+              template={formTemplate}
+              proposedName={proposedName}
               preferences={state.preferences}
               disabled={upload.uploading}
               onPreferencesChange={(preferences) =>
                 dispatch({ type: 'preferences-set', preferences })
               }
-              onBackToForm={() => dispatch({ type: 'email-step-set', step: 'fill' })}
+              onFileNameChange={(fileName) =>
+                dispatch({ type: 'fill-file-named', key: file.key, fileName })
+              }
             />
           ) : (
             <DocumentCard

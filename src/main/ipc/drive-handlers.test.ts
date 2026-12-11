@@ -305,13 +305,23 @@ function formPayload(emailId: string, extra: object = {}): unknown {
 }
 
 describe('handleDriveFormUpload', () => {
+  it('passes the file name chosen by the user and refuses an empty one', async () => {
+    const { deps, emailId, forms } = setup()
+
+    await handleDriveFormUpload(formPayload(emailId, { fileName: ' ODS finale ' }), deps)
+    const empty = await handleDriveFormUpload(formPayload(emailId, { fileName: '  ' }), deps)
+
+    expect(forms).toHaveBeenCalledWith(FORM, 'ODS finale')
+    expect(empty).toMatchObject({ ok: false, reason: 'invalid' })
+  })
+
   it('uploads the filled form first, then the report, and marks the number', async () => {
     const { deps, emailId, service, forms, markUsed } = setup()
 
     const result = await handleDriveFormUpload(formPayload(emailId), deps)
 
     expect(result).toMatchObject({ ok: true })
-    expect(forms).toHaveBeenCalledWith(FORM)
+    expect(forms).toHaveBeenCalledWith(FORM, undefined)
     expect(service.upload).toHaveBeenCalledWith(
       { fileName: 'ODS 7-2026.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([9]) },
       KNOWN_FOLDER_ID,

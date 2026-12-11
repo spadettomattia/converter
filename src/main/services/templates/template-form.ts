@@ -15,10 +15,15 @@ export type BuiltForm = {
   readonly markUsed: () => Promise<void>
 }
 
-export type FormBuilder = (request: TemplateFillRequest) => Promise<BuiltForm | null>
+export type FormBuilder = (
+  request: TemplateFillRequest,
+  fileName?: string
+) => Promise<BuiltForm | null>
+
+const PDF_EXTENSION = /\.pdf$/i
 
 export function createFormBuilder(deps: FormBuilderDeps): FormBuilder {
-  return async ({ id, values }) => {
+  return async ({ id, values }, chosenName) => {
     const stored = await deps.getTemplate(id)
     if (!stored.ok) {
       return null
@@ -30,7 +35,7 @@ export function createFormBuilder(deps: FormBuilderDeps): FormBuilder {
       const number = template.numbering ? values[template.numbering.fieldId] : undefined
       const written = typeof number === 'string' ? number.trim() : ''
       return {
-        fileName: `${safeFileName(formFileBase(template, values, now), template.name)}.pdf`,
+        fileName: `${safeFileName(chosenName?.replace(PDF_EXTENSION, '').replace(/[\\/]/g, '-') ?? formFileBase(template, values, now), template.name)}.pdf`,
         bytes: filled.pdf,
         markUsed: async () => {
           if (template.numbering && written) {

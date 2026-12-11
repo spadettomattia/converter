@@ -56,6 +56,7 @@ export type FillNumber = {
 export type FillValues = {
   readonly values: TemplateValues
   readonly number?: FillNumber
+  readonly fileName?: string
 }
 
 export type FillDraft = FillValues & {
@@ -102,6 +103,7 @@ export type AppAction =
       readonly fieldId: string
       readonly value: TemplateValue
     }
+  | { readonly type: 'fill-file-named'; readonly key: string; readonly fileName: string }
   | { readonly type: 'upload-succeeded'; readonly result: DriveUploadDone }
   | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
   | { readonly type: 'template-opened'; readonly id: string }
@@ -175,16 +177,36 @@ function removeFile(state: AppState, key: string): AppState {
 
 type FillStarted = Extract<AppAction, { type: 'fill-started' }>
 
+function savedValues(fill: FillDraft): FillValues {
+  return {
+    values: fill.values,
+    ...(fill.number && { number: fill.number }),
+    ...(fill.fileName && { fileName: fill.fileName })
+  }
+}
+
+function renameFill(state: AppState, key: string, fileName: string): AppState {
+  const fill = state.fills[key]
+  if (!fill) {
+    return state
+  }
+  const trimmed = fileName.trim()
+  const rest: FillDraft = {
+    templateId: fill.templateId,
+    values: fill.values,
+    ...(fill.number && { number: fill.number }),
+    ...(fill.others && { others: fill.others })
+  }
+  return {
+    ...state,
+    fills: { ...state.fills, [key]: trimmed === '' ? rest : { ...rest, fileName } }
+  }
+}
+
 function startFill(state: AppState, action: FillStarted): AppState {
   const current = state.fills[action.key]
   const others: Readonly<Record<string, FillValues>> = current
-    ? {
-        ...current.others,
-        [current.templateId]: {
-          values: current.values,
-          ...(current.number && { number: current.number })
-        }
-      }
+    ? { ...current.others, [current.templateId]: savedValues(current) }
     : {}
   const kept = others[action.templateId]
   const started: FillValues = kept ?? {
@@ -273,6 +295,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return startFill(state, action)
     case 'fill-value-changed':
       return changeFillValue(state, action.key, action.fieldId, action.value)
+    case 'fill-file-named':
+      return renameFill(state, action.key, action.fileName)
     case 'upload-succeeded':
       return state.emailStep === 'folder' || state.emailStep === 'done'
         ? { ...state, emailStep: 'done', uploaded: action.result }

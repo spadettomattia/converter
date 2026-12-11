@@ -158,6 +158,21 @@ describe('appReducer', () => {
     })
   })
 
+  it('keeps a file name chosen for the form and goes back to the proposed one when emptied', () => {
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: {}
+    })
+
+    const named = appReducer(started, { type: 'fill-file-named', key: 'b', fileName: 'ODS finale' })
+    const cleared = appReducer(named, { type: 'fill-file-named', key: 'b', fileName: ' ' })
+
+    expect(named.fills.b?.fileName).toBe('ODS finale')
+    expect(cleared.fills.b).toEqual({ templateId: 'ods', values: {} })
+  })
+
   it('ignores a form value for an email without a form', () => {
     expect(
       appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })

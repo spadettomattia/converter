@@ -52,6 +52,25 @@ export function fillInputId(field: TemplateField): string {
   return `fill-input-${field.id}`
 }
 
+export function filledShare(
+  fields: ReadonlyArray<TemplateField>,
+  values: TemplateValues
+): { filled: number; total: number } {
+  const counted = fields.filter((field) => field.type !== 'checkbox')
+  const filled = counted.filter((field) => {
+    const value = values[field.id]
+    return typeof value === 'string' && value.trim() !== ''
+  })
+  return { filled: filled.length, total: counted.length }
+}
+
+export function chosenDocumentName(fileName: string): string {
+  return `${fileName
+    .trim()
+    .replace(/\.pdf$/i, '')
+    .replace(/[\\/]/g, '-')}.pdf`
+}
+
 export function formDocumentName(template: TemplateDefinition, values: TemplateValues): string {
   return documentFileName(formFileBase(template, values, new Date()), 'pdf')
 }

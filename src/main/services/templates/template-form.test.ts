@@ -37,6 +37,12 @@ describe('createFormBuilder', () => {
     expect(form.counters.markUsed).toHaveBeenCalledWith(ID, NUMBERING, '7-2026', NOW)
   })
 
+  it('uses the name chosen by the user, cleaned of separators', async () => {
+    const built = await createFormBuilder(deps())({ id: ID, values: {} }, 'ODS 7/2026 finale.PDF')
+
+    expect(built?.fileName).toBe('ODS 7-2026 finale.pdf')
+  })
+
   it('logs a number that could not be saved', async () => {
     const form = deps()
     vi.mocked(form.counters.markUsed).mockResolvedValue(false)

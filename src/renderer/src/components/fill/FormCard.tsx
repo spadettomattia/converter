@@ -1,19 +1,25 @@
-import { Button } from '@renderer/components/ui/button'
+import { FormThumbnail } from '@renderer/components/fill/FormThumbnail'
 import { Icon } from '@renderer/components/ui/icon'
 import { Switch } from '@renderer/components/ui/switch'
+import { TextField } from '@renderer/components/ui/text-field'
 import { formatLabel } from '@renderer/lib/format-choices'
 import { countFileAttachments, formatAttachmentCount } from '@renderer/lib/format'
-import type { Preferences, ReadyFile } from '@renderer/state/app-state'
+import type { FillDraft, Preferences, ReadyFile } from '@renderer/state/app-state'
+import { MAX_TEMPLATE_PATTERN_LENGTH } from '@shared/limits'
+import type { TemplateDefinition } from '@shared/template'
 
 type FormCardProps = {
   file: ReadyFile
-  templateName: string | null
-  fileName: string | null
+  fill: FillDraft
+  template: TemplateDefinition | null
+  proposedName: string | null
   preferences: Preferences
   disabled: boolean
   onPreferencesChange: (preferences: Partial<Preferences>) => void
-  onBackToForm: () => void
+  onFileNameChange: (fileName: string) => void
 }
+
+const PDF_EXTENSION = /\.pdf$/i
 
 function ToggleRow({
   icon,
@@ -51,14 +57,17 @@ function ToggleRow({
 
 export function FormCard({
   file,
-  templateName,
-  fileName,
+  fill,
+  template,
+  proposedName,
   preferences,
   disabled,
   onPreferencesChange,
-  onBackToForm
+  onFileNameChange
 }: FormCardProps): React.JSX.Element {
   const attachments = countFileAttachments(file.document.attachments)
+  const proposedBase = proposedName?.replace(PDF_EXTENSION, '') ?? ''
+  const page = template?.pages[0]
 
   return (
     <aside
@@ -69,12 +78,31 @@ export function FormCard({
         <Icon name="assignment" size={24} filled />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[15px] font-semibold">
-            {templateName ?? 'Modulo compilato'}
+            {template?.name ?? 'Modulo compilato'}
           </b>
-          <span className="block truncate text-sm" data-testid="form-file-name">
-            {fileName ?? ' '}
-          </span>
+          <span className="block truncate text-sm">Ecco come verrà</span>
         </span>
+      </div>
+      {page && (
+        <FormThumbnail
+          templateId={fill.templateId}
+          values={fill.values}
+          pageWidth={page.width}
+          pageHeight={page.height}
+        />
+      )}
+      <div className="w-full">
+        <TextField
+          label="Nome del file"
+          data-testid="form-file-name"
+          maxLength={MAX_TEMPLATE_PATTERN_LENGTH}
+          disabled={disabled}
+          value={fill.fileName ?? proposedBase}
+          supportingText="Si salva come PDF"
+          onChange={(event) =>
+            onFileNameChange(event.target.value === proposedBase ? '' : event.target.value)
+          }
+        />
       </div>
       <ToggleRow
         icon="mail"
@@ -96,16 +124,6 @@ export function FormCard({
           onChange={(includeAttachments) => onPreferencesChange({ includeAttachments })}
         />
       )}
-      <Button
-        variant="outlined"
-        className="mt-auto w-full"
-        data-testid="form-back"
-        disabled={disabled}
-        onClick={onBackToForm}
-      >
-        <Icon name="edit_document" size={20} />
-        Torna al modulo
-      </Button>
     </aside>
   )
 }

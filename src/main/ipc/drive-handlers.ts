@@ -19,6 +19,7 @@ import {
   type DriveUploadFailureReason,
   type DriveUploadResult
 } from '../../shared/ipc'
+import { MAX_FILE_NAME_LENGTH } from '../../shared/limits'
 import {
   DRIVE_FILE_ID_PATTERN,
   DRIVE_FILE_URL_PREFIX,
@@ -114,7 +115,8 @@ export async function handleDriveUpload(
 const formUploadSchema = z.object({
   folderId: driveFolderIdSchema,
   form: templateFillRequestSchema,
-  includeReport: z.boolean()
+  includeReport: z.boolean(),
+  fileName: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH).optional()
 })
 
 const REPORT_FILE_ID = 'report'
@@ -145,7 +147,7 @@ export async function handleDriveFormUpload(
   if (!service.isConfigured()) {
     return fail('not-configured')
   }
-  const form = await forms(request.data.form)
+  const form = await forms(request.data.form, request.data.fileName)
   if (!form) {
     return fail('failed')
   }

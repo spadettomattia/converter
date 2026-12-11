@@ -102,6 +102,11 @@ function fillState(defaultTemplateId: string | null = ODS_ID): ReturnType<typeof
   return { ...state, preferences: { ...state.preferences, defaultTemplateId } }
 }
 
+async function openField(id: string): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByTestId(`fill-spot-${id}`))
+  return screen.findByTestId(`fill-field-${id}`)
+}
+
 describe('FillScreen', () => {
   it('opens the default template already filled from the email', async () => {
     installTemplates()
@@ -119,10 +124,8 @@ describe('FillScreen', () => {
     const api = installTemplates()
     const { getState } = renderScreen(FillScreen, fillState())
 
-    fireEvent.change(await screen.findByTestId('fill-field-capo'), {
-      target: { value: 'Rossi Marco' }
-    })
-    fireEvent.click(screen.getByTestId('fill-field-auto'))
+    fireEvent.change(await openField('capo'), { target: { value: 'Rossi Marco' } })
+    fireEvent.click(await openField('auto'))
 
     expect(getState().fills.k1.values).toMatchObject({ capo: 'Rossi Marco', auto: true })
     await waitFor(() =>
@@ -155,12 +158,13 @@ describe('FillScreen', () => {
   it('asks for the required fields before choosing the folder', async () => {
     installTemplates()
     const { getState } = renderScreen(FillScreen, fillState())
-    await screen.findByTestId('fill-field-capo')
+    await screen.findByTestId('fill-field-oggetto')
 
     fireEvent.click(screen.getByTestId('fill-next'))
 
     expect(screen.getByTestId('fill-missing')).toHaveTextContent('Capo servizio')
-    expect(screen.getByTestId('fill-field-capo')).toHaveFocus()
+    expect(screen.getByTestId('fill-spot-capo')).toHaveAttribute('data-notice', 'missing')
+    await waitFor(() => expect(screen.getByTestId('fill-field-capo')).toHaveFocus())
     expect(getState().emailStep).toBe('fill')
 
     fireEvent.change(screen.getByTestId('fill-field-capo'), { target: { value: 'Rossi' } })
@@ -172,7 +176,7 @@ describe('FillScreen', () => {
   it('adds the text selected in the email to a field', async () => {
     installTemplates()
     const { getState } = renderScreen(FillScreen, fillState())
-    await screen.findByTestId('fill-field-zona')
+    await openField('zona')
     const body = await screen.findByTestId('fill-email-body')
     await waitFor(() => expect(body).toHaveTextContent('materassi'))
 
@@ -193,7 +197,7 @@ describe('FillScreen', () => {
   it('closes the insert menu when the selection goes away', async () => {
     installTemplates()
     renderScreen(FillScreen, fillState())
-    await screen.findByTestId('fill-field-zona')
+    await openField('zona')
     const body = await screen.findByTestId('fill-email-body')
     await waitFor(() => expect(body).toHaveTextContent('materassi'))
     const range = document.createRange()
@@ -237,7 +241,7 @@ describe('FillScreen', () => {
     })
     renderScreen(FillScreen, fillState())
 
-    const number = await screen.findByTestId('fill-field-numero')
+    const number = await openField('numero')
 
     expect(number).toHaveValue('7-2026')
     expect(number).toHaveAccessibleDescription(/Numero proposto/)
@@ -246,6 +250,22 @@ describe('FillScreen', () => {
     fireEvent.change(number, { target: { value: '6-2026' } })
 
     expect(number).toHaveAccessibleDescription(/già stato usato/)
+  })
+
+  it('goes through the fields one at a time and shows the progress in the next button', async () => {
+    installTemplates()
+    renderScreen(FillScreen, fillState())
+
+    const subject = await screen.findByTestId('fill-field-oggetto')
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName('1 di 3 campi compilati')
+
+    fireEvent.keyDown(subject, { key: 'Enter' })
+    fireEvent.change(await screen.findByTestId('fill-field-capo'), { target: { value: 'Rossi' } })
+    fireEvent.keyDown(screen.getByTestId('fill-field-capo'), { key: 'Tab', shiftKey: true })
+
+    expect(await screen.findByTestId('fill-field-oggetto')).toBeVisible()
+    expect(screen.getByTestId('fill-popover-position')).toHaveTextContent('Campo 1 di 4')
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName('2 di 3 campi compilati')
   })
 
   it('says when there is no template to fill', async () => {

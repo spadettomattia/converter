@@ -166,10 +166,11 @@ describe('FolderScreen destination', () => {
     const fill = { templateId: template.id, values: { capo: 'Rossi' } }
     const { getState } = renderFolder({ formFlow: true, fills: { k1: fill } })
 
-    expect(await screen.findByTestId('form-file-name')).toHaveTextContent('ODS Rossi.pdf')
+    expect(await screen.findByTestId('form-file-name')).toHaveValue('ODS Rossi')
+    fireEvent.change(screen.getByTestId('form-file-name'), { target: { value: 'ODS 7/2026' } })
     await openFolder('mine-1')
     fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
-    expect(await screen.findByTestId('upload-confirm-dialog')).toHaveTextContent('«ODS Rossi.pdf»')
+    expect(await screen.findByTestId('upload-confirm-dialog')).toHaveTextContent('«ODS 7-2026.pdf»')
     fireEvent.click(screen.getByTestId('upload-confirm-yes'))
 
     await waitFor(() => expect(getState().emailStep).toBe('done'))
@@ -177,7 +178,8 @@ describe('FolderScreen destination', () => {
       expect.objectContaining({
         folderId: 'mine-1',
         form: { id: template.id, values: fill.values },
-        includeReport: true
+        includeReport: true,
+        fileName: 'ODS 7/2026'
       })
     )
     expect(api.uploadToDrive).not.toHaveBeenCalled()
@@ -190,7 +192,7 @@ describe('FolderScreen destination', () => {
 
     fireEvent.click(await screen.findByTestId('form-include-report'))
     expect(getState().preferences.includeReport).toBe(false)
-    fireEvent.click(screen.getByTestId('form-back'))
+    fireEvent.click(screen.getByRole('button', { name: 'Torna al modulo' }))
     expect(getState().emailStep).toBe('fill')
   })
 

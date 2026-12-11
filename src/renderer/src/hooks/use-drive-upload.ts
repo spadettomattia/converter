@@ -35,7 +35,8 @@ export function useDriveUpload({ state, file, dispatch, onAuthRequired }: Option
         ? await window.api.uploadFormToDrive({
             ...request,
             form: { id: fill.templateId, values: fill.values },
-            includeReport: state.preferences.includeReport
+            includeReport: state.preferences.includeReport,
+            ...(fill.fileName && { fileName: fill.fileName })
           })
         : await window.api.uploadToDrive(request)
       if (result.ok) {

@@ -36,7 +36,7 @@ export function createFormBuilder(deps: FormBuilderDeps): FormBuilder {
           if (template.numbering && written) {
             const saved = await deps.counters.markUsed(id, template.numbering, written, now)
             if (!saved) {
-              deps.logError(new Error(`Number ${written} of template ${id} was not saved`))
+              deps.logError(new Error(`A number of template ${id} was not saved`))
             }
           }
         }

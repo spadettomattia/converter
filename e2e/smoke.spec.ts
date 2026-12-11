@@ -56,7 +56,7 @@ test('adds an eml from the email section and saves it as a PDF', async () => {
     },
     { bytes: fixtureBytes, name: FIXTURE_NAME }
   )
-  const row = page.locator('[data-testid^="file-row-"]')
+  const row = page.locator('[data-testid^="file-row-"][data-status]')
   await expect(row).toContainText(FIXTURE_SUBJECT)
 
   await app.evaluate(({ dialog }, filePath) => {

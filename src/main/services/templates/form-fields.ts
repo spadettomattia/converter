@@ -50,12 +50,15 @@ function typeOf(field: PDFField): TemplateFieldType | null {
   return field instanceof PDFDropdown ? 'text' : null
 }
 
+const MAX_PAGE_ANNOTATIONS = 2000
+
 function pageIndexes(doc: PDFDocument): Map<string, number> {
   const indexes = new Map<string, number>()
   doc.getPages().forEach((page, index) => {
     indexes.set(page.ref.toString(), index)
     const annots = page.node.Annots()
-    for (let slot = 0; annots && slot < annots.size(); slot += 1) {
+    const count = annots ? Math.min(annots.size(), MAX_PAGE_ANNOTATIONS) : 0
+    for (let slot = 0; annots && slot < count; slot += 1) {
       indexes.set(annots.get(slot).toString(), index)
     }
   })
@@ -95,6 +98,7 @@ function widgetsOf(doc: PDFDocument, pages: ReadonlyArray<TemplatePage>): Readon
   return doc
     .getForm()
     .getFields()
+    .slice(0, MAX_TEMPLATE_FIELDS)
     .flatMap((field) => {
       const type = typeOf(field)
       if (type === null) {

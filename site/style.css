@@ -442,6 +442,10 @@ footer {
   counter-increment: step;
 }
 
+.step.text-only {
+  grid-template-columns: 1fr;
+}
+
 .step h3 {
   display: flex;
   align-items: center;

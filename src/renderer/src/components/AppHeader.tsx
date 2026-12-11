@@ -39,19 +39,23 @@ function SectionTab({
       aria-current={active ? 'page' : undefined}
       onClick={() => onNavigate(section.id)}
       className={cn(
-        'state-layer flex h-16 min-w-[90px] cursor-pointer justify-center px-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
-        active ? 'text-primary' : 'text-on-surface-variant'
+        'group flex h-20 min-w-[90px] cursor-pointer px-4 flex-col items-center justify-center gap-1 outline-none',
+        active ? 'text-on-surface' : 'text-on-surface-variant'
       )}
     >
-      <span className="relative flex flex-col items-center justify-center gap-0.5">
-        <Icon name={section.icon} size={24} filled={active} />
-        <span className="text-sm leading-5 font-medium">{section.label}</span>
-        {active && (
-          <span
-            data-testid="nav-indicator"
-            className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-[3px] bg-primary"
-          />
+      <span
+        data-testid={active ? 'nav-indicator' : undefined}
+        className={cn(
+          'flex h-8 w-14 items-center justify-center rounded-full transition-colors group-focus-visible:ring-[3px] group-focus-visible:ring-ring/40',
+          active
+            ? 'bg-secondary-container text-on-secondary-container'
+            : 'group-hover:bg-on-surface/8 group-active:bg-on-surface/12'
         )}
+      >
+        <Icon name={section.icon} size={24} filled={active} />
+      </span>
+      <span className={cn('truncate text-sm leading-5', active ? 'font-semibold' : 'font-medium')}>
+        {section.label}
       </span>
     </button>
   )

@@ -13,7 +13,9 @@ import {
   createAppTemplateStore,
   createOpenAttachmentDeps,
   createTemplateImporter,
+  createAppCounterStore,
   createTemplateFiller,
+  createTemplateNumberer,
   pickTemplatePdf,
   removeLegacyDriveFolderFile
 } from './composition-root'
@@ -153,6 +155,7 @@ app.whenReady().then(() => {
     pickPdf: pickTemplatePdf,
     importFromPath: createTemplateImporter(templateStore),
     ...createTemplateFiller(templateStore),
+    number: createTemplateNumberer(templateStore, createAppCounterStore()),
     logError: (error) => logSafeError('Template import failed', error),
     rendererDevUrl,
     rendererFilePath

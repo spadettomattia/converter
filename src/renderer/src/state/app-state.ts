@@ -47,9 +47,16 @@ export type ImportedFile =
 
 export type ReadyFile = Extract<ImportedFile, { status: 'ready' }>
 
+export type FillNumber = {
+  readonly fieldId: string
+  readonly proposed: string
+  readonly used: ReadonlyArray<string>
+}
+
 export type FillDraft = {
   readonly templateId: string
   readonly values: TemplateValues
+  readonly number?: FillNumber
 }
 
 export type OpenStep = 'edit' | 'fill' | 'folder'
@@ -82,6 +89,7 @@ export type AppAction =
       readonly key: string
       readonly templateId: string
       readonly values: TemplateValues
+      readonly number?: FillNumber
     }
   | {
       readonly type: 'fill-value-changed'
@@ -218,7 +226,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         fills: {
           ...state.fills,
-          [action.key]: { templateId: action.templateId, values: action.values }
+          [action.key]: {
+            templateId: action.templateId,
+            values: action.values,
+            ...(action.number && { number: action.number })
+          }
         }
       }
     case 'fill-value-changed':

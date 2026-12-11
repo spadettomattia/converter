@@ -113,6 +113,20 @@ describe('appReducer', () => {
     expect(other.fills.b).toEqual({ templateId: 'verbale', values: {} })
   })
 
+  it('keeps the proposed number with the form values', () => {
+    const number = { fieldId: 'n', proposed: '7-2026', used: ['6-2026'] }
+
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: { n: '7-2026' },
+      number
+    })
+
+    expect(started.fills.b).toEqual({ templateId: 'ods', values: { n: '7-2026' }, number })
+  })
+
   it('ignores a form value for an email without a form', () => {
     expect(
       appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })

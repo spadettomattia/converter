@@ -3,6 +3,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { IPC_CHANNELS } from '../../shared/ipc'
 import type {
   TemplateFillRequest,
+  TemplateNumberResult,
   TemplateGetResult,
   TemplateImportResult,
   TemplateListResult,
@@ -24,11 +25,13 @@ export type TemplateHandlersConfig = TrustedSenderConfig & {
   readonly importFromPath: (path: string) => Promise<TemplateImportResult>
   readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
   readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
+  readonly number: (id: string) => Promise<TemplateNumberResult>
   readonly logError: (error: unknown) => void
 }
 
 const LIST_FAILED: TemplateListResult = { ok: false, reason: 'failed' }
 const INVALID = { ok: false, reason: 'invalid' } as const
+const NOT_NUMBERED: TemplateNumberResult = { ok: false, reason: 'failed' }
 const IMPORT_FAILED: TemplateImportResult = { ok: false, reason: 'failed' }
 
 export async function handleTemplateList(store: TemplateStore): Promise<TemplateListResult> {
@@ -81,6 +84,14 @@ export function handleTemplateFill(
   return request.success ? config.fill(request.data) : Promise.resolve(INVALID)
 }
 
+export function handleTemplateNumber(
+  config: TemplateHandlersConfig,
+  payload: unknown
+): Promise<TemplateNumberResult> {
+  const request = templateIdRequestSchema.safeParse(payload)
+  return request.success ? config.number(request.data.id) : Promise.resolve(NOT_NUMBERED)
+}
+
 export function handleTemplateDuplicate(
   store: TemplateStore,
   payload: unknown
@@ -115,6 +126,9 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesNumber, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateNumber(config, payload) : NOT_NUMBERED
   )
   ipcMain.handle(IPC_CHANNELS.templatesFill, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateFill(config, payload) : INVALID

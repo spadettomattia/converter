@@ -55,6 +55,7 @@ function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfi
     store,
     pickPdf: vi.fn(async () => pickedPath),
     importFromPath: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    number: vi.fn(async () => ({ ok: true as const, value: '7-2026', used: [] })),
     fill: vi.fn(async () => ({
       ok: true as const,
       pdf: PDF,
@@ -189,6 +190,26 @@ describe('registerTemplateHandlers', () => {
       })
     ).toEqual({ ok: false, reason: 'invalid' })
     expect(config.fill).toHaveBeenCalledTimes(1)
+  })
+
+  it('proposes the next number of a template', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesNumber, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: true,
+      value: '7-2026',
+      used: []
+    })
+    expect(await invoke(IPC_CHANNELS.templatesNumber, TRUSTED_URL, { id: 'x' })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(await invoke(IPC_CHANNELS.templatesNumber, UNTRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(config.number).toHaveBeenCalledTimes(1)
+    expect(config.number).toHaveBeenCalledWith(TEMPLATE_ID)
   })
 
   it('duplicates a template by id', async () => {

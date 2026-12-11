@@ -42,6 +42,7 @@ import type {
 } from './mailbox'
 import type {
   TemplateFillRequest,
+  TemplateNumberResult,
   TemplateGetResult,
   TemplateIdRequest,
   TemplateImportResult,
@@ -98,5 +99,6 @@ export interface RendererApi {
   previewTemplate(request: TemplateSaveRequest): Promise<TemplatePreviewResult>
   duplicateTemplate(request: TemplateIdRequest): Promise<TemplateSaveResult>
   fillTemplate(request: TemplateFillRequest): Promise<TemplatePreviewResult>
+  proposeTemplateNumber(request: TemplateIdRequest): Promise<TemplateNumberResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

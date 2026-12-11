@@ -223,6 +223,31 @@ describe('FillScreen', () => {
     expect(getState().fills.k1.templateId).toBe(VERBALE_ID)
   })
 
+  it('proposes the next number and warns when a used one is written', async () => {
+    const numbered: TemplateDefinition = {
+      ...ODS,
+      fields: [...ODS.fields, field({ id: 'numero', label: 'N°', type: 'number' })],
+      numbering: { fieldId: 'numero', pattern: '{n}-{yyyy}', resetYearly: true }
+    }
+    const api = installTemplates([numbered])
+    vi.mocked(api.proposeTemplateNumber).mockResolvedValue({
+      ok: true,
+      value: '7-2026',
+      used: ['6-2026']
+    })
+    renderScreen(FillScreen, fillState())
+
+    const number = await screen.findByTestId('fill-field-numero')
+
+    expect(number).toHaveValue('7-2026')
+    expect(number).toHaveAccessibleDescription(/Numero proposto/)
+    expect(api.proposeTemplateNumber).toHaveBeenCalledWith({ id: ODS_ID })
+
+    fireEvent.change(number, { target: { value: '6-2026' } })
+
+    expect(number).toHaveAccessibleDescription(/già stato usato/)
+  })
+
   it('says when there is no template to fill', async () => {
     installMockApi()
 

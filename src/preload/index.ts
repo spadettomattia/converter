@@ -48,6 +48,7 @@ const api: RendererApi = {
   saveTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesSave, request),
   removeTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesRemove, request),
   previewTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesPreview, request),
+  proposeTemplateNumber: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesNumber, request),
   fillTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesFill, request),
   duplicateTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesDuplicate, request),
   onUpdateReady: (listener) => {

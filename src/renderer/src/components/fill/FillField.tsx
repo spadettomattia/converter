@@ -6,22 +6,24 @@ import { TextField } from '@renderer/components/ui/text-field'
 import { fillInputId } from '@renderer/lib/template-fill'
 import { MAX_TEMPLATE_VALUE_LENGTH } from '@shared/limits'
 
-export type FieldNotice = 'overflow' | 'invalid' | 'missing'
+export type FieldNotice = 'overflow' | 'invalid' | 'missing' | 'used'
 
 const NOTICES: Readonly<Record<FieldNotice, string>> = {
   overflow: 'Non ci sta tutto nel modulo: accorcia il testo',
   invalid: 'Questa data non esiste',
-  missing: 'Questo campo è obbligatorio'
+  missing: 'Questo campo è obbligatorio',
+  used: 'Questo numero è già stato usato su questo computer'
 }
 
 type FillFieldProps = {
   field: TemplateField
   value: TemplateValue | undefined
   notice: FieldNotice | null
+  hint?: string
   onChange: (value: TemplateValue) => void
 }
 
-function FieldInput({ field, value, notice, onChange }: FillFieldProps): React.JSX.Element {
+function FieldInput({ field, value, notice, hint, onChange }: FillFieldProps): React.JSX.Element {
   const label = field.required ? `${field.label} *` : field.label
   const text = typeof value === 'string' ? value : ''
   const common = {
@@ -29,7 +31,7 @@ function FieldInput({ field, value, notice, onChange }: FillFieldProps): React.J
     label,
     value: text,
     error: notice !== null,
-    supportingText: notice ? NOTICES[notice] : undefined,
+    supportingText: notice ? NOTICES[notice] : hint,
     maxLength: MAX_TEMPLATE_VALUE_LENGTH,
     'data-testid': `fill-field-${field.id}`
   }

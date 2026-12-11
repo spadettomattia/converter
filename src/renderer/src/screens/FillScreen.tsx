@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch } from 'react'
+import { useState, type Dispatch } from 'react'
 
 import type {
   TemplateDefinition,
@@ -20,6 +20,7 @@ import {
   useTemplateDefinition,
   type TemplateDefinitionLoad
 } from '@renderer/hooks/use-template-definition'
+import { useStartFill } from '@renderer/hooks/use-start-fill'
 import { useTemplates } from '@renderer/hooks/use-templates'
 import {
   appendText,
@@ -28,7 +29,6 @@ import {
   formOrder,
   missingRequired
 } from '@renderer/lib/template-fill'
-import { prefillValues } from '@renderer/lib/template-prefill'
 import {
   selectedReadyFile,
   type AppAction,
@@ -63,13 +63,32 @@ type FormProps = {
   dispatch: Dispatch<AppAction>
 }
 
+function isUsedNumber(field: TemplateField, fill: FillDraft): boolean {
+  const value = fill.values[field.id]
+  return (
+    fill.number?.fieldId === field.id &&
+    typeof value === 'string' &&
+    fill.number.used.includes(value.trim())
+  )
+}
+
+function hintFor(field: TemplateField, fill: FillDraft): string | undefined {
+  return fill.number?.fieldId === field.id && fill.values[field.id] === fill.number.proposed
+    ? 'Numero proposto: puoi cambiarlo'
+    : undefined
+}
+
 function noticeFor(
   field: TemplateField,
+  fill: FillDraft,
   preview: FilledPreview,
   missing: ReadonlyArray<TemplateField> | null
 ): FieldNotice | null {
   if (missing?.includes(field)) {
     return 'missing'
+  }
+  if (isUsedNumber(field, fill)) {
+    return 'used'
   }
   if (preview.status !== 'ready') {
     return null
@@ -151,7 +170,8 @@ function FillForm({
             key={field.id}
             field={field}
             value={fill.values[field.id]}
-            notice={noticeFor(field, preview, missing)}
+            notice={noticeFor(field, fill, preview, missing)}
+            hint={hintFor(field, fill)}
             onChange={(value) => change(field, value)}
           />
         ))}
@@ -226,25 +246,6 @@ function FillStatus(props: FillStatusProps): React.JSX.Element {
     )
   }
   return <LoadingStatus text="Sto preparando il modulo…" />
-}
-
-function useStartFill(
-  file: ReadyFile,
-  fill: FillDraft | undefined,
-  template: TemplateDefinition | null,
-  dispatch: Dispatch<AppAction>
-): void {
-  const startedId = fill?.templateId
-  useEffect(() => {
-    if (template && startedId !== template.id) {
-      dispatch({
-        type: 'fill-started',
-        key: file.key,
-        templateId: template.id,
-        values: prefillValues(template, file.document, new Date())
-      })
-    }
-  }, [template, startedId, file.key, file.document, dispatch])
 }
 
 function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): React.JSX.Element {

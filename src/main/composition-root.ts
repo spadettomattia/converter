@@ -43,12 +43,15 @@ import {
 } from './services/mailbox/mail-account-store'
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
 import { fillTemplatePdf } from './services/templates/fill-pdf'
+import { createCounterStore, type CounterStore } from './services/templates/counter-store'
+import { proposeTemplateNumber } from './services/templates/template-number'
 import { fillStoredTemplate, previewTemplate } from './services/templates/template-preview'
 import { importTemplateFromPath } from './services/templates/template-service'
 import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
 import type {
   TemplateFillRequest,
   TemplateImportResult,
+  TemplateNumberResult,
   TemplatePreviewResult
 } from '../shared/template'
 
@@ -231,6 +234,30 @@ export function createTemplateImporter(
 export type TemplateFiller = {
   readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
   readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
+}
+
+const TEMPLATE_COUNTERS_FILE_NAME = 'template-counters.json'
+
+export function createAppCounterStore(): CounterStore {
+  return createCounterStore({
+    path: join(app.getPath('userData'), TEMPLATE_COUNTERS_FILE_NAME),
+    newId: randomUUID,
+    fs: {
+      readFile: readHead,
+      writeFile: (path, data) => writeFile(path, data),
+      rename,
+      rm: (path) => rm(path, { force: true })
+    },
+    logError: logError('Template counters failed')
+  })
+}
+
+export function createTemplateNumberer(
+  store: TemplateStore,
+  counters: CounterStore
+): (id: string) => Promise<TemplateNumberResult> {
+  const deps = { getTemplate: (id: string) => store.get(id), counters, now: () => new Date() }
+  return (id) => proposeTemplateNumber(deps, id)
 }
 
 export function createTemplateFiller(store: TemplateStore): TemplateFiller {

@@ -125,6 +125,15 @@ export type TemplateSaveRequest = {
   readonly template: TemplateDefinition
 }
 
+export type TemplateNumberProposal = {
+  readonly value: string
+  readonly used: ReadonlyArray<string>
+}
+
+export type TemplateNumberResult =
+  | ({ readonly ok: true } & TemplateNumberProposal)
+  | { readonly ok: false; readonly reason: 'missing' | 'none' | 'failed' }
+
 export type TemplateFillRequest = {
   readonly id: string
   readonly values: TemplateValues

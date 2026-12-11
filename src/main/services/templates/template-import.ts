@@ -7,10 +7,12 @@ import {
 } from '../../../shared/limits'
 import {
   TEMPLATE_ROTATIONS,
+  type TemplateField,
   type TemplateImportFailureReason,
   type TemplatePage,
   type TemplateRotation
 } from '../../../shared/template'
+import { readFormFields } from './form-fields'
 
 const PDF_SIGNATURE = '%PDF-'
 const PDF_HEADER_SEARCH_BYTES = 1024
@@ -20,7 +22,11 @@ const FULL_TURN = 360
 const FALLBACK_TEMPLATE_NAME = 'Modello'
 
 export type TemplatePdfReadResult =
-  | { readonly ok: true; readonly pages: ReadonlyArray<TemplatePage> }
+  | {
+      readonly ok: true
+      readonly pages: ReadonlyArray<TemplatePage>
+      readonly fields: ReadonlyArray<TemplateField>
+    }
   | { readonly ok: false; readonly reason: TemplateImportFailureReason }
 
 function startsLikePdf(data: Uint8Array): boolean {
@@ -65,6 +71,17 @@ function visiblePages(doc: PDFDocument): ReadonlyArray<TemplatePage> | null {
   return pages.every((page) => page !== null) ? (pages as ReadonlyArray<TemplatePage>) : null
 }
 
+function formFieldsOf(
+  doc: PDFDocument,
+  pages: ReadonlyArray<TemplatePage>
+): ReadonlyArray<TemplateField> {
+  try {
+    return readFormFields(doc, pages)
+  } catch {
+    return []
+  }
+}
+
 async function inspect(data: Uint8Array): Promise<TemplatePdfReadResult> {
   const doc = await PDFDocument.load(data, { ignoreEncryption: true, updateMetadata: false })
   if (doc.isEncrypted) {
@@ -78,7 +95,9 @@ async function inspect(data: Uint8Array): Promise<TemplatePdfReadResult> {
     return { ok: false, reason: 'too-many-pages' }
   }
   const pages = visiblePages(doc)
-  return pages ? { ok: true, pages } : { ok: false, reason: 'unreadable' }
+  return pages
+    ? { ok: true, pages, fields: formFieldsOf(doc, pages) }
+    : { ok: false, reason: 'unreadable' }
 }
 
 export async function readTemplatePdf(data: Uint8Array): Promise<TemplatePdfReadResult> {

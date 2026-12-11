@@ -28,6 +28,7 @@ describe('readTemplatePdf', () => {
 
     expect(await readTemplatePdf(data)).toEqual({
       ok: true,
+      fields: [],
       pages: [
         { width: 595, height: 842, originX: 0, originY: 0, rotation: 0 },
         { width: 842, height: 595, originX: 0, originY: 0, rotation: 0 }
@@ -40,6 +41,7 @@ describe('readTemplatePdf', () => {
 
     expect(await readTemplatePdf(data)).toEqual({
       ok: true,
+      fields: [],
       pages: [{ width: 842, height: 595, originX: 0, originY: 0, rotation: 270 }]
     })
   })
@@ -49,6 +51,7 @@ describe('readTemplatePdf', () => {
 
     expect(await readTemplatePdf(data)).toEqual({
       ok: true,
+      fields: [],
       pages: [{ width: 400, height: 500, originX: 20, originY: 30, rotation: 0 }]
     })
   })
@@ -58,6 +61,7 @@ describe('readTemplatePdf', () => {
 
     expect(await readTemplatePdf(data)).toEqual({
       ok: true,
+      fields: [],
       pages: [{ width: 400, height: 500, originX: 20, originY: 30, rotation: 0 }]
     })
   })

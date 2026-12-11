@@ -40,10 +40,17 @@ export async function importTemplateFromPath(
   if (!read.ok) {
     return read
   }
-  const template = await deps.store.create({
-    name: templateNameFrom(deps.baseName(path)),
+  const name = templateNameFrom(deps.baseName(path))
+  const withFields = await deps.store.create({
+    name,
     pages: read.pages,
+    fields: read.fields,
     pdf: data
   })
+  const template =
+    withFields ??
+    (read.fields.length > 0
+      ? await deps.store.create({ name, pages: read.pages, fields: [], pdf: data })
+      : null)
   return template ? { ok: true, template } : { ok: false, reason: 'failed' }
 }

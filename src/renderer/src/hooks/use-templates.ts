@@ -9,6 +9,7 @@ export type Templates = {
   readonly refresh: () => Promise<void>
   readonly importPdf: () => Promise<TemplateImportResult>
   readonly remove: (id: string) => Promise<boolean>
+  readonly duplicate: (id: string) => Promise<boolean>
 }
 
 const IMPORT_FAILED: TemplateImportResult = { ok: false, reason: 'failed' }
@@ -72,5 +73,16 @@ export function useTemplates(): Templates {
     [refresh]
   )
 
-  return { templates, loading, failed, refresh, importPdf, remove }
+  const duplicate = useCallback(
+    async (id: string): Promise<boolean> => {
+      const result = await window.api.duplicateTemplate({ id }).catch(() => null)
+      if (result?.ok) {
+        await refresh()
+      }
+      return result?.ok === true
+    },
+    [refresh]
+  )
+
+  return { templates, loading, failed, refresh, importPdf, remove, duplicate }
 }

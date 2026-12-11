@@ -14,6 +14,7 @@ const IMPORT_MESSAGES: Readonly<Record<Exclude<TemplateImportFailureReason, 'can
   }
 
 export const TEMPLATES_LIST_ERROR = 'Non riesco a leggere i tuoi modelli. Riprova.'
+export const TEMPLATE_DUPLICATE_ERROR = 'Non riesco a duplicare il modello. Riprova.'
 
 export function importFailureMessage(reason: TemplateImportFailureReason): string | null {
   return reason === 'cancelled' ? null : IMPORT_MESSAGES[reason]

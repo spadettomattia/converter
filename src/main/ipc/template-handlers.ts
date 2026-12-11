@@ -67,6 +67,14 @@ export function handleTemplatePreview(
   return request.success ? config.preview(request.data.template) : Promise.resolve(INVALID)
 }
 
+export function handleTemplateDuplicate(
+  store: TemplateStore,
+  payload: unknown
+): Promise<TemplateSaveResult> {
+  const request = templateIdRequestSchema.safeParse(payload)
+  return request.success ? store.duplicate(request.data.id) : Promise.resolve(INVALID)
+}
+
 export function handleTemplateRemove(
   store: TemplateStore,
   payload: unknown
@@ -93,6 +101,9 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesDuplicate, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateDuplicate(store, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesPreview, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplatePreview(config, payload) : INVALID

@@ -169,6 +169,39 @@ describe('TemplatesScreen', () => {
     expect(getState().preferences.defaultTemplateId).toBe(ODS_ID)
   })
 
+  it('adds a copy of a template to the list', async () => {
+    const api = installMockApi({
+      listTemplates: vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, templates: [ODS] })
+        .mockResolvedValue({
+          ok: true,
+          templates: [ODS, { ...VERBALE, name: 'Copia di Ordine di Servizio' }]
+        }),
+      duplicateTemplate: vi.fn().mockResolvedValue({ ok: true, template: IMPORTED })
+    })
+    renderScreen(TemplatesScreen, TEMPLATES_STATE)
+
+    fireEvent.click(await screen.findByTestId(`template-duplicate-${ODS_ID}`))
+
+    expect(await screen.findByTestId(`template-row-${VERBALE_ID}`)).toHaveTextContent(
+      'Copia di Ordine di Servizio'
+    )
+    expect(api.duplicateTemplate).toHaveBeenCalledWith({ id: ODS_ID })
+  })
+
+  it('says when a template cannot be duplicated', async () => {
+    installMockApi({
+      listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }),
+      duplicateTemplate: vi.fn().mockResolvedValue({ ok: false, reason: 'failed' })
+    })
+    renderScreen(TemplatesScreen, TEMPLATES_STATE)
+
+    fireEvent.click(await screen.findByTestId(`template-duplicate-${ODS_ID}`))
+
+    expect(await screen.findByTestId('templates-error')).toHaveTextContent('duplicare')
+  })
+
   it('shows an error when the list cannot be read', async () => {
     installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: false, reason: 'failed' }) })
 

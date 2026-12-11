@@ -11,6 +11,7 @@ import { Icon } from '@renderer/components/ui/icon'
 import { useTemplates } from '@renderer/hooks/use-templates'
 import {
   importFailureMessage,
+  TEMPLATE_DUPLICATE_ERROR,
   templateDetail,
   TEMPLATES_LIST_ERROR
 } from '@renderer/lib/template-messages'
@@ -54,6 +55,7 @@ type TemplateRowProps = {
   isDefault: boolean
   onEdit: () => void
   onToggleDefault: () => void
+  onDuplicate: () => void
   onRemove: () => void
 }
 
@@ -62,6 +64,7 @@ function TemplateRow({
   isDefault,
   onEdit,
   onToggleDefault,
+  onDuplicate,
   onRemove
 }: TemplateRowProps): React.JSX.Element {
   return (
@@ -85,6 +88,15 @@ function TemplateRow({
             onClick={onToggleDefault}
           >
             <Icon name="star" size={22} filled={isDefault} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            title="Duplica il modello"
+            data-testid={`template-duplicate-${template.id}`}
+            onClick={onDuplicate}
+          >
+            <Icon name="content_copy" size={22} />
           </Button>
           <Button
             variant="ghost"
@@ -121,7 +133,7 @@ function TemplateRow({
 }
 
 export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): React.JSX.Element {
-  const { templates, loading, failed, importPdf, remove } = useTemplates()
+  const { templates, loading, failed, importPdf, remove, duplicate } = useTemplates()
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<TemplateSummary | null>(null)
@@ -140,6 +152,13 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
       return
     }
     setImportError(importFailureMessage(result.reason))
+  }
+
+  async function startDuplicate(id: string): Promise<void> {
+    setImportError(null)
+    if (!(await duplicate(id))) {
+      setImportError(TEMPLATE_DUPLICATE_ERROR)
+    }
   }
 
   function removed(id: string): void {
@@ -191,6 +210,7 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
                 isDefault={template.id === defaultId}
                 onEdit={() => dispatch({ type: 'template-opened', id: template.id })}
                 onToggleDefault={() => setDefault(template.id === defaultId ? null : template.id)}
+                onDuplicate={() => void startDuplicate(template.id)}
                 onRemove={() => setRemoving(template)}
               />
             ))}

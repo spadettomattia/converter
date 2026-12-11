@@ -32,7 +32,8 @@ function deps(data: Uint8Array, size = data.byteLength): TemplateImportDeps {
     get: vi.fn(),
     create: vi.fn(async () => CREATED),
     save: vi.fn(),
-    remove: vi.fn()
+    remove: vi.fn(),
+    duplicate: vi.fn()
   }
   return {
     store,
@@ -54,8 +55,41 @@ describe('importTemplateFromPath', () => {
     expect(importDeps.store.create).toHaveBeenCalledWith({
       name: 'Ordine di Servizio',
       pages: [{ width: 595, height: 842, originX: 0, originY: 0, rotation: 0 }],
+      fields: [],
       pdf: data
     })
+  })
+
+  it('starts the template from the fields of a PDF form', async () => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([595, 842])
+    doc
+      .getForm()
+      .createTextField('capo')
+      .addToPage(page, { x: 100, y: 700, width: 200, height: 20, borderWidth: 0 })
+    const importDeps = deps(await doc.save())
+
+    await importTemplateFromPath(importDeps, PATH)
+
+    expect(vi.mocked(importDeps.store.create).mock.lastCall?.[0].fields).toMatchObject([
+      { id: 'capo', type: 'text', rect: { x: 100, y: 122, width: 200, height: 20 } }
+    ])
+  })
+
+  it('stores the PDF without fields when the proposed ones are refused', async () => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([595, 842])
+    doc
+      .getForm()
+      .createTextField('capo')
+      .addToPage(page, { x: 100, y: 700, width: 200, height: 20 })
+    const importDeps = deps(await doc.save())
+    vi.mocked(importDeps.store.create).mockResolvedValueOnce(null)
+
+    const result = await importTemplateFromPath(importDeps, PATH)
+
+    expect(result).toEqual({ ok: true, template: CREATED })
+    expect(vi.mocked(importDeps.store.create).mock.lastCall?.[0].fields).toEqual([])
   })
 
   it('refuses a file larger than the limit without reading it', async () => {

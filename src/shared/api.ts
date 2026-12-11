@@ -95,5 +95,6 @@ export interface RendererApi {
   saveTemplate(request: TemplateSaveRequest): Promise<TemplateSaveResult>
   removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>
   previewTemplate(request: TemplateSaveRequest): Promise<TemplatePreviewResult>
+  duplicateTemplate(request: TemplateIdRequest): Promise<TemplateSaveResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

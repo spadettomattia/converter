@@ -82,6 +82,30 @@ function jsonAt(files: Map<string, Uint8Array>, id: string): TemplateDefinition 
 }
 
 describe('createTemplateStore', () => {
+  it('creates a template with the fields proposed from the PDF form', async () => {
+    const { deps } = harness()
+    const field = {
+      id: 'capo',
+      label: 'Capo servizio',
+      type: 'text' as const,
+      page: 0,
+      rect: { x: 100, y: 122, width: 200, height: 20 },
+      fontSize: 11,
+      minFontSize: 7,
+      align: 'left' as const,
+      required: false
+    }
+
+    const created = await createTemplateStore(deps).create({
+      name: 'Ordine di Servizio',
+      pages: [A4],
+      fields: [field],
+      pdf: PDF
+    })
+
+    expect(created?.fields).toEqual([field])
+  })
+
   it('creates a template folder with the PDF and a definition without fields', async () => {
     const { deps, files } = harness()
     const store = createTemplateStore(deps)
@@ -253,6 +277,64 @@ describe('createTemplateStore', () => {
     expect(created).toBeNull()
     expect(files.size).toBe(0)
     expect(logError).toHaveBeenCalled()
+  })
+
+  it('duplicates a template with its PDF, fields, file name and numbering', async () => {
+    const { deps, files } = harness([FIRST_ID, SECOND_ID])
+    const store = createTemplateStore(deps)
+    const original = await store.create({ name: 'Ordine di Servizio', pages: [A4], pdf: PDF })
+    const field = {
+      id: 'numero',
+      label: 'N°',
+      type: 'number' as const,
+      page: 0,
+      rect: { x: 300, y: 100, width: 80, height: 20 },
+      fontSize: 11,
+      minFontSize: 7,
+      align: 'left' as const,
+      required: true
+    }
+    await store.save({
+      ...original,
+      fields: [field],
+      fileNamePattern: 'ODS {n}',
+      numbering: { fieldId: 'numero', pattern: '{n}-{yyyy}', resetYearly: true }
+    })
+
+    const copy = await store.duplicate(FIRST_ID)
+
+    expect(copy).toMatchObject({
+      ok: true,
+      template: {
+        name: 'Copia di Ordine di Servizio',
+        fields: [field],
+        fileNamePattern: 'ODS {n}',
+        numbering: { fieldId: 'numero', pattern: '{n}-{yyyy}', resetYearly: true }
+      }
+    })
+    const copyId = copy.ok ? copy.template.id : ''
+    expect(copyId).not.toBe(original?.id)
+    expect(files.get(join(ROOT, copyId, 'template.pdf'))).toEqual(PDF)
+    expect(jsonAt(files, FIRST_ID).name).toBe('Ordine di Servizio')
+  })
+
+  it('keeps the name of a copy within the limit', async () => {
+    const { deps } = harness([FIRST_ID, SECOND_ID])
+    const store = createTemplateStore(deps)
+    await store.create({ name: 'x'.repeat(120), pages: [A4], pdf: PDF })
+
+    const copy = await store.duplicate(FIRST_ID)
+
+    expect(copy.ok && copy.template.name).toBe(`Copia di ${'x'.repeat(111)}`)
+  })
+
+  it('reports a missing template when duplicating', async () => {
+    const { deps } = harness()
+
+    expect(await createTemplateStore(deps).duplicate(FIRST_ID)).toEqual({
+      ok: false,
+      reason: 'missing'
+    })
   })
 
   it('removes the whole template folder', async () => {

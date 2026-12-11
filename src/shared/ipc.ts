@@ -45,7 +45,8 @@ export const IPC_CHANNELS = {
   templatesGet: 'templates:get',
   templatesSave: 'templates:save',
   templatesRemove: 'templates:remove',
-  templatesPreview: 'templates:preview'
+  templatesPreview: 'templates:preview',
+  templatesDuplicate: 'templates:duplicate'
 } as const
 
 export type EmlFileEntry = {

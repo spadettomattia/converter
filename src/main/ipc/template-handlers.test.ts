@@ -48,7 +48,8 @@ function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfi
     get: vi.fn(async () => ({ ok: true as const, template: TEMPLATE, pdf: PDF })),
     create: vi.fn(),
     save: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
-    remove: vi.fn(async () => ({ ok: true as const }))
+    remove: vi.fn(async () => ({ ok: true as const })),
+    duplicate: vi.fn(async () => ({ ok: true as const, template: TEMPLATE }))
   }
   const config: TemplateHandlersConfig = {
     store,
@@ -164,6 +165,23 @@ describe('registerTemplateHandlers', () => {
     expect(config.preview).toHaveBeenCalledWith(TEMPLATE)
   })
 
+  it('duplicates a template by id', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual(
+      {
+        ok: true,
+        template: TEMPLATE
+      }
+    )
+    expect(config.store.duplicate).toHaveBeenCalledWith(TEMPLATE_ID)
+    expect(await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: '..' })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(config.store.duplicate).toHaveBeenCalledTimes(1)
+  })
+
   it('removes a template by id', async () => {
     const config = setup()
 
@@ -210,6 +228,7 @@ describe('registerTemplateHandlers', () => {
     await invoke(IPC_CHANNELS.templatesSave, UNTRUSTED_URL, { template: TEMPLATE })
     await invoke(IPC_CHANNELS.templatesRemove, UNTRUSTED_URL, { id: TEMPLATE_ID })
     await invoke(IPC_CHANNELS.templatesPreview, UNTRUSTED_URL, { template: TEMPLATE })
+    await invoke(IPC_CHANNELS.templatesDuplicate, UNTRUSTED_URL, { id: TEMPLATE_ID })
 
     expect(config.store.list).not.toHaveBeenCalled()
     expect(config.pickPdf).not.toHaveBeenCalled()
@@ -217,5 +236,6 @@ describe('registerTemplateHandlers', () => {
     expect(config.store.save).not.toHaveBeenCalled()
     expect(config.store.remove).not.toHaveBeenCalled()
     expect(config.preview).not.toHaveBeenCalled()
+    expect(config.store.duplicate).not.toHaveBeenCalled()
   })
 })

@@ -45,7 +45,10 @@ describe('AppHeader', () => {
   it('draws the active indicator only under the current section', () => {
     render(<AppHeader view="email" onNavigate={vi.fn()} />)
 
-    expect(within(screen.getByTestId('nav-email')).getByTestId('nav-indicator')).toBeVisible()
+    expect(within(screen.getByTestId('nav-email')).getByTestId('nav-indicator')).toHaveClass(
+      'bg-secondary-container',
+      'rounded-full'
+    )
     expect(within(screen.getByTestId('nav-drive')).queryByTestId('nav-indicator')).toBeNull()
   })
 

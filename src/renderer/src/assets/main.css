@@ -128,7 +128,7 @@
   --radius-md: var(--radius-md-token);
   --radius-lg: var(--radius-lg-token);
   --radius-xl: var(--radius-xl-token);
-  --font-sans: 'Poppins', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Google Sans', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 }
 
 @layer base {

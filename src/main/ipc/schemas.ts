@@ -25,7 +25,10 @@ import {
   MAX_FILE_NAME_LENGTH,
   MAX_FILES_PER_REQUEST,
   MAX_HREF_LENGTH,
-  MAX_TABLE_SPAN
+  MAX_TABLE_SPAN,
+  MAX_TEMPLATE_FIELDS,
+  MAX_TEMPLATE_PDF_BYTES,
+  MAX_TEMPLATE_VALUE_LENGTH
 } from '../../shared/limits'
 import type { MailboxListRequest, MailboxSelectFolderRequest } from '../../shared/mailbox'
 import { OUTPUT_FORMATS } from '../../shared/output-format'
@@ -49,7 +52,26 @@ export const removeRequestSchema = z.object({ emailId: z.uuid() })
 
 export const templateIdRequestSchema = z.object({ id: z.uuid() })
 
+export const templateFileRequestSchema = z.object({
+  name: z.string().min(1).max(MAX_FILE_NAME_LENGTH),
+  data: z.custom<Uint8Array>(
+    (value) => value instanceof Uint8Array && value.length <= MAX_TEMPLATE_PDF_BYTES
+  )
+})
+
 export const templateSaveRequestSchema = z.object({ template: z.unknown() })
+
+const MAX_TEMPLATE_FIELD_ID_LENGTH = 40
+
+export const templateFillRequestSchema = z.object({
+  id: z.uuid(),
+  values: z
+    .record(
+      z.string().min(1).max(MAX_TEMPLATE_FIELD_ID_LENGTH),
+      z.union([z.string().max(MAX_TEMPLATE_VALUE_LENGTH), z.boolean()])
+    )
+    .refine((values) => Object.keys(values).length <= MAX_TEMPLATE_FIELDS)
+})
 
 export const openListedRequestSchema = z.object({ entryId: z.uuid() })
 

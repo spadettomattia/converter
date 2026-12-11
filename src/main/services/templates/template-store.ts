@@ -1,10 +1,16 @@
 import { z } from 'zod'
 
-import { MAX_TEMPLATE_FILE_BYTES, MAX_TEMPLATE_PDF_BYTES } from '../../../shared/limits'
+import {
+  MAX_TEMPLATE_FILE_BYTES,
+  MAX_TEMPLATE_NAME_LENGTH,
+  MAX_TEMPLATE_PDF_BYTES
+} from '../../../shared/limits'
 import {
   TEMPLATE_SCHEMA_VERSION,
   type TemplateDefinition,
+  type TemplateField,
   type TemplateGetResult,
+  type TemplateNumbering,
   type TemplatePage,
   type TemplateRemoveResult,
   type TemplateSaveResult,
@@ -14,6 +20,7 @@ import { parseTemplateDefinition } from './template-schema'
 
 export const TEMPLATE_PDF_FILE_NAME = 'template.pdf'
 export const TEMPLATE_JSON_FILE_NAME = 'template.json'
+const COPY_PREFIX = 'Copia di '
 
 const MISSING_ENTRY_CODE = 'ENOENT'
 const TEMP_SUFFIX = '.tmp'
@@ -38,6 +45,9 @@ export type TemplateStoreDeps = {
 export type NewTemplate = {
   readonly name: string
   readonly pages: ReadonlyArray<TemplatePage>
+  readonly fields?: ReadonlyArray<TemplateField>
+  readonly fileNamePattern?: string
+  readonly numbering?: TemplateNumbering
   readonly pdf: Uint8Array
 }
 
@@ -47,6 +57,7 @@ export interface TemplateStore {
   create(input: NewTemplate): Promise<TemplateDefinition | null>
   save(input: unknown): Promise<TemplateSaveResult>
   remove(id: string): Promise<TemplateRemoveResult>
+  duplicate(id: string): Promise<TemplateSaveResult>
 }
 
 type Loaded =
@@ -81,7 +92,10 @@ function samePage(left: TemplatePage, right: TemplatePage): boolean {
   )
 }
 
-function samePages(left: ReadonlyArray<TemplatePage>, right: ReadonlyArray<TemplatePage>): boolean {
+export function samePages(
+  left: ReadonlyArray<TemplatePage>,
+  right: ReadonlyArray<TemplatePage>
+): boolean {
   return left.length === right.length && left.every((page, index) => samePage(page, right[index]))
 }
 
@@ -178,8 +192,9 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
       id: deps.newId(),
       name: input.name,
       pages: input.pages,
-      fields: [],
-      fileNamePattern: input.name,
+      fields: input.fields ?? [],
+      fileNamePattern: input.fileNamePattern ?? input.name,
+      ...(input.numbering ? { numbering: input.numbering } : {}),
       createdAt: timestamp,
       updatedAt: timestamp
     })
@@ -242,11 +257,29 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStore {
     }
   }
 
+  async function duplicate(id: string): Promise<TemplateSaveResult> {
+    const source = await get(id)
+    if (!source.ok) {
+      return source
+    }
+    const { template, pdf } = source
+    const copy = await create({
+      name: `${COPY_PREFIX}${template.name}`.slice(0, MAX_TEMPLATE_NAME_LENGTH).trim(),
+      pages: template.pages,
+      fields: template.fields,
+      fileNamePattern: template.fileNamePattern,
+      numbering: template.numbering,
+      pdf
+    })
+    return copy ? { ok: true, template: copy } : { ok: false, reason: 'failed' }
+  }
+
   return {
     list: () => enqueue(list),
     get: (id) => enqueue(() => get(id)),
     create: (input) => enqueue(() => create(input)),
     save: (input) => enqueue(() => save(input)),
-    remove: (id) => enqueue(() => remove(id))
+    remove: (id) => enqueue(() => remove(id)),
+    duplicate: (id) => enqueue(() => duplicate(id))
   }
 }

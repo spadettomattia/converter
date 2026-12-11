@@ -48,12 +48,27 @@ function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfi
     get: vi.fn(async () => ({ ok: true as const, template: TEMPLATE, pdf: PDF })),
     create: vi.fn(),
     save: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
-    remove: vi.fn(async () => ({ ok: true as const }))
+    remove: vi.fn(async () => ({ ok: true as const })),
+    duplicate: vi.fn(async () => ({ ok: true as const, template: TEMPLATE }))
   }
   const config: TemplateHandlersConfig = {
     store,
     pickPdf: vi.fn(async () => pickedPath),
     importFromPath: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    importFromData: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    number: vi.fn(async () => ({ ok: true as const, value: '7-2026', used: [] })),
+    fill: vi.fn(async () => ({
+      ok: true as const,
+      pdf: PDF,
+      overflowFieldIds: [],
+      invalidFieldIds: []
+    })),
+    preview: vi.fn(async () => ({
+      ok: true as const,
+      pdf: PDF,
+      overflowFieldIds: [],
+      invalidFieldIds: []
+    })),
     logError: vi.fn(),
     rendererDevUrl: 'http://localhost:5173',
     rendererFilePath: RENDERER_FILE
@@ -104,6 +119,24 @@ describe('registerTemplateHandlers', () => {
     expect(config.importFromPath).toHaveBeenCalledWith('C:\\ODS.pdf')
   })
 
+  it('imports a PDF dropped on the list', async () => {
+    const config = setup()
+
+    expect(
+      await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: PDF })
+    ).toEqual({ ok: true, template: TEMPLATE })
+    expect(config.importFromData).toHaveBeenCalledWith('ODS.pdf', PDF)
+  })
+
+  it('refuses a dropped file that is not bytes', async () => {
+    const config = setup()
+
+    expect(
+      await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: 'x' })
+    ).toEqual({ ok: false, reason: 'unreadable' })
+    expect(config.importFromData).not.toHaveBeenCalled()
+  })
+
   it('reports a cancelled import when the user closes the file picker', async () => {
     const config = setup(null)
 
@@ -144,6 +177,77 @@ describe('registerTemplateHandlers', () => {
     expect(config.store.save).toHaveBeenCalledWith(TEMPLATE)
   })
 
+  it('fills a test print of the definition being edited', async () => {
+    const config = setup()
+
+    expect(
+      await invoke(IPC_CHANNELS.templatesPreview, TRUSTED_URL, { template: TEMPLATE })
+    ).toEqual({
+      ok: true,
+      pdf: PDF,
+      overflowFieldIds: [],
+      invalidFieldIds: []
+    })
+    expect(config.preview).toHaveBeenCalledWith(TEMPLATE)
+  })
+
+  it('fills a saved template with the values of an email', async () => {
+    const config = setup()
+    const request = { id: TEMPLATE_ID, values: { capo: 'Rossi Marco', auto: true } }
+
+    expect(await invoke(IPC_CHANNELS.templatesFill, TRUSTED_URL, request)).toMatchObject({
+      ok: true
+    })
+    expect(config.fill).toHaveBeenCalledWith(request)
+    expect(
+      await invoke(IPC_CHANNELS.templatesFill, TRUSTED_URL, { id: TEMPLATE_ID, values: { a: 1 } })
+    ).toEqual({ ok: false, reason: 'invalid' })
+    expect(
+      await invoke(IPC_CHANNELS.templatesFill, TRUSTED_URL, {
+        id: TEMPLATE_ID,
+        values: { a: 'x'.repeat(20_001) }
+      })
+    ).toEqual({ ok: false, reason: 'invalid' })
+    expect(config.fill).toHaveBeenCalledTimes(1)
+  })
+
+  it('proposes the next number of a template', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesNumber, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: true,
+      value: '7-2026',
+      used: []
+    })
+    expect(await invoke(IPC_CHANNELS.templatesNumber, TRUSTED_URL, { id: 'x' })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(await invoke(IPC_CHANNELS.templatesNumber, UNTRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(config.number).toHaveBeenCalledTimes(1)
+    expect(config.number).toHaveBeenCalledWith(TEMPLATE_ID)
+  })
+
+  it('duplicates a template by id', async () => {
+    const config = setup()
+
+    expect(await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual(
+      {
+        ok: true,
+        template: TEMPLATE
+      }
+    )
+    expect(config.store.duplicate).toHaveBeenCalledWith(TEMPLATE_ID)
+    expect(await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: '..' })).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(config.store.duplicate).toHaveBeenCalledTimes(1)
+  })
+
   it('removes a template by id', async () => {
     const config = setup()
 
@@ -168,6 +272,11 @@ describe('registerTemplateHandlers', () => {
       ok: false,
       reason: 'invalid'
     })
+    expect(await invoke(IPC_CHANNELS.templatesPreview, TRUSTED_URL, 'x')).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
+    expect(config.preview).not.toHaveBeenCalled()
     expect(config.store.get).not.toHaveBeenCalled()
     expect(config.store.remove).not.toHaveBeenCalled()
     expect(config.store.save).not.toHaveBeenCalled()
@@ -181,14 +290,22 @@ describe('registerTemplateHandlers', () => {
       reason: 'failed'
     })
     await invoke(IPC_CHANNELS.templatesImport, UNTRUSTED_URL)
+    await invoke(IPC_CHANNELS.templatesImportFile, UNTRUSTED_URL, { name: 'ODS.pdf', data: PDF })
     await invoke(IPC_CHANNELS.templatesGet, UNTRUSTED_URL, { id: TEMPLATE_ID })
     await invoke(IPC_CHANNELS.templatesSave, UNTRUSTED_URL, { template: TEMPLATE })
     await invoke(IPC_CHANNELS.templatesRemove, UNTRUSTED_URL, { id: TEMPLATE_ID })
+    await invoke(IPC_CHANNELS.templatesPreview, UNTRUSTED_URL, { template: TEMPLATE })
+    await invoke(IPC_CHANNELS.templatesDuplicate, UNTRUSTED_URL, { id: TEMPLATE_ID })
+    await invoke(IPC_CHANNELS.templatesFill, UNTRUSTED_URL, { id: TEMPLATE_ID, values: {} })
 
     expect(config.store.list).not.toHaveBeenCalled()
+    expect(config.importFromData).not.toHaveBeenCalled()
     expect(config.pickPdf).not.toHaveBeenCalled()
     expect(config.store.get).not.toHaveBeenCalled()
     expect(config.store.save).not.toHaveBeenCalled()
     expect(config.store.remove).not.toHaveBeenCalled()
+    expect(config.preview).not.toHaveBeenCalled()
+    expect(config.store.duplicate).not.toHaveBeenCalled()
+    expect(config.fill).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="'Segoe UI', Poppins, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="'Segoe UI', 'Google Sans', sans-serif">
   <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
   <rect x="80" y="28" width="480" height="304" fill="#1f5fa8"/>
   <text x="112" y="88" font-size="24" fill="#ffffff">Windows ha protetto il PC</text>

@@ -20,6 +20,7 @@ import type {
   DriveRenameResult,
   DriveTrashRequest,
   DriveTrashResult,
+  DriveFormUploadRequest,
   DriveUploadRequest,
   DriveUploadResult,
   EmlFileEntry,
@@ -41,10 +42,14 @@ import type {
   MailboxStatus
 } from './mailbox'
 import type {
+  TemplateFillRequest,
+  TemplateNumberResult,
   TemplateGetResult,
+  TemplateFileRequest,
   TemplateIdRequest,
   TemplateImportResult,
   TemplateListResult,
+  TemplatePreviewResult,
   TemplateRemoveResult,
   TemplateSaveRequest,
   TemplateSaveResult
@@ -62,6 +67,7 @@ export interface RendererApi {
   exportDocument(request: ExportRequest): Promise<ExportResult>
   getDriveStatus(): Promise<DriveStatus>
   uploadToDrive(request: DriveUploadRequest): Promise<DriveUploadResult>
+  uploadFormToDrive(request: DriveFormUploadRequest): Promise<DriveUploadResult>
   connectDrive(): Promise<DriveConnectResult>
   listDriveFolders(request: DriveFolderListRequest): Promise<DriveFolderListResult>
   pickDriveFolder(): Promise<DrivePickFolderResult>
@@ -90,8 +96,13 @@ export interface RendererApi {
   installUpdate(): Promise<void>
   listTemplates(): Promise<TemplateListResult>
   importTemplate(): Promise<TemplateImportResult>
+  importTemplateFile(request: TemplateFileRequest): Promise<TemplateImportResult>
   getTemplate(request: TemplateIdRequest): Promise<TemplateGetResult>
   saveTemplate(request: TemplateSaveRequest): Promise<TemplateSaveResult>
   removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>
+  previewTemplate(request: TemplateSaveRequest): Promise<TemplatePreviewResult>
+  duplicateTemplate(request: TemplateIdRequest): Promise<TemplateSaveResult>
+  fillTemplate(request: TemplateFillRequest): Promise<TemplatePreviewResult>
+  proposeTemplateNumber(request: TemplateIdRequest): Promise<TemplateNumberResult>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

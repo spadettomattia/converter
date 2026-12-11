@@ -18,7 +18,8 @@ type Section = {
 
 const SECTIONS: ReadonlyArray<Section> = [
   { id: 'email', icon: 'mail', label: 'Email' },
-  { id: 'drive', icon: 'add_to_drive', label: 'Google Drive' }
+  { id: 'drive', icon: 'add_to_drive', label: 'Google Drive' },
+  { id: 'templates', icon: 'assignment', label: 'Modelli' }
 ]
 
 const NO_DRAG = '[-webkit-app-region:no-drag]'

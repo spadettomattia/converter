@@ -1,25 +1,25 @@
 @font-face {
-  font-family: 'Poppins';
+  font-family: 'Google Sans';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('fonts/poppins-latin-400-normal.woff2') format('woff2');
+  src: url('fonts/google-sans-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'Poppins';
+  font-family: 'Google Sans';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('fonts/poppins-latin-500-normal.woff2') format('woff2');
+  src: url('fonts/google-sans-latin-500-normal.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'Poppins';
+  font-family: 'Google Sans';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('fonts/poppins-latin-600-normal.woff2') format('woff2');
+  src: url('fonts/google-sans-latin-600-normal.woff2') format('woff2');
 }
 
 :root {
@@ -79,7 +79,7 @@ body {
   margin: 0;
   background: var(--surface);
   color: var(--on-surface);
-  font-family: 'Poppins', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Google Sans', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -440,6 +440,10 @@ footer {
   border-radius: var(--radius-xl);
   background: var(--surface-container-low);
   counter-increment: step;
+}
+
+.step.text-only {
+  grid-template-columns: 1fr;
 }
 
 .step h3 {

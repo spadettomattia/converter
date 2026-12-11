@@ -9,6 +9,10 @@ export type TemplateAlignment = (typeof TEMPLATE_ALIGNMENTS)[number]
 export const TEMPLATE_DATE_FORMATS = ['dd/MM/yyyy', 'dd', 'MM', 'yy', 'yyyy'] as const
 export type TemplateDateFormat = (typeof TEMPLATE_DATE_FORMATS)[number]
 
+export function isPartialDate(format: TemplateDateFormat | undefined): boolean {
+  return format !== undefined && format !== 'dd/MM/yyyy'
+}
+
 export const TEMPLATE_PREFILL_KINDS = [
   'today',
   'email-date',
@@ -100,10 +104,24 @@ export type TemplateSaveResult =
   | { readonly ok: true; readonly template: TemplateDefinition }
   | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
 
+export type TemplatePreviewResult =
+  | {
+      readonly ok: true
+      readonly pdf: Uint8Array
+      readonly overflowFieldIds: ReadonlyArray<string>
+      readonly invalidFieldIds: ReadonlyArray<string>
+    }
+  | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
+
 export type TemplateRemoveResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
 
 export type TemplateImportFile = {
+  readonly name: string
+  readonly data: Uint8Array
+}
+
+export type TemplateFileRequest = {
   readonly name: string
   readonly data: Uint8Array
 }
@@ -115,3 +133,21 @@ export type TemplateIdRequest = {
 export type TemplateSaveRequest = {
   readonly template: TemplateDefinition
 }
+
+export type TemplateNumberProposal = {
+  readonly value: string
+  readonly used: ReadonlyArray<string>
+}
+
+export type TemplateNumberResult =
+  | ({ readonly ok: true } & TemplateNumberProposal)
+  | { readonly ok: false; readonly reason: 'missing' | 'none' | 'failed' }
+
+export type TemplateFillRequest = {
+  readonly id: string
+  readonly values: TemplateValues
+}
+
+export type TemplateValue = string | boolean
+
+export type TemplateValues = Readonly<Record<string, TemplateValue>>

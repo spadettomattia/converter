@@ -14,7 +14,13 @@ function file(): ReadyFile {
   return candidate
 }
 
-const PREFERENCES = { format: 'docx', includeAttachments: false } as const
+const PREFERENCES = {
+  format: 'docx',
+  includeAttachments: false,
+  includeReport: true,
+  defaultTemplateId: null,
+  fillEmailWidth: null
+} as const
 
 describe('buildExportRequest', () => {
   it('uses the saved preferences and the original content when there is no draft', () => {

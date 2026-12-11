@@ -103,6 +103,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     getDriveStatus: vi
       .fn<RendererApi['getDriveStatus']>()
       .mockResolvedValue({ configured: true, connected: false }),
+    uploadFormToDrive: vi
+      .fn<RendererApi['uploadFormToDrive']>()
+      .mockResolvedValue({ ok: false, reason: 'failed' }),
     uploadToDrive: vi.fn<RendererApi['uploadToDrive']>().mockResolvedValue({
       ok: true,
       fileName: 'documento.pdf',
@@ -156,6 +159,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     importTemplate: vi
       .fn<RendererApi['importTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'cancelled' }),
+    importTemplateFile: vi
+      .fn<RendererApi['importTemplateFile']>()
+      .mockResolvedValue({ ok: false, reason: 'failed' }),
     getTemplate: vi
       .fn<RendererApi['getTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'missing' }),
@@ -163,6 +169,18 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .fn<RendererApi['saveTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'missing' }),
     removeTemplate: vi.fn<RendererApi['removeTemplate']>().mockResolvedValue({ ok: true }),
+    proposeTemplateNumber: vi
+      .fn<RendererApi['proposeTemplateNumber']>()
+      .mockResolvedValue({ ok: false, reason: 'none' }),
+    fillTemplate: vi
+      .fn<RendererApi['fillTemplate']>()
+      .mockResolvedValue({ ok: false, reason: 'missing' }),
+    duplicateTemplate: vi
+      .fn<RendererApi['duplicateTemplate']>()
+      .mockResolvedValue({ ok: false, reason: 'missing' }),
+    previewTemplate: vi
+      .fn<RendererApi['previewTemplate']>()
+      .mockResolvedValue({ ok: false, reason: 'missing' }),
     onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined),
     getMailboxStatus: vi
       .fn<RendererApi['getMailboxStatus']>()

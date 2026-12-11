@@ -63,13 +63,6 @@ function buildAttachedImageNodes(document: EmailDocument): ReadonlyArray<JSONCon
   return [heading, ...images]
 }
 
-export function buildReadingContent(document: EmailDocument): JSONContent {
-  return {
-    type: 'doc',
-    content: [...buildBodyNodes(document), ...buildAttachedImageNodes(document)]
-  }
-}
-
 export function buildEditorContent(document: EmailDocument): JSONContent {
   const nodes = [
     ...buildHeaderNodes(document),

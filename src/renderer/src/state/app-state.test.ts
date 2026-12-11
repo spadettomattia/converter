@@ -68,10 +68,148 @@ describe('appReducer', () => {
       emailStep: 'choose',
       files: [],
       selectedKey: null,
-      preferences: { format: 'pdf', includeAttachments: true },
+      preferences: {
+        format: 'pdf',
+        includeAttachments: true,
+        includeReport: true,
+        defaultTemplateId: null,
+        fillEmailWidth: null
+      },
       drafts: {},
+      fills: {},
       uploaded: null,
-      driveStart: null
+      driveStart: null,
+      openTemplateId: null,
+      formFlow: false
+    })
+  })
+
+  it('opens a ready file on the fill step', () => {
+    const state = stateWith({ view: 'email', files: [ready] })
+
+    expect(appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })).toMatchObject({
+      emailStep: 'fill',
+      selectedKey: 'b'
+    })
+  })
+
+  it('keeps the form values of each email and starts over with another template', () => {
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: { capo: 'Rossi' }
+    })
+    const changed = appReducer(started, {
+      type: 'fill-value-changed',
+      key: 'b',
+      fieldId: 'auto',
+      value: true
+    })
+    const other = appReducer(changed, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'verbale',
+      values: {}
+    })
+
+    expect(changed.fills).toEqual({
+      b: { templateId: 'ods', values: { capo: 'Rossi', auto: true } }
+    })
+    expect(started.fills.b.values).toEqual({ capo: 'Rossi' })
+    expect(other.fills.b).toEqual({
+      templateId: 'verbale',
+      values: {},
+      others: { ods: { values: { capo: 'Rossi', auto: true } } }
+    })
+  })
+
+  it('keeps the proposed number with the form values', () => {
+    const number = { fieldId: 'n', proposed: '7-2026', used: ['6-2026'] }
+
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: { n: '7-2026' },
+      number
+    })
+
+    expect(started.fills.b).toEqual({ templateId: 'ods', values: { n: '7-2026' }, number })
+  })
+
+  it('gives back the values written for a template when the user switches back to it', () => {
+    const start = (state: AppState, templateId: string, values = {}): AppState =>
+      appReducer(state, { type: 'fill-started', key: 'b', templateId, values })
+    const written = appReducer(start(initialState, 'ods', { del: 'oggi' }), {
+      type: 'fill-value-changed',
+      key: 'b',
+      fieldId: 'capo',
+      value: 'Rossi'
+    })
+
+    const other = start(written, 'verbale', { luogo: 'Prati' })
+    const back = start(other, 'ods', { del: 'domani' })
+
+    expect(other.fills.b).toMatchObject({ templateId: 'verbale', values: { luogo: 'Prati' } })
+    expect(back.fills.b).toEqual({
+      templateId: 'ods',
+      values: { del: 'oggi', capo: 'Rossi' },
+      others: { verbale: { values: { luogo: 'Prati' } } }
+    })
+  })
+
+  it('keeps a file name chosen for the form and goes back to the proposed one when emptied', () => {
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: 'b',
+      templateId: 'ods',
+      values: {}
+    })
+
+    const named = appReducer(started, { type: 'fill-file-named', key: 'b', fileName: 'ODS finale' })
+    const cleared = appReducer(named, { type: 'fill-file-named', key: 'b', fileName: ' ' })
+
+    expect(named.fills.b?.fileName).toBe('ODS finale')
+    expect(cleared.fills.b).toEqual({ templateId: 'ods', values: {} })
+  })
+
+  it('ignores a form value for an email without a form', () => {
+    expect(
+      appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })
+    ).toBe(initialState)
+  })
+
+  it('remembers whether the email goes on Drive as a filled form', () => {
+    const state = stateWith({ view: 'email', files: [ready] })
+
+    const filling = appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })
+    const toFolder = appReducer(filling, { type: 'email-step-set', step: 'folder' })
+    const editing = appReducer(toFolder, { type: 'email-step-set', step: 'edit' })
+    const asIs = appReducer(filling, { type: 'file-opened', key: 'b', next: 'folder' })
+
+    expect(filling.formFlow).toBe(true)
+    expect(toFolder.formFlow).toBe(true)
+    expect(editing.formFlow).toBe(false)
+    expect(asIs.formFlow).toBe(false)
+  })
+
+  it('opens a template in the templates view and goes back to the list', () => {
+    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
+
+    expect(opened).toMatchObject({ view: 'templates', openTemplateId: 'tpl-1' })
+    expect(appReducer(opened, { type: 'template-closed' })).toMatchObject({
+      view: 'templates',
+      openTemplateId: null
+    })
+  })
+
+  it('closes the open template when leaving the templates view', () => {
+    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
+
+    expect(appReducer(opened, { type: 'view-set', view: 'email' })).toMatchObject({
+      view: 'email',
+      openTemplateId: null
     })
   })
 
@@ -123,12 +261,17 @@ describe('appReducer', () => {
       file: { ...ready, key: 'a' }
     })
     const removed = appReducer(
-      { ...resolved, selectedKey: 'a', drafts: { a: { type: 'doc' } } },
+      {
+        ...resolved,
+        selectedKey: 'a',
+        drafts: { a: { type: 'doc' } },
+        fills: { a: { templateId: 'ods', values: {} } }
+      },
       { type: 'file-removed', key: 'a' }
     )
 
     expect(resolved.files[0]).toMatchObject({ key: 'a', status: 'ready' })
-    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {} })
+    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {}, fills: {} })
   })
 
   it('ignores a resolution for a file that was removed', () => {
@@ -145,7 +288,10 @@ describe('appReducer', () => {
 
     expect(next.preferences).toEqual({
       format: 'docx',
-      includeAttachments: false
+      includeAttachments: false,
+      includeReport: true,
+      defaultTemplateId: null,
+      fillEmailWidth: null
     })
   })
 

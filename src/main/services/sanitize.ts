@@ -46,12 +46,12 @@ const ALLOWED_TAGS: ReadonlyArray<string> = [
   'col',
   'img',
   'center',
-  'font'
+  'font',
+  'style'
 ]
 
 const NON_TEXT_TAGS: ReadonlyArray<string> = [
   'script',
-  'style',
   'iframe',
   'object',
   'embed',
@@ -66,38 +66,55 @@ const NON_TEXT_TAGS: ReadonlyArray<string> = [
   'link',
   'meta',
   'base',
-  'head',
   'title',
   'noscript',
   'template'
 ]
 
-const CELL_ATTRIBUTES = ['colspan', 'rowspan', 'align', 'valign', 'width', 'height']
+const CELL_ATTRIBUTES = ['colspan', 'rowspan', 'align', 'valign', 'width', 'height', 'bgcolor']
 
 const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   a: ['href', 'title'],
-  img: ['src', 'alt', 'width', 'height', 'title'],
+  img: ['src', 'alt', 'width', 'height', 'title', 'border'],
   td: CELL_ATTRIBUTES,
   th: CELL_ATTRIBUTES,
-  table: ['width', 'align', 'cellpadding', 'cellspacing', 'border'],
+  tr: ['valign', 'height', 'bgcolor'],
+  table: ['width', 'height', 'align', 'cellpadding', 'cellspacing', 'border', 'bgcolor'],
   col: ['span', 'width'],
+  colgroup: ['span', 'width'],
   font: ['color', 'size', 'face'],
-  '*': ['style', 'align', 'dir']
+  '*': ['style', 'align', 'dir', 'class']
 }
 
 const SAFE_STYLE_VALUE = /^(?!.*(?:url\(|expression\(|javascript:|@import|\\)).+$/is
 
+const STYLESHEET_URL = /url\s*\((?:\s*"[^"]*"|\s*'[^']*'|[^)]*)\s*\)?/gi
+
+const UNSAFE_STYLESHEET_TOKEN =
+  /url\s*\(|image-set\s*\(|expression\s*\(|javascript\s*:|@import|behavior\s*:|-moz-binding/gi
+
+const STYLESHEET = /(<style>)([\s\S]*?)(<\/style>)/gi
+
 const SAFE_STYLE_PROPERTIES: ReadonlyArray<string> = [
   'color',
+  'background',
   'background-color',
+  'font',
   'font-family',
   'font-size',
   'font-weight',
   'font-style',
+  'font-variant',
+  'letter-spacing',
+  'word-spacing',
   'text-decoration',
   'text-align',
+  'text-indent',
+  'text-transform',
+  'text-overflow',
   'vertical-align',
   'line-height',
+  'direction',
   'margin',
   'margin-top',
   'margin-right',
@@ -116,12 +133,48 @@ const SAFE_STYLE_PROPERTIES: ReadonlyArray<string> = [
   'border-color',
   'border-style',
   'border-width',
+  'border-top-color',
+  'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'border-radius',
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
   'border-collapse',
+  'border-spacing',
+  'table-layout',
   'width',
+  'min-width',
   'max-width',
   'height',
+  'min-height',
+  'max-height',
+  'box-sizing',
   'display',
-  'white-space'
+  'float',
+  'clear',
+  'overflow',
+  'overflow-x',
+  'overflow-y',
+  'opacity',
+  'visibility',
+  'list-style',
+  'list-style-type',
+  'list-style-position',
+  'white-space',
+  'word-break',
+  'word-wrap',
+  'overflow-wrap'
 ]
 
 const ALLOWED_STYLES: Record<string, Record<string, RegExp[]>> = {
@@ -131,6 +184,27 @@ const ALLOWED_STYLES: Record<string, Record<string, RegExp[]>> = {
 const REMOTE_SOURCE = /^\s*(?:https?:)?\/\//i
 const CID_SOURCE = /^\s*cid:/i
 const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|bmp)[;,]/i
+
+function neutralizeStylesheet(css: string): string {
+  return css
+    .replace(/\\/g, '')
+    .replace(STYLESHEET_URL, 'none')
+    .replace(UNSAFE_STYLESHEET_TOKEN, (token) => (token.startsWith('@') ? '@blocked' : 'blocked'))
+}
+
+function neutralizeStylesheets(html: string): string {
+  return html.replace(
+    STYLESHEET,
+    (_match, open: string, css: string, close: string) => open + neutralizeStylesheet(css) + close
+  )
+}
+
+function bodyAsDiv(attribs: Record<string, string>): Record<string, string> {
+  const { bgcolor, style, ...rest } = attribs
+  const background = bgcolor ? `background-color:${bgcolor};` : ''
+  const merged = `${background}${style ?? ''}`
+  return merged ? { ...rest, style: merged } : rest
+}
 
 function normalizeContentId(value: string): string {
   return value.trim().replace(/^<|>$/g, '').toLowerCase()
@@ -166,8 +240,10 @@ export function sanitizeEmailHtml(
     allowedSchemes: ['http', 'https', 'mailto'],
     allowedSchemesByTag: { img: ['data'] },
     allowProtocolRelative: false,
+    allowVulnerableTags: true,
     nonTextTags: [...NON_TEXT_TAGS],
     transformTags: {
+      body: (_tagName, attribs) => ({ tagName: 'div', attribs: bodyAsDiv(attribs) }),
       img: (tagName, attribs) => {
         const { source, remote } = resolveImageSource(attribs.src ?? '', normalizedImages)
         remoteImages.blocked = remoteImages.blocked || remote
@@ -179,7 +255,7 @@ export function sanitizeEmailHtml(
   }
 
   return {
-    html: sanitizeHtml(html, options),
+    html: neutralizeStylesheets(sanitizeHtml(html, options)),
     hasBlockedRemoteImages: remoteImages.blocked
   }
 }

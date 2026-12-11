@@ -87,22 +87,21 @@ export function EmailSources({
   return (
     <div
       data-testid="email-toolbar"
-      className="@container mb-3.5 flex flex-nowrap items-center gap-3"
+      className="@container mb-3.5 flex flex-nowrap items-center gap-1"
     >
       <SearchField
-        containerClassName="min-w-48 flex-1"
+        containerClassName="min-w-48 flex-1 rounded-l-[24px] rounded-r-[12px] transition-[border-radius] focus-within:rounded-r-[24px] hover:rounded-r-[24px]"
         aria-label="Cerca per oggetto o mittente"
         placeholder="Cerca per oggetto o mittente"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
       />
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="text-xs font-medium text-on-surface-variant @max-2xl:hidden">Mostra</span>
+      <div className="flex shrink-0">
         <Select value={value} onValueChange={handleChange}>
           <SelectTrigger
             aria-label="Origine delle email"
             data-testid="email-source-select"
-            className="h-10 w-[220px] @max-2xl:w-auto @max-2xl:max-w-32"
+            className="h-12 w-[230px] rounded-l-[12px] rounded-r-[24px] border-0 bg-surface-container-high pr-4 pl-4 text-[15px] transition-[border-radius,background-color] hover:rounded-l-[24px] hover:bg-surface-container-highest data-[state=open]:rounded-[24px] [&[data-state=open]>[data-slot=icon]:last-child]:rotate-180 [&>[data-slot=icon]:last-child]:transition-transform @max-2xl:w-auto @max-2xl:max-w-36"
           >
             <SelectValue>
               <span className="flex min-w-0 items-center gap-2">

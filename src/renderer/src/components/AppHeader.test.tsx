@@ -32,6 +32,16 @@ describe('AppHeader', () => {
     expect(screen.getByTestId('nav-drive')).toHaveAttribute('aria-current', 'page')
   })
 
+  it('adds the templates section after Google Drive', () => {
+    const onNavigate = vi.fn()
+    render(<AppHeader view="templates" onNavigate={onNavigate} />)
+
+    expect(screen.getByTestId('nav-templates')).toHaveTextContent(/^assignmentModelli$/)
+    expect(screen.getByTestId('nav-templates')).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(screen.getByTestId('nav-email'))
+    expect(onNavigate).toHaveBeenCalledWith('email')
+  })
+
   it('draws the active indicator only under the current section', () => {
     render(<AppHeader view="email" onNavigate={vi.fn()} />)
 

@@ -95,6 +95,7 @@ function textToHtml(text: string): string {
 
 function htmlToText(html: string): string {
   return html
+    .replace(/<style>[\s\S]*?<\/style>/gi, '')
     .replace(/<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6]|blockquote)>/gi, '\n')
     .replace(/<[^>]*>/g, '')
     .replace(/&nbsp;/g, ' ')

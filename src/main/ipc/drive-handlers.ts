@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
+import type { OutputFormat } from '../../shared/output-format'
 
 import {
   IPC_CHANNELS,
@@ -18,6 +19,7 @@ import {
   type DriveUploadFailureReason,
   type DriveUploadResult
 } from '../../shared/ipc'
+import { MAX_FILE_NAME_LENGTH } from '../../shared/limits'
 import {
   DRIVE_FILE_ID_PATTERN,
   DRIVE_FILE_URL_PREFIX,
@@ -26,6 +28,7 @@ import {
 import type { DriveService } from '../services/google/drive-service'
 import type { EmailStore } from '../services/email-store'
 import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
+import type { FormBuilder } from '../services/templates/template-form'
 import {
   driveAttachmentsRequestSchema,
   driveCloudStatusRequestSchema,
@@ -35,7 +38,8 @@ import {
   driveSharingChangeSchema,
   driveSharingRequestSchema,
   driveRenameRequestSchema,
-  driveTrashRequestSchema
+  driveTrashRequestSchema,
+  templateFillRequestSchema
 } from './schemas'
 import {
   documentFileFor,
@@ -50,6 +54,7 @@ export type DriveHandlerDeps = {
   readonly store: EmailStore
   readonly service: DriveService
   readonly exportBytes: ExportBytes
+  readonly forms: FormBuilder
   readonly openExternal: (url: string) => Promise<void>
   readonly logError: (error: unknown) => void
 }
@@ -105,6 +110,68 @@ export async function handleDriveUpload(
     folderId.data,
     prepareAttachmentFiles(resolved.attachments, [])
   )
+}
+
+const formUploadSchema = z.object({
+  folderId: driveFolderIdSchema,
+  form: templateFillRequestSchema,
+  includeReport: z.boolean(),
+  fileName: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH).optional()
+})
+
+const REPORT_FILE_ID = 'report'
+const REPORT_NAME_SUFFIX = ' (segnalazione)'
+
+function reportFileFor(
+  subject: string,
+  format: OutputFormat,
+  formFileName: string
+): { readonly fileName: string; readonly mimeType: string } {
+  const file = documentFileFor(subject, format)
+  if (file.fileName.toLowerCase() !== formFileName.toLowerCase()) {
+    return file
+  }
+  return documentFileFor(`${subject}${REPORT_NAME_SUFFIX}`, format)
+}
+const FORM_MIME_TYPE = 'application/pdf'
+
+export async function handleDriveFormUpload(
+  payload: unknown,
+  { store, service, exportBytes, forms, logError }: DriveHandlerDeps
+): Promise<DriveUploadResult> {
+  const resolved = resolveExportRequest(payload, store)
+  const request = formUploadSchema.safeParse(payload)
+  if (!resolved || !request.success) {
+    return fail('invalid')
+  }
+  if (!service.isConfigured()) {
+    return fail('not-configured')
+  }
+  const form = await forms(request.data.form, request.data.fileName)
+  if (!form) {
+    return fail('failed')
+  }
+  const report = request.data.includeReport
+    ? await produceBytes(resolved.input, exportBytes, logError)
+    : null
+  if (report && !report.ok) {
+    return fail(report.reason)
+  }
+  const reportFile = report && {
+    id: REPORT_FILE_ID,
+    ...reportFileFor(resolved.subject, resolved.format, form.fileName),
+    bytes: report.bytes
+  }
+  const reserved = [form.fileName, ...(reportFile ? [reportFile.fileName] : [])]
+  const result = await service.upload(
+    { fileName: form.fileName, mimeType: FORM_MIME_TYPE, bytes: form.bytes },
+    request.data.folderId,
+    [...(reportFile ? [reportFile] : []), ...prepareAttachmentFiles(resolved.attachments, reserved)]
+  )
+  if (result.ok) {
+    await form.markUsed().catch(logError)
+  }
+  return result
 }
 
 export async function handleDriveUploadAttachments(
@@ -219,6 +286,9 @@ export function registerDriveHandlers(config: DriveHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.driveUpload, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveUpload(payload, config) : fail('invalid')
+  )
+  ipcMain.handle(IPC_CHANNELS.driveUploadForm, (event, payload: unknown) =>
+    isTrusted(event) ? handleDriveFormUpload(payload, config) : fail('invalid')
   )
   ipcMain.handle(IPC_CHANNELS.driveUploadAttachments, (event, payload: unknown) =>
     isTrusted(event) ? handleDriveUploadAttachments(payload, config) : fail('invalid')

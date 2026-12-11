@@ -42,9 +42,22 @@ import {
   MAX_MAIL_ACCOUNT_FILE_BYTES
 } from './services/mailbox/mail-account-store'
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
-import { importTemplateFromPath } from './services/templates/template-service'
+import { fillTemplatePdf } from './services/templates/fill-pdf'
+import { createCounterStore, type CounterStore } from './services/templates/counter-store'
+import { createFormBuilder, type FormBuilder } from './services/templates/template-form'
+import { proposeTemplateNumber } from './services/templates/template-number'
+import { fillStoredTemplate, previewTemplate } from './services/templates/template-preview'
+import {
+  importTemplateFromData,
+  importTemplateFromPath
+} from './services/templates/template-service'
 import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
-import type { TemplateImportResult } from '../shared/template'
+import type {
+  TemplateFillRequest,
+  TemplateImportResult,
+  TemplateNumberResult,
+  TemplatePreviewResult
+} from '../shared/template'
 
 const AUTH_TIMEOUT_MS = 5 * 60 * 1000
 const TOKEN_FILE_NAME = 'google-token.bin'
@@ -209,9 +222,10 @@ export function createAppTemplateStore(): TemplateStore {
   })
 }
 
-export function createTemplateImporter(
-  store: TemplateStore
-): (path: string) => Promise<TemplateImportResult> {
+export function createTemplateImporter(store: TemplateStore): {
+  readonly importFromPath: (path: string) => Promise<TemplateImportResult>
+  readonly importFromData: (name: string, data: Uint8Array) => Promise<TemplateImportResult>
+} {
   const deps = {
     store,
     fileSize: async (path: string) => (await stat(path)).size,
@@ -219,7 +233,62 @@ export function createTemplateImporter(
     baseName: basename,
     logError: logError('Template import failed')
   }
-  return (path) => importTemplateFromPath(deps, path)
+  return {
+    importFromPath: (path) => importTemplateFromPath(deps, path),
+    importFromData: (name, data) => importTemplateFromData(deps, name, data)
+  }
+}
+
+export type TemplateFiller = {
+  readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
+  readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
+}
+
+const TEMPLATE_COUNTERS_FILE_NAME = 'template-counters.json'
+
+export function createAppCounterStore(): CounterStore {
+  return createCounterStore({
+    path: join(app.getPath('userData'), TEMPLATE_COUNTERS_FILE_NAME),
+    newId: randomUUID,
+    fs: {
+      readFile: readHead,
+      writeFile: (path, data) => writeFile(path, data),
+      rename,
+      rm: (path) => rm(path, { force: true })
+    },
+    logError: logError('Template counters failed')
+  })
+}
+
+export function createTemplateNumberer(
+  store: TemplateStore,
+  counters: CounterStore
+): (id: string) => Promise<TemplateNumberResult> {
+  const deps = { getTemplate: (id: string) => store.get(id), counters, now: () => new Date() }
+  return (id) => proposeTemplateNumber(deps, id)
+}
+
+export function createAppFormBuilder(store: TemplateStore, counters: CounterStore): FormBuilder {
+  return createFormBuilder({
+    getTemplate: (id) => store.get(id),
+    fill: fillTemplatePdf,
+    counters,
+    now: () => new Date(),
+    logError: logError('Template form failed')
+  })
+}
+
+export function createTemplateFiller(store: TemplateStore): TemplateFiller {
+  const deps = {
+    getTemplate: (id: string) => store.get(id),
+    fill: fillTemplatePdf,
+    now: () => new Date(),
+    logError: logError('Template fill failed')
+  }
+  return {
+    preview: (template) => previewTemplate(deps, template),
+    fill: (request) => fillStoredTemplate(deps, request)
+  }
 }
 
 export async function pickTemplatePdf(event: IpcMainInvokeEvent): Promise<string | null> {

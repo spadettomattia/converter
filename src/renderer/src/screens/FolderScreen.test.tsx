@@ -142,6 +142,60 @@ describe('FolderScreen destination', () => {
     })
   })
 
+  it('uploads the filled form with the report when the email came through the form', async () => {
+    const api = setup()
+    const template = {
+      schemaVersion: 1 as const,
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Ordine di Servizio',
+      pages: [{ width: 595, height: 842, originX: 0, originY: 0, rotation: 0 as const }],
+      fields: [],
+      fileNamePattern: 'ODS {campo:capo}',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z'
+    }
+    api.getTemplate.mockResolvedValue({ ok: true, template, pdf: new Uint8Array([1]) })
+    api.uploadFormToDrive.mockResolvedValue({
+      ok: true,
+      fileName: 'ODS Rossi.pdf',
+      fileId: 'f1',
+      folderName: 'Contratti',
+      folderId: 'mine-1',
+      attachments: { uploaded: 1, failed: [] }
+    })
+    const fill = { templateId: template.id, values: { capo: 'Rossi' } }
+    const { getState } = renderFolder({ formFlow: true, fills: { k1: fill } })
+
+    expect(await screen.findByTestId('form-file-name')).toHaveValue('ODS Rossi')
+    fireEvent.change(screen.getByTestId('form-file-name'), { target: { value: 'ODS 7/2026' } })
+    await openFolder('mine-1')
+    fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))
+    expect(await screen.findByTestId('upload-confirm-dialog')).toHaveTextContent('«ODS 7-2026.pdf»')
+    fireEvent.click(screen.getByTestId('upload-confirm-yes'))
+
+    await waitFor(() => expect(getState().emailStep).toBe('done'))
+    expect(api.uploadFormToDrive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        folderId: 'mine-1',
+        form: { id: template.id, values: fill.values },
+        includeReport: true,
+        fileName: 'ODS 7/2026'
+      })
+    )
+    expect(api.uploadToDrive).not.toHaveBeenCalled()
+  })
+
+  it('goes back to the form and can leave the report out', async () => {
+    setup()
+    const fill = { templateId: '11111111-1111-4111-8111-111111111111', values: {} }
+    const { getState } = renderFolder({ formFlow: true, fills: { k1: fill } })
+
+    fireEvent.click(await screen.findByTestId('form-include-report'))
+    expect(getState().preferences.includeReport).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Torna al modulo' }))
+    expect(getState().emailStep).toBe('fill')
+  })
+
   it('asks for confirmation naming file and folder before uploading', async () => {
     const api = setup()
     renderFolder()
@@ -196,7 +250,15 @@ describe('FolderScreen destination', () => {
 
   it('omits the attachments sentence when they are not included', async () => {
     setup()
-    renderFolder({ preferences: { format: 'pdf', includeAttachments: false } })
+    renderFolder({
+      preferences: {
+        format: 'pdf',
+        includeAttachments: false,
+        includeReport: true,
+        defaultTemplateId: null,
+        fillEmailWidth: null
+      }
+    })
     await openFolder('mine-1')
 
     fireEvent.click(await screen.findByRole('button', { name: /Mettilo in «Contratti»/ }))

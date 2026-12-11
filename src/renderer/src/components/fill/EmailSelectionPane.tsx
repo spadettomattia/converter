@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 import type { TemplateField, TemplateValues } from '@shared/template'
 
-import { ReadOnlyDocument } from '@renderer/components/DocumentPreview'
+import { EmailBody, type EmailDocumentListener } from '@renderer/components/EmailBody'
 import { Icon } from '@renderer/components/ui/icon'
-import { buildReadingContent } from '@renderer/lib/editor-content'
 import { formatDateTime, formatSenderName } from '@renderer/lib/format'
 import { appendsText, insertedValue } from '@renderer/lib/selection-insert'
 import type { ReadyFile } from '@renderer/state/app-state'
@@ -69,24 +68,28 @@ function effectOf(target: Target, values: TemplateValues): string | null {
   return appendsText(target.field) ? 'aggiunge in fondo' : 'sostituisce'
 }
 
-function readSelection(container: HTMLElement, body: HTMLElement): SelectedText | null {
-  const selection = window.getSelection()
-  const text = selection?.toString().replace(/\s+/g, ' ').trim() ?? ''
-  if (
-    !selection ||
-    !text ||
-    !body.contains(selection.anchorNode) ||
-    !body.contains(selection.focusNode)
-  ) {
+function selectedText(doc: Document): string {
+  return doc.getSelection()?.toString().replace(/\s+/g, ' ').trim() ?? ''
+}
+
+function readSelection(
+  container: HTMLElement,
+  frame: HTMLIFrameElement,
+  doc: Document
+): SelectedText | null {
+  const selection = doc.getSelection()
+  const text = selectedText(doc)
+  if (!selection || !text || selection.rangeCount === 0) {
     return null
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect()
+  const frameBox = frame.getBoundingClientRect()
   const box = container.getBoundingClientRect()
   const maxLeft = Math.max(MENU_MARGIN, box.width - MENU_WIDTH - MENU_MARGIN)
   return {
     text,
-    top: rect.bottom - box.top + container.scrollTop + MENU_MARGIN,
-    left: Math.min(Math.max(MENU_MARGIN, rect.left - box.left), maxLeft)
+    top: frameBox.top + rect.bottom - box.top + container.scrollTop + MENU_MARGIN,
+    left: Math.min(Math.max(MENU_MARGIN, frameBox.left + rect.left - box.left), maxLeft)
   }
 }
 
@@ -146,38 +149,48 @@ export function EmailSelectionPane({
   onInsert
 }: EmailSelectionPaneProps): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
-  const body = useRef<HTMLDivElement>(null)
+  const frameDocument = useRef<Document | null>(null)
   const [selected, setSelected] = useState<SelectedText | null>(null)
-  const content = useMemo(() => buildReadingContent(file.document), [file.document])
   const targets = useMemo(
     () => (selected ? targetsFor(selected.text, fields, values, currentId) : []),
     [selected, fields, values, currentId]
   )
   const { document } = file
 
-  useEffect(() => {
-    if (!selected) {
-      return undefined
+  const listenToFrame = useCallback<EmailDocumentListener>((frame, doc) => {
+    frameDocument.current = doc
+    const update = (): void => {
+      if (container.current) {
+        setSelected(readSelection(container.current, frame, doc))
+      }
     }
     const dropWhenGone = (): void => {
-      if (window.getSelection()?.toString().trim() === '') {
+      if (selectedText(doc) === '') {
         setSelected(null)
       }
     }
-    window.document.addEventListener('selectionchange', dropWhenGone)
-    return () => window.document.removeEventListener('selectionchange', dropWhenGone)
-  }, [selected])
-
-  function updateSelection(): void {
-    if (container.current && body.current) {
-      setSelected(readSelection(container.current, body.current))
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setSelected(null)
+      }
     }
-  }
+    doc.addEventListener('mouseup', update)
+    doc.addEventListener('keyup', update)
+    doc.addEventListener('keydown', closeOnEscape)
+    doc.addEventListener('selectionchange', dropWhenGone)
+    return () => {
+      doc.removeEventListener('mouseup', update)
+      doc.removeEventListener('keyup', update)
+      doc.removeEventListener('keydown', closeOnEscape)
+      doc.removeEventListener('selectionchange', dropWhenGone)
+      frameDocument.current = null
+    }
+  }, [])
 
   function insert(target: Target): void {
     onInsert(target.field, target.value)
     setSelected(null)
-    window.getSelection()?.removeAllRanges()
+    frameDocument.current?.getSelection()?.removeAllRanges()
   }
 
   return (
@@ -196,12 +209,8 @@ export function EmailSelectionPane({
             .join(' · ')}
         </p>
       </div>
-      <div ref={body} className="px-4 py-3" onMouseUp={updateSelection} onKeyUp={updateSelection}>
-        <ReadOnlyDocument
-          content={content}
-          testId="fill-email-body"
-          className="text-sm leading-relaxed"
-        />
+      <div className="px-4 py-3">
+        <EmailBody document={document} testId="fill-email-body" onDocument={listenToFrame} />
       </div>
       {selected && targets.length > 0 && (
         <InsertMenu

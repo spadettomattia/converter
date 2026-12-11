@@ -14,7 +14,7 @@ import {
   okResult,
   type MockApi
 } from '@renderer/test/mock-api'
-import { renderScreen } from '@renderer/test/screen-harness'
+import { frameBody, renderScreen } from '@renderer/test/screen-harness'
 
 const DOWNLOADS: EmlFolderListing = {
   folderLabel: 'Download',
@@ -93,7 +93,9 @@ describe('ChooseScreen email preview', () => {
     expect(within(preview).getByTestId('email-preview-sender')).toHaveTextContent(
       'Anna Rossi <anna.rossi@example.com>'
     )
-    expect(await within(preview).findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(frameBody(await within(preview).findByTestId('email-preview-body'))).toHaveTextContent(
+      BODY
+    )
     expect(within(preview).getByTestId('email-preview-attachments')).toHaveTextContent(
       'fattura.pdf'
     )
@@ -107,7 +109,9 @@ describe('ChooseScreen email preview', () => {
 
     expect(api.openMailboxMessage).toHaveBeenCalledWith('m1')
     expect(screen.getByTestId('mailbox-folder-nav')).toBeInTheDocument()
-    expect(await within(preview).findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(frameBody(await within(preview).findByTestId('email-preview-body'))).toHaveTextContent(
+      BODY
+    )
   })
 
   it('shows a loading window right away and the email once it is read', async () => {
@@ -139,7 +143,7 @@ describe('ChooseScreen email preview', () => {
       })
     )
 
-    expect(await screen.findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(frameBody(await screen.findByTestId('email-preview-body'))).toHaveTextContent(BODY)
     expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
   })
 
@@ -195,7 +199,7 @@ describe('ChooseScreen email preview', () => {
     fireEvent.click(await screen.findByTestId('email-row-fresh-open'))
 
     expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
-    expect(await screen.findByTestId('email-preview-body')).toHaveTextContent(BODY)
+    expect(frameBody(await screen.findByTestId('email-preview-body'))).toHaveTextContent(BODY)
     expect(api.openListedEml).not.toHaveBeenCalled()
   })
 

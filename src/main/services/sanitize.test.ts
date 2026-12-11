@@ -35,17 +35,36 @@ describe('sanitizeEmailHtml', () => {
       expect(result.html).toContain('href="http://example.org"')
     })
 
-    it('unwraps html and body tags while keeping their content', () => {
+    it('unwraps the html tag and turns the body into a div', () => {
       const result = sanitizeEmailHtml('<html><body><p>Body</p></body></html>', NO_IMAGES)
 
-      expect(result.html).toBe('<p>Body</p>')
+      expect(result.html).toBe('<div><p>Body</p></div>')
+    })
+
+    it('keeps the body background color and style on the div that replaces it', () => {
+      const result = sanitizeEmailHtml(
+        '<body bgcolor="#f4f4f4" style="margin: 0"><p>Body</p></body>',
+        NO_IMAGES
+      )
+
+      expect(result.html).toBe('<div style="background-color:#f4f4f4;margin:0"><p>Body</p></div>')
+    })
+
+    it('keeps the layout attributes of email tables', () => {
+      const result = sanitizeEmailHtml(
+        '<table class="wrapper" bgcolor="#ffffff" height="100"><tr valign="top" bgcolor="#eee"><td bgcolor="#000" class="cell">x</td></tr></table>',
+        NO_IMAGES
+      )
+
+      expect(result.html).toContain('<table class="wrapper" bgcolor="#ffffff" height="100">')
+      expect(result.html).toContain('<tr valign="top" bgcolor="#eee">')
+      expect(result.html).toContain('<td bgcolor="#000" class="cell">x</td>')
     })
   })
 
   describe('dangerous elements', () => {
     it.each([
       ['script', '<script>alert(1)</script>'],
-      ['style', '<style>p{color:red}</style>'],
       ['iframe', '<iframe src="https://example.com">inner</iframe>'],
       ['object', '<object data="x">inner</object>'],
       ['embed', '<embed src="x">'],
@@ -96,7 +115,53 @@ describe('sanitizeEmailHtml', () => {
     })
   })
 
+  describe('stylesheets', () => {
+    it('keeps the stylesheet of the head and drops its title', () => {
+      const result = sanitizeEmailHtml(
+        '<html><head><title>Promo</title><style>.cell { padding: 8px; }</style></head><body><p class="cell">x</p></body></html>',
+        NO_IMAGES
+      )
+
+      expect(result.html).toBe(
+        '<style>.cell { padding: 8px; }</style><div><p class="cell">x</p></div>'
+      )
+    })
+
+    it.each([
+      ['url()', '.a { background: url("https://tracker.example.com/a.png") }'],
+      ['escaped url', '.a { background: u\\72l(https://tracker.example.com/a.png) }'],
+      ['@import', '@import "https://tracker.example.com/a.css"; .a { color: red }'],
+      ['expression()', '.a { width: expression(alert(1)) }'],
+      ['javascript:', '.a { background: javascript:alert(1) }'],
+      ['-moz-binding', '.a { -moz-binding: x }']
+    ])('neutralizes %s inside a stylesheet', (_name, css) => {
+      const result = sanitizeEmailHtml(`<style>${css}</style><p>x</p>`, NO_IMAGES)
+
+      expect(result.html).toMatch(/^<style>.*<\/style><p>x<\/p>$/s)
+      expect(result.html).not.toMatch(/\\|url\(|@import|expression\(|javascript:|-moz-binding/i)
+    })
+
+    it('keeps the stylesheet text from closing the style element early', () => {
+      const result = sanitizeEmailHtml('<style>p{}</style><p>&lt;/style&gt;</p>', NO_IMAGES)
+
+      expect(result.html).toBe('<style>p{}</style><p>&lt;/style&gt;</p>')
+    })
+  })
+
   describe('inline styles', () => {
+    it('keeps the properties used to hide the preview text and round boxes', () => {
+      const result = sanitizeEmailHtml(
+        '<div style="display: none; max-height: 0; overflow: hidden; opacity: 0; border-radius: 8px">x</div>',
+        NO_IMAGES
+      )
+
+      expect(result.html).toContain('display:none')
+      expect(result.html).toContain('max-height:0')
+      expect(result.html).toContain('overflow:hidden')
+      expect(result.html).toContain('opacity:0')
+      expect(result.html).toContain('border-radius:8px')
+    })
+
     it('keeps allowed css properties', () => {
       const result = sanitizeEmailHtml(
         '<p style="color: red; font-weight: bold; margin-top: 4px">x</p>',

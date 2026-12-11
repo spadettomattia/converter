@@ -70,3 +70,13 @@ export function renderScreen(
   render(<Wrapper />)
   return { dispatch, getState: () => current }
 }
+
+export function frameBody(element: HTMLElement): HTMLElement {
+  const frameDocument = (element as HTMLIFrameElement).contentDocument
+  const frameWindow = frameDocument?.defaultView
+  if (!frameDocument || !frameWindow) {
+    throw new Error('The email frame has no document')
+  }
+  frameWindow.Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+  return frameDocument.body
+}

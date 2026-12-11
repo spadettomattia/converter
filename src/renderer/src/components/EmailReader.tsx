@@ -1,16 +1,15 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import { isFileAttachment } from '@shared/attachments'
 import type { AttachmentMeta } from '@shared/email'
 import type { OpenAttachmentResult } from '@shared/ipc'
 
-import { ReadOnlyDocument } from '@renderer/components/DocumentPreview'
+import { EmailBody } from '@renderer/components/EmailBody'
 import { SenderAvatar } from '@renderer/components/SenderAvatar'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { Tooltip } from '@renderer/components/ui/tooltip'
-import { buildReadingContent } from '@renderer/lib/editor-content'
 import {
   formatAddresses,
   formatAttachmentCount,
@@ -133,12 +132,12 @@ function Attachments({
 }
 
 type ReaderFrameProps = {
-  toolbar: React.ReactNode
+  actions: React.ReactNode
   children: React.ReactNode
   onClose: () => void
 }
 
-function ReaderFrame({ toolbar, children, onClose }: ReaderFrameProps): React.JSX.Element {
+function ReaderFrame({ actions, children, onClose }: ReaderFrameProps): React.JSX.Element {
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -155,10 +154,13 @@ function ReaderFrame({ toolbar, children, onClose }: ReaderFrameProps): React.JS
           }}
           className="fixed top-[calc(50%+env(titlebar-area-height,0px)/2)] left-1/2 z-50 flex h-[calc(100vh-48px-env(titlebar-area-height,0px))] w-[min(960px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface-container-low text-on-surface shadow-[0_8px_28px_rgb(0_0_0/0.25)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
-          <div className="flex h-14 shrink-0 items-center gap-1 border-b border-outline-variant px-2">
-            {toolbar}
+          <div className="flex h-14 shrink-0 items-center border-b border-outline-variant px-2">
+            <ToolbarIcon icon="close" label="Chiudi" onClick={onClose} />
           </div>
           {children}
+          <div className="flex h-16 shrink-0 items-center justify-end gap-1 border-t border-outline-variant px-4">
+            {actions}
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -185,7 +187,6 @@ function ReaderLoading(): React.JSX.Element {
 
 function ReaderContent({ file }: { file: ReadyFile }): React.JSX.Element {
   const { document } = file
-  const content = useMemo(() => buildReadingContent(document), [document])
   const senderName = formatSenderName(document.from) || file.name
   const to = formatAddresses(document.to)
   const fileAttachments = document.attachments.filter(isFileAttachment)
@@ -210,12 +211,8 @@ function ReaderContent({ file }: { file: ReadyFile }): React.JSX.Element {
           {formatDateTime(document.date)}
         </span>
       </div>
-      <div className="mt-4 pl-14">
-        <ReadOnlyDocument
-          content={content}
-          testId="email-preview-body"
-          className="text-[15px] leading-[1.7]"
-        />
+      <div className="mt-4">
+        <EmailBody document={document} testId="email-preview-body" />
         <Attachments emailId={file.emailId} attachments={fileAttachments} />
       </div>
     </div>
@@ -234,11 +231,12 @@ export function EmailReader({
   return (
     <ReaderFrame
       onClose={onClose}
-      toolbar={
+      actions={
         <>
-          <ToolbarIcon icon="close" label="Chiudi" onClick={onClose} />
-          <span className="flex-1" />
-          <ToolbarIcon icon="save" label="Salva sul computer" disabled={locked} onClick={onSave} />
+          <Button variant="tonal" disabled={locked} onClick={onSave}>
+            <Icon name="save" size={20} />
+            Salva sul computer
+          </Button>
           <Button className="ml-2" disabled={locked} onClick={onPutOnDrive}>
             <Icon name="add_to_drive" size={20} />
             Metti su Drive

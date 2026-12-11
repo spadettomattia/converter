@@ -146,7 +146,8 @@ describe('parseEml with a hostile html email', () => {
   it('removes every dangerous construct and keeps the safe content', async () => {
     const { document } = await parseEml(fixture('hostile-html.eml'))
 
-    expect(document.html).not.toMatch(/script|onerror|onload|javascript|iframe|svg|tracker|<style/i)
+    expect(document.html).not.toMatch(/script|onerror|onload|javascript|iframe|svg|tracker|url\(/i)
+    expect(document.html).toContain('<style>body{background:none}</style>')
     expect(document.html).toContain('Contenuto <b>sicuro</b>')
     expect(document.html).toContain('<a href="https://example.com/ok">link ok</a>')
     expect(document.html).toContain('color:red')

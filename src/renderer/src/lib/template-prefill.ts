@@ -51,6 +51,7 @@ function tidy(text: string): string {
 
 function htmlText(html: string): string {
   const body = new DOMParser().parseFromString(html, 'text/html').body
+  body.querySelectorAll('style').forEach((element) => element.remove())
   body.querySelectorAll(BLOCK_ELEMENTS).forEach((element) => element.append('\n'))
   return body.textContent ?? ''
 }

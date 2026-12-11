@@ -4,7 +4,7 @@ import type { RendererApi } from '@shared/api'
 import type { TemplateDefinition, TemplateField, TemplateSummary } from '@shared/template'
 
 import { installMockApi } from '@renderer/test/mock-api'
-import { renderScreen, stateFor } from '@renderer/test/screen-harness'
+import { frameBody, renderScreen, stateFor } from '@renderer/test/screen-harness'
 
 import { FillScreen } from './FillScreen'
 
@@ -175,16 +175,16 @@ describe('FillScreen', () => {
     installTemplates()
     const { getState } = renderScreen(FillScreen, fillState())
     await openField('zona')
-    const body = await screen.findByTestId('fill-email-body')
+    const body = frameBody(await screen.findByTestId('fill-email-body'))
     await waitFor(() => expect(body).toHaveTextContent('materassi'))
 
     const textNode = within(body).getByText(/materassi/).firstChild as Text
-    const range = document.createRange()
+    const range = body.ownerDocument.createRange()
     range.setStart(textNode, 3)
     range.setEnd(textNode, 20)
     act(() => {
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
+      body.ownerDocument.getSelection()?.removeAllRanges()
+      body.ownerDocument.getSelection()?.addRange(range)
     })
     fireEvent.mouseUp(body)
     fireEvent.click(await screen.findByTestId('fill-insert-zona'))
@@ -198,13 +198,13 @@ describe('FillScreen', () => {
     ])
     const { getState } = renderScreen(FillScreen, fillState())
     await openField('zona')
-    const body = await screen.findByTestId('fill-email-body')
+    const body = frameBody(await screen.findByTestId('fill-email-body'))
     await waitFor(() => expect(body).toHaveTextContent('materassi'))
-    const range = document.createRange()
+    const range = body.ownerDocument.createRange()
     range.selectNodeContents(within(body).getByText(/materassi/))
     act(() => {
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
+      body.ownerDocument.getSelection()?.removeAllRanges()
+      body.ownerDocument.getSelection()?.addRange(range)
     })
     fireEvent.mouseUp(body)
 
@@ -222,20 +222,20 @@ describe('FillScreen', () => {
     installTemplates()
     renderScreen(FillScreen, fillState())
     await openField('zona')
-    const body = await screen.findByTestId('fill-email-body')
+    const body = frameBody(await screen.findByTestId('fill-email-body'))
     await waitFor(() => expect(body).toHaveTextContent('materassi'))
-    const range = document.createRange()
+    const range = body.ownerDocument.createRange()
     range.selectNodeContents(within(body).getByText(/materassi/))
     act(() => {
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
+      body.ownerDocument.getSelection()?.removeAllRanges()
+      body.ownerDocument.getSelection()?.addRange(range)
     })
     fireEvent.mouseUp(body)
     expect(await screen.findByTestId('fill-insert-menu')).toBeVisible()
 
     act(() => {
-      window.getSelection()?.removeAllRanges()
-      document.dispatchEvent(new Event('selectionchange'))
+      body.ownerDocument.getSelection()?.removeAllRanges()
+      body.ownerDocument.dispatchEvent(new Event('selectionchange'))
     })
 
     expect(screen.queryByTestId('fill-insert-menu')).not.toBeInTheDocument()

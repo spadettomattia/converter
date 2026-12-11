@@ -17,25 +17,30 @@ export function PdfPageView({ pdf, pageIndex, scale }: PdfPageViewProps): React.
   useEffect(() => {
     let cancelled = false
     let cancelRender = (): void => undefined
+    const offscreen = document.createElement('canvas')
     void pdf
       .getPage(pageIndex + 1)
       .then((page) => {
-        const target = canvas.current
-        if (cancelled || !target) {
+        if (cancelled) {
           return
         }
         const ratio = Math.min(window.devicePixelRatio || 1, OUTPUT_SCALE_LIMIT)
         const viewport = page.getViewport({ scale: scale * ratio })
-        target.width = Math.floor(viewport.width)
-        target.height = Math.floor(viewport.height)
-        const task = page.render({ canvas: target, viewport })
+        offscreen.width = Math.floor(viewport.width)
+        offscreen.height = Math.floor(viewport.height)
+        const task = page.render({ canvas: offscreen, viewport })
         cancelRender = () => task.cancel()
         return task.promise
       })
       .then(() => {
-        if (!cancelled) {
-          setFailed(false)
+        const target = canvas.current
+        if (cancelled || !target) {
+          return
         }
+        target.width = offscreen.width
+        target.height = offscreen.height
+        target.getContext('2d')?.drawImage(offscreen, 0, 0)
+        setFailed(false)
       })
       .catch((error: unknown) => {
         const name = (error as { name?: unknown } | null)?.name

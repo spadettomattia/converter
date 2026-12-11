@@ -158,7 +158,7 @@ function FillForm({
         values={fill.values}
         onInsert={insert}
       />
-      <section className="flex w-[380px] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-container-low p-4 [--field-bg:var(--surface-container-low)]">
+      <section className="flex w-[34%] max-w-[380px] min-w-[280px] shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-surface-container-low p-4 [--field-bg:var(--surface-container-low)]">
         <TemplateCard name={template.name} isDefault={isDefault} onChange={onChangeTemplate} />
         {missing && missing.length > 0 && (
           <Banner data-testid="fill-missing">

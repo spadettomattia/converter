@@ -53,10 +53,14 @@ export type FillNumber = {
   readonly used: ReadonlyArray<string>
 }
 
-export type FillDraft = {
-  readonly templateId: string
+export type FillValues = {
   readonly values: TemplateValues
   readonly number?: FillNumber
+}
+
+export type FillDraft = FillValues & {
+  readonly templateId: string
+  readonly others?: Readonly<Record<string, FillValues>>
 }
 
 export type OpenStep = 'edit' | 'fill' | 'folder'
@@ -169,6 +173,40 @@ function removeFile(state: AppState, key: string): AppState {
   }
 }
 
+type FillStarted = Extract<AppAction, { type: 'fill-started' }>
+
+function startFill(state: AppState, action: FillStarted): AppState {
+  const current = state.fills[action.key]
+  const others: Readonly<Record<string, FillValues>> = current
+    ? {
+        ...current.others,
+        [current.templateId]: {
+          values: current.values,
+          ...(current.number && { number: current.number })
+        }
+      }
+    : {}
+  const kept = others[action.templateId]
+  const started: FillValues = kept ?? {
+    values: action.values,
+    ...(action.number && { number: action.number })
+  }
+  const rest = Object.fromEntries(
+    Object.entries(others).filter(([templateId]) => templateId !== action.templateId)
+  )
+  return {
+    ...state,
+    fills: {
+      ...state.fills,
+      [action.key]: {
+        templateId: action.templateId,
+        ...started,
+        ...(Object.keys(rest).length > 0 && { others: rest })
+      }
+    }
+  }
+}
+
 function changeFillValue(
   state: AppState,
   key: string,
@@ -232,17 +270,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'draft-changed':
       return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
     case 'fill-started':
-      return {
-        ...state,
-        fills: {
-          ...state.fills,
-          [action.key]: {
-            templateId: action.templateId,
-            values: action.values,
-            ...(action.number && { number: action.number })
-          }
-        }
-      }
+      return startFill(state, action)
     case 'fill-value-changed':
       return changeFillValue(state, action.key, action.fieldId, action.value)
     case 'upload-succeeded':

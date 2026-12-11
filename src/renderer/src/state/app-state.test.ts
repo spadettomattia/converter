@@ -116,7 +116,11 @@ describe('appReducer', () => {
       b: { templateId: 'ods', values: { capo: 'Rossi', auto: true } }
     })
     expect(started.fills.b.values).toEqual({ capo: 'Rossi' })
-    expect(other.fills.b).toEqual({ templateId: 'verbale', values: {} })
+    expect(other.fills.b).toEqual({
+      templateId: 'verbale',
+      values: {},
+      others: { ods: { values: { capo: 'Rossi', auto: true } } }
+    })
   })
 
   it('keeps the proposed number with the form values', () => {
@@ -131,6 +135,27 @@ describe('appReducer', () => {
     })
 
     expect(started.fills.b).toEqual({ templateId: 'ods', values: { n: '7-2026' }, number })
+  })
+
+  it('gives back the values written for a template when the user switches back to it', () => {
+    const start = (state: AppState, templateId: string, values = {}): AppState =>
+      appReducer(state, { type: 'fill-started', key: 'b', templateId, values })
+    const written = appReducer(start(initialState, 'ods', { del: 'oggi' }), {
+      type: 'fill-value-changed',
+      key: 'b',
+      fieldId: 'capo',
+      value: 'Rossi'
+    })
+
+    const other = start(written, 'verbale', { luogo: 'Prati' })
+    const back = start(other, 'ods', { del: 'domani' })
+
+    expect(other.fills.b).toMatchObject({ templateId: 'verbale', values: { luogo: 'Prati' } })
+    expect(back.fills.b).toEqual({
+      templateId: 'ods',
+      values: { del: 'oggi', capo: 'Rossi' },
+      others: { verbale: { values: { luogo: 'Prati' } } }
+    })
   })
 
   it('ignores a form value for an email without a form', () => {

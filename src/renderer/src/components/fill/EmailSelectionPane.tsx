@@ -147,7 +147,7 @@ export function EmailSelectionPane({
   return (
     <aside
       ref={container}
-      className="relative flex w-[340px] shrink-0 flex-col overflow-y-auto rounded-xl bg-surface-container-low"
+      className="relative flex w-[30%] max-w-[340px] min-w-[240px] shrink-0 flex-col overflow-y-auto rounded-xl bg-surface-container-low"
       onKeyDown={(event) => event.key === 'Escape' && setSelected(null)}
     >
       <div className="border-b border-outline-variant px-4 pt-4 pb-3">

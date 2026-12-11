@@ -1,7 +1,4 @@
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-
-GlobalWorkerOptions.workerSrc = workerUrl
+import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 export type { PDFDocumentProxy }
 
@@ -11,6 +8,20 @@ export type PdfLoad = {
 }
 
 export function loadPdf(data: Uint8Array): PdfLoad {
-  const task = getDocument({ data: data.slice() })
-  return { document: task.promise, destroy: () => void task.destroy() }
+  const state = { destroyed: false, destroyTask: (): void => undefined }
+  const document = import('./pdf-engine').then(({ openPdf }) => {
+    if (state.destroyed) {
+      throw new Error('PDF load cancelled')
+    }
+    const task = openPdf(data)
+    state.destroyTask = () => void task.destroy()
+    return task.promise
+  })
+  return {
+    document,
+    destroy: () => {
+      state.destroyed = true
+      state.destroyTask()
+    }
+  }
 }

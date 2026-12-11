@@ -50,6 +50,36 @@ function EmptyTemplates(): React.JSX.Element {
   )
 }
 
+function NewTemplateRow({
+  disabled,
+  onClick
+}: {
+  disabled: boolean
+  onClick: () => void
+}): React.JSX.Element {
+  return (
+    <DataListRow>
+      <button
+        type="button"
+        data-testid="templates-import"
+        disabled={disabled}
+        onClick={onClick}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-md px-4 py-3.5 text-left text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-default disabled:opacity-60"
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-primary">
+          <Icon name="add" size={24} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-medium">Aggiungi un modello da PDF</span>
+          <span className="mt-0.5 block truncate text-sm text-on-surface-variant">
+            Oppure trascina qui il PDF del modulo
+          </span>
+        </span>
+      </button>
+    </DataListRow>
+  )
+}
+
 type TemplateRowProps = {
   template: TemplateSummary
   isDefault: boolean
@@ -99,8 +129,9 @@ function TemplateRow({
             <Icon name="content_copy" size={22} />
           </Button>
           <Button
-            variant="ghost"
+            variant="text"
             size="icon"
+            className="text-error"
             title="Elimina il modello"
             data-testid={`template-remove-${template.id}`}
             onClick={onRemove}
@@ -133,7 +164,8 @@ function TemplateRow({
 }
 
 export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): React.JSX.Element {
-  const { templates, loading, failed, importPdf, remove, duplicate } = useTemplates()
+  const { templates, loading, failed, importPdf, importPdfFile, remove, duplicate } = useTemplates()
+  const [dragging, setDragging] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<TemplateSummary | null>(null)
@@ -142,10 +174,10 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
   const setDefault = (id: string | null): void =>
     dispatch({ type: 'preferences-set', preferences: { defaultTemplateId: id } })
 
-  async function startImport(): Promise<void> {
+  async function startImport(file?: File): Promise<void> {
     setImporting(true)
     setImportError(null)
-    const result = await importPdf()
+    const result = await (file ? importPdfFile(file) : importPdf())
     setImporting(false)
     if (result.ok) {
       dispatch({ type: 'template-opened', id: result.template.id })
@@ -182,26 +214,40 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
             questo computer.
           </p>
         </div>
-        <Button
-          size="lg"
-          data-testid="templates-import"
-          disabled={importing}
-          onClick={() => void startImport()}
-        >
-          <Icon name="upload_file" size={22} />
-          Nuovo modello da PDF
-        </Button>
       </div>
       {error && (
         <Banner data-testid="templates-error" className="mt-4">
           {error}
         </Banner>
       )}
-      <div className="@container mt-5 min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-container-low px-2 pb-3">
+      <div
+        data-testid="templates-drop"
+        data-dragging={dragging}
+        className="@container mt-5 min-h-0 flex-1 overflow-y-auto rounded-xl border-2 border-transparent bg-surface-container-low px-2 pb-3 transition-[background-color,border-color] data-[dragging=true]:border-dashed data-[dragging=true]:border-primary data-[dragging=true]:bg-primary-container/40"
+        onDragOver={(event) => {
+          event.preventDefault()
+          setDragging(true)
+        }}
+        onDragLeave={(event) => {
+          if (!(
+            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+          )) {
+            setDragging(false)
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDragging(false)
+          const file = event.dataTransfer.files[0]
+          if (file && !importing) {
+            void startImport(file)
+          }
+        }}
+      >
         <DataListColumns name="Modello" detail="" wideMain />
         {loading && <LoadingState />}
         {!loading && templates?.length === 0 && <EmptyTemplates />}
-        {templates && templates.length > 0 && (
+        {templates && (
           <ul>
             {templates.map((template) => (
               <TemplateRow
@@ -214,6 +260,7 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
                 onRemove={() => setRemoving(template)}
               />
             ))}
+            <NewTemplateRow disabled={importing} onClick={() => void startImport()} />
           </ul>
         )}
       </div>

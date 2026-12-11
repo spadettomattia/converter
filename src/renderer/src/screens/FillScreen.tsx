@@ -8,7 +8,7 @@ import type {
 } from '@shared/template'
 
 import { EmailSelectionPane } from '@renderer/components/fill/EmailSelectionPane'
-import type { FieldNotice } from '@renderer/components/fill/FillField'
+import type { FieldNotice } from '@renderer/lib/field-text'
 import { FormCanvas } from '@renderer/components/fill/FormCanvas'
 import { TemplatePicker } from '@renderer/components/fill/TemplatePicker'
 import { StepHeader } from '@renderer/components/StepHeader'
@@ -16,6 +16,7 @@ import { Banner } from '@renderer/components/ui/banner'
 import { Button } from '@renderer/components/ui/button'
 import { CircularProgress } from '@renderer/components/ui/circular-progress'
 import { Icon } from '@renderer/components/ui/icon'
+import { Tooltip } from '@renderer/components/ui/tooltip'
 import { useFilledPreview, type FilledPreview } from '@renderer/hooks/use-filled-preview'
 import {
   useTemplateDefinition,
@@ -24,7 +25,6 @@ import {
 import { useStartFill } from '@renderer/hooks/use-start-fill'
 import { useTemplates } from '@renderer/hooks/use-templates'
 import {
-  appendText,
   chooseTemplateId,
   filledShare,
   formOrder,
@@ -60,7 +60,6 @@ type FormProps = {
   template: TemplateDefinition
   fill: FillDraft
   isDefault: boolean
-  missing: ReadonlyArray<TemplateField> | null
   currentId: string | null
   onCurrentChange: (id: string | null) => void
   onChangeTemplate: (() => void) | null
@@ -86,12 +85,8 @@ function hintFor(field: TemplateField, fill: FillDraft): string | undefined {
 function noticeFor(
   field: TemplateField,
   fill: FillDraft,
-  preview: FilledPreview,
-  missing: ReadonlyArray<TemplateField> | null
+  preview: FilledPreview
 ): FieldNotice | null {
-  if (missing?.includes(field)) {
-    return 'missing'
-  }
   if (isUsedNumber(field, fill)) {
     return 'used'
   }
@@ -136,42 +131,33 @@ function FillForm({
   template,
   fill,
   isDefault,
-  missing,
   currentId,
   onCurrentChange,
   onChangeTemplate,
   onDone,
   dispatch
 }: FormProps): React.JSX.Element {
-  const preview = useFilledPreview(template.id, fill.values)
   const order = formOrder(template.fields)
   const current = order.find((field) => field.id === currentId)
+  const preview = useFilledPreview(
+    template.id,
+    fill.values,
+    current && current.type !== 'checkbox' ? current.id : null
+  )
 
   function change(field: TemplateField, value: TemplateValue): void {
     dispatch({ type: 'fill-value-changed', key: file.key, fieldId: field.id, value })
   }
 
-  function insert(field: TemplateField, text: string): void {
-    const value = fill.values[field.id]
-    change(
-      field,
-      appendText(typeof value === 'string' ? value : '', text, field.type === 'multiline')
-    )
-  }
-
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {missing && missing.length > 0 && (
-        <Banner data-testid="fill-missing">
-          {`Prima di andare avanti compila: ${missing.map((field) => field.label).join(', ')}.`}
-        </Banner>
-      )}
       <div className="flex min-h-0 flex-1 gap-3.5">
         <EmailSelectionPane
           file={file}
-          fields={current && current.type !== 'checkbox' ? [current] : template.fields}
+          fields={order}
           values={fill.values}
-          onInsert={insert}
+          currentId={currentId}
+          onInsert={change}
         />
         <FormCanvas
           template={template}
@@ -179,7 +165,7 @@ function FillForm({
           preview={preview}
           order={order}
           currentId={currentId}
-          noticeOf={(field) => noticeFor(field, fill, preview, missing)}
+          noticeOf={(field) => noticeFor(field, fill, preview)}
           hintOf={(field) => hintFor(field, fill)}
           toolbar={
             <TemplateChip name={template.name} isDefault={isDefault} onChange={onChangeTemplate} />
@@ -264,7 +250,6 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
   const { templates, failed } = useTemplates()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
-  const [checked, setChecked] = useState(false)
   const templateId =
     pickedId ?? fill?.templateId ?? (templates ? chooseTemplateId(templates, defaultId) : null)
   const load = useTemplateDefinition(templateId)
@@ -281,18 +266,14 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
   }
 
   function next(): void {
-    setChecked(true)
-    if (missing.length > 0) {
-      setCurrentId(missing[0].id)
-      return
+    if (missing.length === 0) {
+      dispatch({ type: 'email-step-set', step: 'folder' })
     }
-    dispatch({ type: 'email-step-set', step: 'folder' })
   }
 
   function pick(id: string): void {
     setPickedId(id)
     setPicking(false)
-    setChecked(false)
     setOpened(false)
   }
 
@@ -301,7 +282,15 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
       <StepHeader
         title={TITLE}
         description={DESCRIPTION}
-        action={ready && <NextButton progress={filledShare(order, ready.values)} onClick={next} />}
+        action={
+          ready && (
+            <NextButton
+              progress={filledShare(order, ready.values)}
+              missing={missing}
+              onClick={next}
+            />
+          )
+        }
         onBackToList={onBack}
       />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
@@ -311,7 +300,6 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
             template={template}
             fill={ready}
             isDefault={template.id === defaultId}
-            missing={checked ? missing : null}
             currentId={currentId}
             onCurrentChange={setCurrentId}
             onDone={() => document.getElementById(NEXT_BUTTON_ID)?.focus()}
@@ -338,14 +326,23 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
 
 function NextButton({
   progress,
+  missing,
   onClick
 }: {
   progress: { filled: number; total: number }
+  missing: ReadonlyArray<TemplateField>
   onClick: () => void
 }): React.JSX.Element {
   const label = `${progress.filled} di ${progress.total} campi compilati`
-  return (
-    <Button size="lg" id={NEXT_BUTTON_ID} data-testid="fill-next" title={label} onClick={onClick}>
+  const blocked = missing.length > 0
+  const button = (
+    <Button
+      size="lg"
+      id={NEXT_BUTTON_ID}
+      data-testid="fill-next"
+      disabled={blocked}
+      onClick={onClick}
+    >
       <CircularProgress
         value={progress.total === 0 ? 1 : progress.filled / progress.total}
         label={label}
@@ -353,6 +350,16 @@ function NextButton({
       Avanti: scegli la cartella
       <Icon name="arrow_forward" size={22} />
     </Button>
+  )
+  if (!blocked) {
+    return button
+  }
+  return (
+    <Tooltip content={`Compila prima: ${missing.map((field) => field.label).join(', ')}`}>
+      <span tabIndex={0} data-testid="fill-next-blocked" className="rounded-full outline-none">
+        {button}
+      </span>
+    </Tooltip>
   )
 }
 

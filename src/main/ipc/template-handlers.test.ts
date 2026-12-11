@@ -55,6 +55,7 @@ function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfi
     store,
     pickPdf: vi.fn(async () => pickedPath),
     importFromPath: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
+    importFromData: vi.fn(async () => ({ ok: true as const, template: TEMPLATE })),
     number: vi.fn(async () => ({ ok: true as const, value: '7-2026', used: [] })),
     fill: vi.fn(async () => ({
       ok: true as const,
@@ -116,6 +117,24 @@ describe('registerTemplateHandlers', () => {
       template: TEMPLATE
     })
     expect(config.importFromPath).toHaveBeenCalledWith('C:\\ODS.pdf')
+  })
+
+  it('imports a PDF dropped on the list', async () => {
+    const config = setup()
+
+    expect(
+      await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: PDF })
+    ).toEqual({ ok: true, template: TEMPLATE })
+    expect(config.importFromData).toHaveBeenCalledWith('ODS.pdf', PDF)
+  })
+
+  it('refuses a dropped file that is not bytes', async () => {
+    const config = setup()
+
+    expect(
+      await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: 'x' })
+    ).toEqual({ ok: false, reason: 'unreadable' })
+    expect(config.importFromData).not.toHaveBeenCalled()
   })
 
   it('reports a cancelled import when the user closes the file picker', async () => {
@@ -271,6 +290,7 @@ describe('registerTemplateHandlers', () => {
       reason: 'failed'
     })
     await invoke(IPC_CHANNELS.templatesImport, UNTRUSTED_URL)
+    await invoke(IPC_CHANNELS.templatesImportFile, UNTRUSTED_URL, { name: 'ODS.pdf', data: PDF })
     await invoke(IPC_CHANNELS.templatesGet, UNTRUSTED_URL, { id: TEMPLATE_ID })
     await invoke(IPC_CHANNELS.templatesSave, UNTRUSTED_URL, { template: TEMPLATE })
     await invoke(IPC_CHANNELS.templatesRemove, UNTRUSTED_URL, { id: TEMPLATE_ID })
@@ -279,6 +299,7 @@ describe('registerTemplateHandlers', () => {
     await invoke(IPC_CHANNELS.templatesFill, UNTRUSTED_URL, { id: TEMPLATE_ID, values: {} })
 
     expect(config.store.list).not.toHaveBeenCalled()
+    expect(config.importFromData).not.toHaveBeenCalled()
     expect(config.pickPdf).not.toHaveBeenCalled()
     expect(config.store.get).not.toHaveBeenCalled()
     expect(config.store.save).not.toHaveBeenCalled()

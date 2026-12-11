@@ -27,6 +27,7 @@ import {
   MAX_HREF_LENGTH,
   MAX_TABLE_SPAN,
   MAX_TEMPLATE_FIELDS,
+  MAX_TEMPLATE_PDF_BYTES,
   MAX_TEMPLATE_VALUE_LENGTH
 } from '../../shared/limits'
 import type { MailboxListRequest, MailboxSelectFolderRequest } from '../../shared/mailbox'
@@ -50,6 +51,13 @@ export const emlFileEntrySchema: z.ZodType<EmlFileEntry> = z.object({
 export const removeRequestSchema = z.object({ emailId: z.uuid() })
 
 export const templateIdRequestSchema = z.object({ id: z.uuid() })
+
+export const templateFileRequestSchema = z.object({
+  name: z.string().min(1).max(MAX_FILE_NAME_LENGTH),
+  data: z.custom<Uint8Array>(
+    (value) => value instanceof Uint8Array && value.length <= MAX_TEMPLATE_PDF_BYTES
+  )
+})
 
 export const templateSaveRequestSchema = z.object({ template: z.unknown() })
 

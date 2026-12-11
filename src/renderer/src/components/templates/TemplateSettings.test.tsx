@@ -80,6 +80,29 @@ describe('TemplateSettings', () => {
     })
   })
 
+  it('removes the last piece with backspace in the empty name field', () => {
+    const dispatch = renderSettings()
+
+    fireEvent.keyDown(screen.getByTestId('file-name-text'), { key: 'Backspace' })
+
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: 'template-changed',
+      changes: { fileNamePattern: 'ODS' }
+    })
+  })
+
+  it('keeps the text being written when a piece is added after it', () => {
+    const dispatch = renderSettings()
+
+    fireEvent.change(screen.getByTestId('file-name-text'), { target: { value: 'del' } })
+    fireEvent.click(screen.getByTestId('file-name-add-year'))
+
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: 'template-changed',
+      changes: { fileNamePattern: 'ODS {campo:capo} del {yyyy}' }
+    })
+  })
+
   it('adds a fixed text to the name', () => {
     const dispatch = renderSettings()
 

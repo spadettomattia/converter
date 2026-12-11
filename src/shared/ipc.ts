@@ -44,6 +44,7 @@ export const IPC_CHANNELS = {
   mailboxContacts: 'mailbox:contacts',
   templatesList: 'templates:list',
   templatesImport: 'templates:import',
+  templatesImportFile: 'templates:import-file',
   templatesGet: 'templates:get',
   templatesSave: 'templates:save',
   templatesRemove: 'templates:remove',

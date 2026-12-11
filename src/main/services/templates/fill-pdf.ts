@@ -59,10 +59,28 @@ function supportedText(text: string, supported: ReadonlySet<number>): string {
     .join('')
 }
 
+const PART_LIMITS: Readonly<Partial<Record<TemplateDateFormat, number>>> = { dd: 31, MM: 12 }
+const DIGITS = /^\d+$/
+
+function formatDatePart(value: string, format: TemplateDateFormat): string | null {
+  if (!DIGITS.test(value)) {
+    return null
+  }
+  const limit = PART_LIMITS[format]
+  if (limit !== undefined) {
+    const number = Number(value)
+    return value.length <= 2 && number >= 1 && number <= limit ? value.padStart(2, '0') : null
+  }
+  if (format === 'yy') {
+    return value.length === 2 || value.length === 4 ? value.slice(-2) : null
+  }
+  return value.length === 4 ? value : null
+}
+
 function formatDate(value: string, format: TemplateDateFormat): string | null {
   const match = ISO_DATE.exec(value)
   if (!match) {
-    return null
+    return format === 'dd/MM/yyyy' ? null : formatDatePart(value, format)
   }
   const [, year, month, day] = match
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))

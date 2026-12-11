@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { MAX_TEMPLATE_PDF_BYTES } from '@shared/limits'
 import type { TemplateImportResult, TemplateSummary } from '@shared/template'
 
 export type Templates = {
@@ -8,6 +9,7 @@ export type Templates = {
   readonly failed: boolean
   readonly refresh: () => Promise<void>
   readonly importPdf: () => Promise<TemplateImportResult>
+  readonly importPdfFile: (file: File) => Promise<TemplateImportResult>
   readonly remove: (id: string) => Promise<boolean>
   readonly duplicate: (id: string) => Promise<boolean>
 }
@@ -61,6 +63,25 @@ export function useTemplates(): Templates {
     return result
   }, [refresh])
 
+  const importPdfFile = useCallback(
+    async (file: File): Promise<TemplateImportResult> => {
+      if (file.size > MAX_TEMPLATE_PDF_BYTES) {
+        return { ok: false, reason: 'too-large' }
+      }
+      const result = await file
+        .arrayBuffer()
+        .then((buffer) =>
+          window.api.importTemplateFile({ name: file.name, data: new Uint8Array(buffer) })
+        )
+        .catch(() => IMPORT_FAILED)
+      if (result.ok) {
+        await refresh()
+      }
+      return result
+    },
+    [refresh]
+  )
+
   const remove = useCallback(
     async (id: string): Promise<boolean> => {
       const result = await window.api.removeTemplate({ id }).catch(() => null)
@@ -84,5 +105,5 @@ export function useTemplates(): Templates {
     [refresh]
   )
 
-  return { templates, loading, failed, refresh, importPdf, remove, duplicate }
+  return { templates, loading, failed, refresh, importPdf, importPdfFile, remove, duplicate }
 }

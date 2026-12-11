@@ -9,6 +9,10 @@ export type TemplateAlignment = (typeof TEMPLATE_ALIGNMENTS)[number]
 export const TEMPLATE_DATE_FORMATS = ['dd/MM/yyyy', 'dd', 'MM', 'yy', 'yyyy'] as const
 export type TemplateDateFormat = (typeof TEMPLATE_DATE_FORMATS)[number]
 
+export function isPartialDate(format: TemplateDateFormat | undefined): boolean {
+  return format !== undefined && format !== 'dd/MM/yyyy'
+}
+
 export const TEMPLATE_PREFILL_KINDS = [
   'today',
   'email-date',
@@ -113,6 +117,11 @@ export type TemplateRemoveResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: 'missing' | 'invalid' | 'failed' }
 
 export type TemplateImportFile = {
+  readonly name: string
+  readonly data: Uint8Array
+}
+
+export type TemplateFileRequest = {
   readonly name: string
   readonly data: Uint8Array
 }

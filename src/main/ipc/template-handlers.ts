@@ -13,6 +13,7 @@ import type {
 } from '../../shared/template'
 import type { TemplateStore } from '../services/templates/template-store'
 import {
+  templateFileRequestSchema,
   templateFillRequestSchema,
   templateIdRequestSchema,
   templateSaveRequestSchema
@@ -23,6 +24,7 @@ export type TemplateHandlersConfig = TrustedSenderConfig & {
   readonly store: TemplateStore
   readonly pickPdf: (event: IpcMainInvokeEvent) => Promise<string | null>
   readonly importFromPath: (path: string) => Promise<TemplateImportResult>
+  readonly importFromData: (name: string, data: Uint8Array) => Promise<TemplateImportResult>
   readonly preview: (template: unknown) => Promise<TemplatePreviewResult>
   readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
   readonly number: (id: string) => Promise<TemplateNumberResult>
@@ -46,6 +48,22 @@ export async function handleTemplateImport(
   try {
     const path = await config.pickPdf(event)
     return path === null ? { ok: false, reason: 'cancelled' } : await config.importFromPath(path)
+  } catch (error) {
+    config.logError(error)
+    return IMPORT_FAILED
+  }
+}
+
+export async function handleTemplateImportFile(
+  config: TemplateHandlersConfig,
+  payload: unknown
+): Promise<TemplateImportResult> {
+  const request = templateFileRequestSchema.safeParse(payload)
+  if (!request.success) {
+    return { ok: false, reason: 'unreadable' }
+  }
+  try {
+    return await config.importFromData(request.data.name, request.data.data)
   } catch (error) {
     config.logError(error)
     return IMPORT_FAILED
@@ -117,6 +135,9 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
   )
   ipcMain.handle(IPC_CHANNELS.templatesImport, (event) =>
     isTrusted(event) ? handleTemplateImport(config, event) : IMPORT_FAILED
+  )
+  ipcMain.handle(IPC_CHANNELS.templatesImportFile, (event, payload: unknown) =>
+    isTrusted(event) ? handleTemplateImportFile(config, payload) : IMPORT_FAILED
   )
   ipcMain.handle(IPC_CHANNELS.templatesGet, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateGet(store, payload) : INVALID

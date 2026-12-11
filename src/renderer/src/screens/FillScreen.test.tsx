@@ -103,8 +103,9 @@ function fillState(defaultTemplateId: string | null = ODS_ID): ReturnType<typeof
 }
 
 async function openField(id: string): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByTestId(`fill-spot-${id}`))
-  return screen.findByTestId(`fill-field-${id}`)
+  const input = await screen.findByTestId(`fill-field-${id}`)
+  act(() => input.focus())
+  return input
 }
 
 describe('FillScreen', () => {
@@ -155,19 +156,16 @@ describe('FillScreen', () => {
     )
   })
 
-  it('asks for the required fields before choosing the folder', async () => {
+  it('keeps the next button off until the required fields are filled', async () => {
     installTemplates()
     const { getState } = renderScreen(FillScreen, fillState())
     await screen.findByTestId('fill-field-oggetto')
 
-    fireEvent.click(screen.getByTestId('fill-next'))
+    expect(screen.getByTestId('fill-next')).toBeDisabled()
+    expect(screen.getByTestId('fill-next-blocked')).toBeVisible()
 
-    expect(screen.getByTestId('fill-missing')).toHaveTextContent('Capo servizio')
-    expect(screen.getByTestId('fill-spot-capo')).toHaveAttribute('data-notice', 'missing')
-    await waitFor(() => expect(screen.getByTestId('fill-field-capo')).toHaveFocus())
-    expect(getState().emailStep).toBe('fill')
-
-    fireEvent.change(screen.getByTestId('fill-field-capo'), { target: { value: 'Rossi' } })
+    fireEvent.change(await openField('capo'), { target: { value: 'Rossi' } })
+    expect(screen.getByTestId('fill-next')).toBeEnabled()
     fireEvent.click(screen.getByTestId('fill-next'))
 
     expect(getState().emailStep).toBe('folder')
@@ -192,6 +190,32 @@ describe('FillScreen', () => {
     fireEvent.click(await screen.findByTestId('fill-insert-zona'))
 
     expect(getState().fills.k1.values.zona).toBe('Via dei Prati ci')
+  })
+
+  it('offers every field that can take the selected words, the open one first', async () => {
+    installTemplates([
+      { ...ODS, fields: [...ODS.fields, field({ id: 'numero', label: 'N°', type: 'number' })] }
+    ])
+    const { getState } = renderScreen(FillScreen, fillState())
+    await openField('zona')
+    const body = await screen.findByTestId('fill-email-body')
+    await waitFor(() => expect(body).toHaveTextContent('materassi'))
+    const range = document.createRange()
+    range.selectNodeContents(within(body).getByText(/materassi/))
+    act(() => {
+      window.getSelection()?.removeAllRanges()
+      window.getSelection()?.addRange(range)
+    })
+    fireEvent.mouseUp(body)
+
+    const menu = await screen.findByTestId('fill-insert-menu')
+    const offered = within(menu)
+      .getAllByRole('button')
+      .map((button) => button.dataset.testid)
+    expect(offered).toEqual(['fill-insert-zona', 'fill-insert-oggetto', 'fill-insert-capo'])
+
+    fireEvent.click(within(menu).getByTestId('fill-insert-capo'))
+    expect(getState().fills.k1.values.capo).toMatch(/materassi/)
   })
 
   it('closes the insert menu when the selection goes away', async () => {
@@ -264,8 +288,59 @@ describe('FillScreen', () => {
     fireEvent.keyDown(screen.getByTestId('fill-field-capo'), { key: 'Tab', shiftKey: true })
 
     expect(await screen.findByTestId('fill-field-oggetto')).toBeVisible()
-    expect(screen.getByTestId('fill-popover-position')).toHaveTextContent('Campo 1 di 4')
+    expect(screen.getByTestId('fill-help-position')).toHaveTextContent('1 di 4')
     expect(screen.getByRole('progressbar')).toHaveAccessibleName('2 di 3 campi compilati')
+  })
+
+  it('asks only for the day in a day field', async () => {
+    installTemplates([
+      { ...ODS, fields: [field({ id: 'giorno', label: 'Giorno', type: 'date', dateFormat: 'dd' })] }
+    ])
+    renderScreen(FillScreen, fillState())
+
+    const day = await screen.findByTestId('fill-field-giorno')
+
+    expect(day).toHaveAttribute('type', 'text')
+    expect(day).toHaveAttribute('maxLength', '2')
+    expect(day).toHaveAccessibleDescription(/Solo il giorno/)
+  })
+
+  it('moves with the next and back buttons of the help under the field', async () => {
+    installTemplates()
+    renderScreen(FillScreen, fillState())
+    await waitFor(() => expect(screen.getByTestId('fill-field-oggetto')).toHaveFocus())
+
+    fireEvent.click(screen.getByTestId('fill-help-next'))
+    await waitFor(() => expect(screen.getByTestId('fill-field-capo')).toHaveFocus())
+    expect(screen.getByTestId('fill-spot-capo')).toHaveAttribute('data-selected', 'true')
+
+    fireEvent.click(screen.getByTestId('fill-help-back'))
+    await waitFor(() => expect(screen.getByTestId('fill-field-oggetto')).toHaveFocus())
+  })
+
+  it('draws the page without the field being typed but still warns when it does not fit', async () => {
+    const api = installTemplates()
+    vi.mocked(api.fillTemplate).mockImplementation(({ values }) =>
+      Promise.resolve({
+        ok: true,
+        pdf: new Uint8Array([1]),
+        overflowFieldIds: 'capo' in values ? ['capo'] : [],
+        invalidFieldIds: []
+      })
+    )
+    renderScreen(FillScreen, fillState())
+
+    fireEvent.change(await openField('capo'), { target: { value: 'Un nome troppo lungo' } })
+
+    await waitFor(() =>
+      expect(api.fillTemplate).toHaveBeenCalledWith({
+        id: ODS_ID,
+        values: { oggetto: 'Rifiuti in Via dei Prati' }
+      })
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('fill-field-capo')).toHaveAccessibleDescription(/Non ci sta tutto/)
+    )
   })
 
   it('says when there is no template to fill', async () => {

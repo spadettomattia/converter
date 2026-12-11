@@ -1,3 +1,4 @@
+import { MAX_TEMPLATE_PDF_BYTES } from '@shared/limits'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import type { TemplateDefinition, TemplateSummary } from '@shared/template'
@@ -88,6 +89,48 @@ describe('TemplatesScreen', () => {
 
     await waitFor(() => expect(getState().openTemplateId).toBe(VERBALE_ID))
     expect(api.importTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a template made from a PDF dropped on the list', async () => {
+    const api = installMockApi({
+      importTemplateFile: vi.fn().mockResolvedValue({ ok: true, template: IMPORTED })
+    })
+    const { getState } = renderScreen(TemplatesScreen, TEMPLATES_STATE)
+    const file = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'Verbale.pdf', {
+      type: 'application/pdf'
+    })
+
+    fireEvent.drop(await screen.findByTestId('templates-drop'), { dataTransfer: { files: [file] } })
+
+    await waitFor(() => expect(getState().openTemplateId).toBe(VERBALE_ID))
+    expect(api.importTemplateFile).toHaveBeenCalledWith({
+      name: 'Verbale.pdf',
+      data: new Uint8Array([0x25, 0x50, 0x44, 0x46])
+    })
+  })
+
+  it('refuses a dropped PDF that is too large without sending it', async () => {
+    const api = installMockApi()
+    renderScreen(TemplatesScreen, TEMPLATES_STATE)
+    const file = new File([], 'Enorme.pdf')
+    Object.defineProperty(file, 'size', { value: MAX_TEMPLATE_PDF_BYTES + 1 })
+
+    fireEvent.drop(await screen.findByTestId('templates-drop'), { dataTransfer: { files: [file] } })
+
+    expect(await screen.findByTestId('templates-error')).toBeVisible()
+    expect(api.importTemplateFile).not.toHaveBeenCalled()
+  })
+
+  it('shows the delete button in the error colour like the other delete buttons', async () => {
+    installMockApi({
+      listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] })
+    })
+    renderScreen(TemplatesScreen, TEMPLATES_STATE)
+
+    expect(await screen.findByTestId(`template-remove-${ODS_ID}`)).toHaveClass(
+      'text-error',
+      'bg-transparent'
+    )
   })
 
   it('says why a PDF could not be imported', async () => {

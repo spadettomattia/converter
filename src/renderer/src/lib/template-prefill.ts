@@ -8,8 +8,22 @@ const pad = (value: number): string => String(value).padStart(2, '0')
 function dateValue(date: Date, field: TemplateField): string {
   const day = pad(date.getDate())
   const month = pad(date.getMonth() + 1)
-  const year = date.getFullYear()
-  return field.type === 'date' ? `${year}-${month}-${day}` : `${day}/${month}/${year}`
+  const year = String(date.getFullYear())
+  if (field.type !== 'date') {
+    return `${day}/${month}/${year}`
+  }
+  switch (field.dateFormat) {
+    case 'dd':
+      return day
+    case 'MM':
+      return month
+    case 'yy':
+      return year.slice(2)
+    case 'yyyy':
+      return year
+    default:
+      return `${year}-${month}-${day}`
+  }
 }
 
 function emailDate(document: EmailDocument): Date | null {

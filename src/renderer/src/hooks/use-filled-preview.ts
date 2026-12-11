@@ -18,12 +18,26 @@ export type FilledPreview =
       readonly destroy: () => void
     }
 
-async function renderFilled(templateId: string, values: TemplateValues): Promise<FilledPreview> {
-  const result = await window.api.fillTemplate({ id: templateId, values }).catch(() => FILL_FAILED)
-  if (!result.ok) {
+function withoutField(values: TemplateValues, hiddenId: string | null): TemplateValues | null {
+  if (!hiddenId || !(hiddenId in values)) {
+    return null
+  }
+  return Object.fromEntries(Object.entries(values).filter(([id]) => id !== hiddenId))
+}
+
+async function renderFilled(
+  templateId: string,
+  values: TemplateValues,
+  hiddenId: string | null
+): Promise<FilledPreview> {
+  const fill = (shown: TemplateValues): ReturnType<typeof window.api.fillTemplate> =>
+    window.api.fillTemplate({ id: templateId, values: shown }).catch(() => FILL_FAILED)
+  const hidden = withoutField(values, hiddenId)
+  const [result, drawn] = await Promise.all([fill(values), hidden ? fill(hidden) : null])
+  if (!result.ok || (drawn && !drawn.ok)) {
     return { status: 'failed' }
   }
-  const load = loadPdf(result.pdf)
+  const load = loadPdf((drawn ?? result).pdf)
   try {
     const pdf = await load.document
     return {
@@ -39,13 +53,17 @@ async function renderFilled(templateId: string, values: TemplateValues): Promise
   }
 }
 
-export function useFilledPreview(templateId: string, values: TemplateValues): FilledPreview {
+export function useFilledPreview(
+  templateId: string,
+  values: TemplateValues,
+  hiddenId: string | null = null
+): FilledPreview {
   const [preview, setPreview] = useState<FilledPreview>({ status: 'loading' })
 
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderFilled(templateId, values).then((next) => {
+      void renderFilled(templateId, values, hiddenId).then((next) => {
         if (cancelled) {
           if (next.status === 'ready') {
             next.destroy()
@@ -59,7 +77,7 @@ export function useFilledPreview(templateId: string, values: TemplateValues): Fi
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [templateId, values])
+  }, [templateId, values, hiddenId])
 
   useEffect(
     () => () => {

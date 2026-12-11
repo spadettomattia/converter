@@ -47,7 +47,10 @@ import { createCounterStore, type CounterStore } from './services/templates/coun
 import { createFormBuilder, type FormBuilder } from './services/templates/template-form'
 import { proposeTemplateNumber } from './services/templates/template-number'
 import { fillStoredTemplate, previewTemplate } from './services/templates/template-preview'
-import { importTemplateFromPath } from './services/templates/template-service'
+import {
+  importTemplateFromData,
+  importTemplateFromPath
+} from './services/templates/template-service'
 import { createTemplateStore, type TemplateStore } from './services/templates/template-store'
 import type {
   TemplateFillRequest,
@@ -219,9 +222,10 @@ export function createAppTemplateStore(): TemplateStore {
   })
 }
 
-export function createTemplateImporter(
-  store: TemplateStore
-): (path: string) => Promise<TemplateImportResult> {
+export function createTemplateImporter(store: TemplateStore): {
+  readonly importFromPath: (path: string) => Promise<TemplateImportResult>
+  readonly importFromData: (name: string, data: Uint8Array) => Promise<TemplateImportResult>
+} {
   const deps = {
     store,
     fileSize: async (path: string) => (await stat(path)).size,
@@ -229,7 +233,10 @@ export function createTemplateImporter(
     baseName: basename,
     logError: logError('Template import failed')
   }
-  return (path) => importTemplateFromPath(deps, path)
+  return {
+    importFromPath: (path) => importTemplateFromPath(deps, path),
+    importFromData: (name, data) => importTemplateFromData(deps, name, data)
+  }
 }
 
 export type TemplateFiller = {

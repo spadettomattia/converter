@@ -161,6 +161,40 @@ describe('fillTemplatePdf', () => {
     expect(pages[0].texts.map((text) => text.text)).toEqual(['09', '26', '09/12/2026'])
   })
 
+  it('writes a day, a month or a year typed on its own', async () => {
+    const fields = [
+      field({ id: 'giorno', type: 'date', dateFormat: 'dd' }),
+      field({
+        id: 'mese',
+        type: 'date',
+        dateFormat: 'MM',
+        rect: { x: 100, y: 200, width: 40, height: 20 }
+      }),
+      field({
+        id: 'anno',
+        type: 'date',
+        dateFormat: 'yy',
+        rect: { x: 100, y: 300, width: 40, height: 20 }
+      }),
+      field({
+        id: 'sbagliato',
+        type: 'date',
+        dateFormat: 'MM',
+        rect: { x: 100, y: 400, width: 40, height: 20 }
+      })
+    ]
+
+    const { pages, invalidFieldIds } = await fillAndRead(template(fields), {
+      giorno: '7',
+      mese: '12',
+      anno: '2026',
+      sbagliato: '13'
+    })
+
+    expect(pages[0].texts.map((text) => text.text)).toEqual(['07', '12', '26'])
+    expect(invalidFieldIds).toEqual(['sbagliato'])
+  })
+
   it('skips empty values and unknown ids', async () => {
     const fields = [field({ id: 'vuoto' }), field({ id: 'righe', type: 'multiline' })]
 

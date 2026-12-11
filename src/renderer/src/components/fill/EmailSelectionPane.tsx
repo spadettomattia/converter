@@ -6,15 +6,16 @@ import { ReadOnlyDocument } from '@renderer/components/DocumentPreview'
 import { Icon } from '@renderer/components/ui/icon'
 import { buildReadingContent } from '@renderer/lib/editor-content'
 import { formatDateTime, formatSenderName } from '@renderer/lib/format'
+import { appendsText, insertedValue } from '@renderer/lib/selection-insert'
 import type { ReadyFile } from '@renderer/state/app-state'
 
-const MENU_WIDTH = 260
+const MENU_WIDTH = 360
 const MENU_MARGIN = 8
-const INSERTABLE_TYPES: ReadonlySet<TemplateField['type']> = new Set([
-  'text',
-  'multiline',
-  'number'
-])
+
+type Target = {
+  readonly field: TemplateField
+  readonly value: string
+}
 
 type SelectedText = {
   readonly text: string
@@ -26,7 +27,8 @@ type EmailSelectionPaneProps = {
   file: ReadyFile
   fields: ReadonlyArray<TemplateField>
   values: TemplateValues
-  onInsert: (field: TemplateField, text: string) => void
+  currentId: string | null
+  onInsert: (field: TemplateField, value: string) => void
 }
 
 function hasText(value: TemplateValues[string] | undefined): boolean {
@@ -37,7 +39,34 @@ function fieldIcon(field: TemplateField): string {
   if (field.type === 'multiline') {
     return 'notes'
   }
+  if (field.type === 'date') {
+    return 'calendar_today'
+  }
   return field.type === 'number' ? 'pin' : 'title'
+}
+
+function targetsFor(
+  text: string,
+  fields: ReadonlyArray<TemplateField>,
+  values: TemplateValues,
+  currentId: string | null
+): ReadonlyArray<Target> {
+  const ordered = [
+    ...fields.filter((field) => field.id === currentId),
+    ...fields.filter((field) => field.id !== currentId)
+  ]
+  return ordered.flatMap((field) => {
+    const current = values[field.id]
+    const value = insertedValue(field, typeof current === 'string' ? current : '', text)
+    return value === null ? [] : [{ field, value }]
+  })
+}
+
+function effectOf(target: Target, values: TemplateValues): string | null {
+  if (!hasText(values[target.field.id])) {
+    return null
+  }
+  return appendsText(target.field) ? 'aggiunge in fondo' : 'sostituisce'
 }
 
 function readSelection(container: HTMLElement, body: HTMLElement): SelectedText | null {
@@ -63,40 +92,48 @@ function readSelection(container: HTMLElement, body: HTMLElement): SelectedText 
 
 function InsertMenu({
   selected,
-  fields,
+  targets,
   values,
+  currentId,
   onInsert
 }: {
   selected: SelectedText
-  fields: ReadonlyArray<TemplateField>
+  targets: ReadonlyArray<Target>
   values: TemplateValues
-  onInsert: (field: TemplateField) => void
+  currentId: string | null
+  onInsert: (target: Target) => void
 }): React.JSX.Element {
   return (
     <div
       data-testid="fill-insert-menu"
-      className="absolute z-10 flex flex-col rounded-lg bg-surface-container-high py-1.5 shadow-[0_2px_6px_rgb(0_0_0/0.15)]"
+      className="absolute z-10 flex max-h-[360px] flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-highest py-2 shadow-[0_8px_24px_rgb(0_0_0/0.45)]"
       style={{ top: selected.top, left: selected.left, width: MENU_WIDTH }}
       onMouseDown={(event) => event.preventDefault()}
     >
-      <p className="px-3 pt-1 pb-1.5 text-xs text-on-surface-variant">
-        Inserisci il testo selezionato in…
+      <p className="px-4 pt-1.5 pb-2 text-sm text-on-surface-variant">
+        Metti il testo selezionato in…
       </p>
-      {fields.map((field) => (
-        <button
-          key={field.id}
-          type="button"
-          data-testid={`fill-insert-${field.id}`}
-          className="flex items-center gap-3 px-3 py-2 text-left text-sm text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/12 focus-visible:outline-none"
-          onClick={() => onInsert(field)}
-        >
-          <Icon name={fieldIcon(field)} size={20} className="text-primary" />
-          <span className="min-w-0 flex-1 truncate">{field.label}</span>
-          {hasText(values[field.id]) && (
-            <span className="shrink-0 text-xs text-on-surface-variant">aggiunge in fondo</span>
-          )}
-        </button>
-      ))}
+      {targets.map((target) => {
+        const effect = effectOf(target, values)
+        return (
+          <button
+            key={target.field.id}
+            type="button"
+            data-testid={`fill-insert-${target.field.id}`}
+            className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-left text-base text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/12 focus-visible:outline-none"
+            onClick={() => onInsert(target)}
+          >
+            <Icon name={fieldIcon(target.field)} size={22} className="text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{target.field.label}</span>
+              {target.field.id === currentId && (
+                <span className="block text-sm text-primary">Campo in uso</span>
+              )}
+            </span>
+            {effect && <span className="shrink-0 text-sm text-on-surface-variant">{effect}</span>}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -105,6 +142,7 @@ export function EmailSelectionPane({
   file,
   fields,
   values,
+  currentId,
   onInsert
 }: EmailSelectionPaneProps): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
@@ -112,8 +150,8 @@ export function EmailSelectionPane({
   const [selected, setSelected] = useState<SelectedText | null>(null)
   const content = useMemo(() => buildReadingContent(file.document), [file.document])
   const targets = useMemo(
-    () => fields.filter((field) => INSERTABLE_TYPES.has(field.type)),
-    [fields]
+    () => (selected ? targetsFor(selected.text, fields, values, currentId) : []),
+    [selected, fields, values, currentId]
   )
   const { document } = file
 
@@ -136,10 +174,8 @@ export function EmailSelectionPane({
     }
   }
 
-  function insert(field: TemplateField): void {
-    if (selected) {
-      onInsert(field, selected.text)
-    }
+  function insert(target: Target): void {
+    onInsert(target.field, target.value)
     setSelected(null)
     window.getSelection()?.removeAllRanges()
   }
@@ -168,7 +204,13 @@ export function EmailSelectionPane({
         />
       </div>
       {selected && targets.length > 0 && (
-        <InsertMenu selected={selected} fields={targets} values={values} onInsert={insert} />
+        <InsertMenu
+          selected={selected}
+          targets={targets}
+          values={values}
+          currentId={currentId}
+          onInsert={insert}
+        />
       )}
     </aside>
   )

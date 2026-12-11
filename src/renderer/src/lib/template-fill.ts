@@ -48,7 +48,7 @@ export function formOrder(fields: ReadonlyArray<TemplateField>): ReadonlyArray<T
   return [...fields].sort((a, b) => a.page - b.page || rowOf(a) - rowOf(b) || a.rect.x - b.rect.x)
 }
 
-export function fillInputId(field: TemplateField): string {
+export function fillInputId(field: Pick<TemplateField, 'id'>): string {
   return `fill-input-${field.id}`
 }
 

@@ -74,6 +74,20 @@ describe('prefillValues', () => {
     })
   })
 
+  it('fills a day, a month or a year field with that part of the date only', () => {
+    const values = prefillValues(
+      template([
+        field({ id: 'giorno', type: 'date', dateFormat: 'dd', prefill: { kind: 'email-date' } }),
+        field({ id: 'mese', type: 'date', dateFormat: 'MM', prefill: { kind: 'email-date' } }),
+        field({ id: 'anno', type: 'date', dateFormat: 'yy', prefill: { kind: 'email-date' } })
+      ]),
+      DOCUMENT,
+      TODAY
+    )
+
+    expect(values).toEqual({ giorno: '10', mese: '12', anno: '26' })
+  })
+
   it('leaves the field empty when the email has no date or sender', () => {
     const values = prefillValues(
       template([

@@ -45,6 +45,7 @@ import type {
   TemplateFillRequest,
   TemplateNumberResult,
   TemplateGetResult,
+  TemplateFileRequest,
   TemplateIdRequest,
   TemplateImportResult,
   TemplateListResult,
@@ -95,6 +96,7 @@ export interface RendererApi {
   installUpdate(): Promise<void>
   listTemplates(): Promise<TemplateListResult>
   importTemplate(): Promise<TemplateImportResult>
+  importTemplateFile(request: TemplateFileRequest): Promise<TemplateImportResult>
   getTemplate(request: TemplateIdRequest): Promise<TemplateGetResult>
   saveTemplate(request: TemplateSaveRequest): Promise<TemplateSaveResult>
   removeTemplate(request: TemplateIdRequest): Promise<TemplateRemoveResult>

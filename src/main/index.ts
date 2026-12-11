@@ -155,7 +155,7 @@ app.whenReady().then(() => {
   registerTemplateHandlers({
     store: templateStore,
     pickPdf: pickTemplatePdf,
-    importFromPath: createTemplateImporter(templateStore),
+    ...createTemplateImporter(templateStore),
     ...createTemplateFiller(templateStore),
     number: createTemplateNumberer(templateStore, counters),
     logError: (error) => logSafeError('Template import failed', error),

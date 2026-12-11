@@ -159,6 +159,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     importTemplate: vi
       .fn<RendererApi['importTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'cancelled' }),
+    importTemplateFile: vi
+      .fn<RendererApi['importTemplateFile']>()
+      .mockResolvedValue({ ok: false, reason: 'failed' }),
     getTemplate: vi
       .fn<RendererApi['getTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'missing' }),

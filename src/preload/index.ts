@@ -45,6 +45,7 @@ const api: RendererApi = {
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
   listTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.templatesList),
   importTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.templatesImport),
+  importTemplateFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesImportFile, request),
   getTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesGet, request),
   saveTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesSave, request),
   removeTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesRemove, request),

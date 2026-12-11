@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { MAX_TEMPLATE_PDF_BYTES } from '../../../shared/limits'
 import type { TemplateDefinition } from '../../../shared/template'
-import { importTemplateFromPath, type TemplateImportDeps } from './template-service'
+import {
+  importTemplateFromData,
+  importTemplateFromPath,
+  type TemplateImportDeps
+} from './template-service'
 import type { TemplateStore } from './template-store'
 
 const PATH = 'C:\\Documenti\\Ordine di Servizio.pdf'
@@ -43,6 +47,34 @@ function deps(data: Uint8Array, size = data.byteLength): TemplateImportDeps {
     logError: vi.fn()
   }
 }
+
+describe('importTemplateFromData', () => {
+  it('stores a dropped PDF named after its file', async () => {
+    const data = await a4Pdf()
+    const importDeps = deps(data)
+
+    const result = await importTemplateFromData(importDeps, 'Ordine di Servizio.pdf', data)
+
+    expect(result).toEqual({ ok: true, template: CREATED })
+    expect(vi.mocked(importDeps.store.create).mock.lastCall?.[0]).toMatchObject({
+      name: 'Ordine di Servizio',
+      pdf: data
+    })
+  })
+
+  it('refuses a dropped file larger than the limit', async () => {
+    const importDeps = deps(new Uint8Array(0))
+
+    expect(
+      await importTemplateFromData(
+        importDeps,
+        'ODS.pdf',
+        new Uint8Array(MAX_TEMPLATE_PDF_BYTES + 1)
+      )
+    ).toEqual({ ok: false, reason: 'too-large' })
+    expect(importDeps.store.create).not.toHaveBeenCalled()
+  })
+})
 
 describe('importTemplateFromPath', () => {
   it('stores the PDF named after the file with the size of its pages', async () => {

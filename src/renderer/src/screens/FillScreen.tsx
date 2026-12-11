@@ -8,6 +8,7 @@ import type {
 } from '@shared/template'
 
 import { EmailSelectionPane } from '@renderer/components/fill/EmailSelectionPane'
+import { PaneDivider } from '@renderer/components/fill/PaneDivider'
 import type { FieldNotice } from '@renderer/lib/field-text'
 import { FormCanvas } from '@renderer/components/fill/FormCanvas'
 import { TemplatePicker } from '@renderer/components/fill/TemplatePicker'
@@ -51,6 +52,7 @@ type FileFillProps = {
   file: ReadyFile
   fill: FillDraft | undefined
   defaultId: string | null
+  savedWidth: number | null
   dispatch: Dispatch<AppAction>
   onBack: () => void
 }
@@ -61,6 +63,7 @@ type FormProps = {
   fill: FillDraft
   isDefault: boolean
   currentId: string | null
+  savedWidth: number | null
   onCurrentChange: (id: string | null) => void
   onChangeTemplate: (() => void) | null
   onDone: () => void
@@ -132,6 +135,7 @@ function FillForm({
   fill,
   isDefault,
   currentId,
+  savedWidth,
   onCurrentChange,
   onChangeTemplate,
   onDone,
@@ -145,19 +149,30 @@ function FillForm({
     current && current.type !== 'checkbox' ? current.id : null
   )
 
+  const [draftWidth, setDraftWidth] = useState<number | null>(null)
+  const emailWidth = draftWidth ?? savedWidth
+
   function change(field: TemplateField, value: TemplateValue): void {
     dispatch({ type: 'fill-value-changed', key: file.key, fieldId: field.id, value })
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex min-h-0 flex-1 gap-3.5">
+      <div className="flex min-h-0 flex-1">
         <EmailSelectionPane
           file={file}
           fields={order}
           values={fill.values}
           currentId={currentId}
+          width={emailWidth}
           onInsert={change}
+        />
+        <PaneDivider
+          onResize={setDraftWidth}
+          onCommit={(width) => {
+            setDraftWidth(null)
+            dispatch({ type: 'preferences-set', preferences: { fillEmailWidth: width } })
+          }}
         />
         <FormCanvas
           template={template}
@@ -246,7 +261,14 @@ function FillStatus(props: FillStatusProps): React.JSX.Element {
   return <LoadingStatus text="Sto preparando il modulo…" />
 }
 
-function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): React.JSX.Element {
+function FileFill({
+  file,
+  fill,
+  defaultId,
+  savedWidth,
+  dispatch,
+  onBack
+}: FileFillProps): React.JSX.Element {
   const { templates, failed } = useTemplates()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
@@ -301,6 +323,7 @@ function FileFill({ file, fill, defaultId, dispatch, onBack }: FileFillProps): R
             fill={ready}
             isDefault={template.id === defaultId}
             currentId={currentId}
+            savedWidth={savedWidth}
             onCurrentChange={setCurrentId}
             onDone={() => document.getElementById(NEXT_BUTTON_ID)?.focus()}
             onChangeTemplate={templates && templates.length > 1 ? () => setPicking(true) : null}
@@ -376,6 +399,7 @@ export function FillScreen({ state, dispatch }: FillScreenProps): React.JSX.Elem
       file={file}
       fill={state.fills[file.key]}
       defaultId={state.preferences.defaultTemplateId}
+      savedWidth={state.preferences.fillEmailWidth}
       dispatch={dispatch}
       onBack={back}
     />

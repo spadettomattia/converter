@@ -5,6 +5,7 @@ import type { TemplateField, TemplateValues } from '@shared/template'
 import { EmailBody, type EmailDocumentListener } from '@renderer/components/EmailBody'
 import { Icon } from '@renderer/components/ui/icon'
 import { formatDateTime, formatSenderName } from '@renderer/lib/format'
+import { cn } from '@renderer/lib/utils'
 import { appendsText, insertedValue } from '@renderer/lib/selection-insert'
 import type { ReadyFile } from '@renderer/state/app-state'
 
@@ -27,6 +28,7 @@ type EmailSelectionPaneProps = {
   fields: ReadonlyArray<TemplateField>
   values: TemplateValues
   currentId: string | null
+  width: number | null
   onInsert: (field: TemplateField, value: string) => void
 }
 
@@ -146,6 +148,7 @@ export function EmailSelectionPane({
   fields,
   values,
   currentId,
+  width,
   onInsert
 }: EmailSelectionPaneProps): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
@@ -196,7 +199,12 @@ export function EmailSelectionPane({
   return (
     <aside
       ref={container}
-      className="relative flex w-[40%] max-w-[560px] min-w-[300px] shrink-0 flex-col overflow-y-auto rounded-xl bg-surface-container-low"
+      data-testid="fill-email-pane"
+      className={cn(
+        'relative flex min-w-[280px] shrink-0 flex-col overflow-y-auto rounded-xl bg-surface-container-low',
+        width === null && 'w-[40%] max-w-[560px]'
+      )}
+      style={width === null ? undefined : { width }}
       onKeyDown={(event) => event.key === 'Escape' && setSelected(null)}
     >
       <div className="border-b border-outline-variant px-4 pt-4 pb-3">

@@ -25,7 +25,8 @@ describe('preferences', () => {
       format: 'docx',
       includeAttachments: false,
       includeReport: false,
-      defaultTemplateId: '11111111-1111-4111-8111-111111111111'
+      defaultTemplateId: '11111111-1111-4111-8111-111111111111',
+      fillEmailWidth: 480
     } as const
 
     savePreferences(saved, storage)
@@ -41,6 +42,14 @@ describe('preferences', () => {
       )
     }
   )
+
+  it('drops a stored email width that is not a sensible number of pixels', () => {
+    const stored = JSON.stringify({ ...DEFAULT_PREFERENCES, fillEmailWidth: -50 })
+
+    expect(
+      loadPreferences(memoryStorage({ 'converti.preferences': stored })).fillEmailWidth
+    ).toBeNull()
+  })
 
   it('drops a default template id that is not a template id', () => {
     const storage = memoryStorage({
@@ -65,7 +74,8 @@ describe('preferences', () => {
       format: 'doc',
       includeAttachments: false,
       includeReport: true,
-      defaultTemplateId: null
+      defaultTemplateId: null,
+      fillEmailWidth: null
     })
   })
 

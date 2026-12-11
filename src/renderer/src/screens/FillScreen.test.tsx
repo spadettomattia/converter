@@ -1,3 +1,4 @@
+import { MIN_EMAIL_WIDTH } from '@renderer/components/fill/PaneDivider'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 
 import type { RendererApi } from '@shared/api'
@@ -341,6 +342,31 @@ describe('FillScreen', () => {
     await waitFor(() =>
       expect(screen.getByTestId('fill-field-capo')).toHaveAccessibleDescription(/Non ci sta tutto/)
     )
+  })
+
+  it('keeps the email width chosen with the divider and resets it with a double click', async () => {
+    installTemplates()
+    const { getState } = renderScreen(FillScreen, fillState())
+    const divider = await screen.findByTestId('fill-divider')
+    const measure = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { width: this.dataset.testid === 'fill-email-pane' ? 400 : 1200 } as DOMRect
+      })
+
+    fireEvent.keyDown(divider, { key: 'ArrowRight' })
+
+    expect(getState().preferences.fillEmailWidth).toBe(424)
+    expect(screen.getByTestId('fill-email-pane')).toHaveStyle({ width: '424px' })
+
+    measure.mockReturnValue({ width: MIN_EMAIL_WIDTH + 10 } as DOMRect)
+    fireEvent.keyDown(divider, { key: 'ArrowLeft' })
+    expect(getState().preferences.fillEmailWidth).toBe(MIN_EMAIL_WIDTH)
+
+    fireEvent.doubleClick(divider)
+
+    expect(getState().preferences.fillEmailWidth).toBeNull()
+    measure.mockRestore()
   })
 
   it('says when there is no template to fill', async () => {

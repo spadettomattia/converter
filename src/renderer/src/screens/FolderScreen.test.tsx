@@ -255,7 +255,8 @@ describe('FolderScreen destination', () => {
         format: 'pdf',
         includeAttachments: false,
         includeReport: true,
-        defaultTemplateId: null
+        defaultTemplateId: null,
+        fillEmailWidth: null
       }
     })
     await openFolder('mine-1')

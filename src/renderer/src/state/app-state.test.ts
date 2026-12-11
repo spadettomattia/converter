@@ -72,7 +72,8 @@ describe('appReducer', () => {
         format: 'pdf',
         includeAttachments: true,
         includeReport: true,
-        defaultTemplateId: null
+        defaultTemplateId: null,
+        fillEmailWidth: null
       },
       drafts: {},
       fills: {},
@@ -289,7 +290,8 @@ describe('appReducer', () => {
       format: 'docx',
       includeAttachments: false,
       includeReport: true,
-      defaultTemplateId: null
+      defaultTemplateId: null,
+      fillEmailWidth: null
     })
   })
 

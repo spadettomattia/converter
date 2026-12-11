@@ -1,6 +1,7 @@
 import type { DocNode } from './document'
 import type { EmailAddress, EmailDocument } from './email'
 import type { OutputFormat } from './output-format'
+import type { TemplateFillRequest } from './template'
 
 export const IPC_CHANNELS = {
   parseEml: 'eml:parse',
@@ -17,6 +18,7 @@ export const IPC_CHANNELS = {
   driveDisconnect: 'drive:disconnect',
   driveOpenFile: 'drive:open-file',
   driveUploadAttachments: 'drive:upload-attachments',
+  driveUploadForm: 'drive:upload-form',
   driveSharing: 'drive:sharing',
   driveChangeSharing: 'drive:change-sharing',
   driveHistory: 'drive:history',
@@ -211,6 +213,11 @@ export type DriveCreateFolderResult =
     }
 
 export type DriveUploadRequest = ExportRequest & { readonly folderId: string }
+
+export type DriveFormUploadRequest = DriveUploadRequest & {
+  readonly form: TemplateFillRequest
+  readonly includeReport: boolean
+}
 
 export type DriveAttachmentFailure = {
   readonly id: string

@@ -72,6 +72,7 @@ export type AppState = {
   readonly uploaded: DriveUploadDone | null
   readonly driveStart: ChosenFolder | null
   readonly openTemplateId: string | null
+  readonly formFlow: boolean
 }
 
 export type AppAction =
@@ -112,7 +113,8 @@ export const initialState: AppState = {
   fills: {},
   uploaded: null,
   driveStart: null,
-  openTemplateId: null
+  openTemplateId: null,
+  formFlow: false
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -134,7 +136,14 @@ export function toImportedFile(key: string, result: EmlParseResult): ImportedFil
 function openFile(state: AppState, key: string, next: OpenStep): AppState {
   const target = state.files.find((file) => file.key === key)
   return target && isReady(target)
-    ? { ...state, view: 'email', emailStep: next, selectedKey: key, uploaded: null }
+    ? {
+        ...state,
+        view: 'email',
+        emailStep: next,
+        selectedKey: key,
+        uploaded: null,
+        formFlow: next === 'fill'
+      }
     : state
 }
 
@@ -191,7 +200,8 @@ function setEmailStep(state: AppState, step: EmailStepId): AppState {
     ...state,
     view: 'email',
     emailStep: step,
-    uploaded: step === 'done' ? state.uploaded : null
+    uploaded: step === 'done' ? state.uploaded : null,
+    formFlow: step === 'fill' || (step !== 'edit' && state.formFlow)
   }
 }
 

@@ -1,6 +1,9 @@
 import { useMemo, useState, type Dispatch } from 'react'
 
 import { DocumentCard } from '@renderer/components/DocumentCard'
+import { FormCard } from '@renderer/components/fill/FormCard'
+import { useTemplateDefinition } from '@renderer/hooks/use-template-definition'
+import { formDocumentName } from '@renderer/lib/template-fill'
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
@@ -36,6 +39,10 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
   const [confirming, setConfirming] = useState<ExplorerFolder | null>(null)
   const upload = useDriveUpload({ state, file, dispatch, onAuthRequired: drive.requireAuth })
   const draft = state.drafts[file.key]
+  const fill = state.formFlow ? state.fills[file.key] : undefined
+  const formLoad = useTemplateDefinition(fill?.templateId ?? null)
+  const formTemplate = formLoad.status === 'ready' ? formLoad.template : null
+  const formFileName = formTemplate && fill ? formDocumentName(formTemplate, fill.values) : null
   const content = useMemo(() => draft ?? buildEditorContent(file.document), [draft, file.document])
   const current = control.current
   const error = upload.error ?? drive.pickError
@@ -57,16 +64,30 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
           </Banner>
         )}
         <div className="mt-3 flex min-h-0 flex-1 gap-4">
-          <DocumentCard
-            file={file}
-            content={content}
-            preferences={state.preferences}
-            disabled={upload.uploading}
-            onPreferencesChange={(preferences) =>
-              dispatch({ type: 'preferences-set', preferences })
-            }
-            onEdit={() => dispatch({ type: 'email-step-set', step: 'edit' })}
-          />
+          {fill ? (
+            <FormCard
+              file={file}
+              templateName={formTemplate?.name ?? null}
+              fileName={formFileName}
+              preferences={state.preferences}
+              disabled={upload.uploading}
+              onPreferencesChange={(preferences) =>
+                dispatch({ type: 'preferences-set', preferences })
+              }
+              onBackToForm={() => dispatch({ type: 'email-step-set', step: 'fill' })}
+            />
+          ) : (
+            <DocumentCard
+              file={file}
+              content={content}
+              preferences={state.preferences}
+              disabled={upload.uploading}
+              onPreferencesChange={(preferences) =>
+                dispatch({ type: 'preferences-set', preferences })
+              }
+              onEdit={() => dispatch({ type: 'email-step-set', step: 'edit' })}
+            />
+          )}
           <div className="flex min-w-0 flex-1 flex-col">
             <DriveGate
               connection={drive.connection}
@@ -93,6 +114,7 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
       {confirming && (
         <UploadConfirmDialog
           file={file}
+          fileName={formFileName ?? undefined}
           preferences={state.preferences}
           folderName={confirming.name}
           trail={control.trail}

@@ -12,6 +12,7 @@ const DRIVE_NAME = 'Google Drive'
 
 type UploadConfirmDialogProps = {
   file: ReadyFile
+  fileName?: string
   preferences: Preferences
   folderName: string
   trail: ReadonlyArray<ExplorerFolder>
@@ -20,8 +21,14 @@ type UploadConfirmDialogProps = {
   onClose: () => void
 }
 
-function confirmText(file: ReadyFile, preferences: Preferences, folderName: string): string {
-  const fileName = documentFileName(file.document.subject || file.name, preferences.format)
+function confirmText(
+  file: ReadyFile,
+  preferences: Preferences,
+  folderName: string,
+  namedFile: string | undefined
+): string {
+  const fileName =
+    namedFile ?? documentFileName(file.document.subject || file.name, preferences.format)
   const base = `Sei sicuro di voler inserire «${fileName}» nella cartella «${folderName}»?`
   const attachments = countFileAttachments(file.document.attachments)
   if (!preferences.includeAttachments || attachments === 0) {
@@ -76,6 +83,7 @@ function DestinationPath({
 
 export function UploadConfirmDialog({
   file,
+  fileName,
   preferences,
   folderName,
   trail,
@@ -88,7 +96,7 @@ export function UploadConfirmDialog({
       <DialogContent
         title="Mettere il documento su Drive?"
         icon="add_to_drive"
-        description={confirmText(file, preferences, folderName)}
+        description={confirmText(file, preferences, folderName, fileName)}
         data-testid="upload-confirm-dialog"
         actions={
           <>

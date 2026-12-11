@@ -20,6 +20,7 @@ import type {
   DriveRenameResult,
   DriveTrashRequest,
   DriveTrashResult,
+  DriveFormUploadRequest,
   DriveUploadRequest,
   DriveUploadResult,
   EmlFileEntry,
@@ -65,6 +66,7 @@ export interface RendererApi {
   exportDocument(request: ExportRequest): Promise<ExportResult>
   getDriveStatus(): Promise<DriveStatus>
   uploadToDrive(request: DriveUploadRequest): Promise<DriveUploadResult>
+  uploadFormToDrive(request: DriveFormUploadRequest): Promise<DriveUploadResult>
   connectDrive(): Promise<DriveConnectResult>
   listDriveFolders(request: DriveFolderListRequest): Promise<DriveFolderListResult>
   pickDriveFolder(): Promise<DrivePickFolderResult>

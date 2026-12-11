@@ -14,6 +14,7 @@ const api: RendererApi = {
   removeEmail: (emailId) => ipcRenderer.invoke(IPC_CHANNELS.removeEmail, { emailId }),
   exportDocument: (request) => ipcRenderer.invoke(IPC_CHANNELS.exportDocument, request),
   getDriveStatus: () => ipcRenderer.invoke(IPC_CHANNELS.driveStatus),
+  uploadFormToDrive: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveUploadForm, request),
   uploadToDrive: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveUpload, request),
   connectDrive: () => ipcRenderer.invoke(IPC_CHANNELS.driveConnect),
   listDriveFolders: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveListFolders, request),

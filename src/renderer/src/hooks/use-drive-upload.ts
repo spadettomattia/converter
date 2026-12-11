@@ -29,10 +29,15 @@ export function useDriveUpload({ state, file, dispatch, onAuthRequired }: Option
     setError(null)
     setUploading(true)
     try {
-      const result = await window.api.uploadToDrive({
-        ...buildExportRequest(file, state),
-        folderId
-      })
+      const request = { ...buildExportRequest(file, state), folderId }
+      const fill = state.formFlow ? state.fills[file.key] : undefined
+      const result = fill
+        ? await window.api.uploadFormToDrive({
+            ...request,
+            form: { id: fill.templateId, values: fill.values },
+            includeReport: state.preferences.includeReport
+          })
+        : await window.api.uploadToDrive(request)
       if (result.ok) {
         const { fileName, fileId, folderName, attachments } = result
         dispatch({

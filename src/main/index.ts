@@ -14,6 +14,7 @@ import {
   createOpenAttachmentDeps,
   createTemplateImporter,
   createAppCounterStore,
+  createAppFormBuilder,
   createTemplateFiller,
   createTemplateNumberer,
   pickTemplatePdf,
@@ -150,12 +151,13 @@ app.whenReady().then(() => {
   })
   registerUpdateHandlers({ service: updateService, rendererDevUrl, rendererFilePath })
   const templateStore = createAppTemplateStore()
+  const counters = createAppCounterStore()
   registerTemplateHandlers({
     store: templateStore,
     pickPdf: pickTemplatePdf,
     importFromPath: createTemplateImporter(templateStore),
     ...createTemplateFiller(templateStore),
-    number: createTemplateNumberer(templateStore, createAppCounterStore()),
+    number: createTemplateNumberer(templateStore, counters),
     logError: (error) => logSafeError('Template import failed', error),
     rendererDevUrl,
     rendererFilePath
@@ -164,6 +166,7 @@ app.whenReady().then(() => {
     store,
     service: createAppDriveService(),
     exportBytes: electronExportBytes,
+    forms: createAppFormBuilder(templateStore, counters),
     openExternal: (url) => shell.openExternal(url),
     logError: (error) => logSafeError('Google Drive failed', error),
     rendererDevUrl,

@@ -27,6 +27,7 @@ import {
   handleDriveOpenFile,
   handleDriveRename,
   handleDriveTrash,
+  handleDriveFormUpload,
   handleDriveUpload,
   handleDriveUploadAttachments,
   registerDriveHandlers,
@@ -81,6 +82,8 @@ type Harness = {
   readonly deps: DriveHandlerDeps
   readonly service: { [Key in keyof DriveService]: ReturnType<typeof vi.fn> }
   readonly exportBytes: ReturnType<typeof vi.fn>
+  readonly forms: ReturnType<typeof vi.fn>
+  readonly markUsed: ReturnType<typeof vi.fn>
   readonly openExternal: ReturnType<typeof vi.fn>
   readonly logError: ReturnType<typeof vi.fn>
 }
@@ -124,6 +127,12 @@ function setup(configured = true): Harness {
     disconnect: vi.fn(async () => undefined)
   }
   const exportBytes = vi.fn(async () => new Uint8Array([4, 2]))
+  const markUsed = vi.fn(async () => undefined)
+  const forms = vi.fn(async () => ({
+    fileName: 'ODS 7-2026.pdf',
+    bytes: new Uint8Array([9]),
+    markUsed
+  }))
   const openExternal = vi.fn(async () => undefined)
   const logError = vi.fn()
   return {
@@ -132,9 +141,12 @@ function setup(configured = true): Harness {
       store,
       service: service as unknown as DriveService,
       exportBytes,
+      forms,
       openExternal,
       logError
     },
+    forms,
+    markUsed,
     service,
     exportBytes,
     openExternal,
@@ -283,6 +295,75 @@ describe('handleDriveChangeSharing', () => {
       )
     ).toEqual({ ok: false, reason: 'invalid' })
     expect(service.changeSharing).not.toHaveBeenCalled()
+  })
+})
+
+const FORM = { id: '11111111-1111-4111-8111-111111111111', values: { numero: '7-2026' } }
+
+function formPayload(emailId: string, extra: object = {}): unknown {
+  return { ...(payload(emailId) as object), form: FORM, includeReport: true, ...extra }
+}
+
+describe('handleDriveFormUpload', () => {
+  it('uploads the filled form first, then the report, and marks the number', async () => {
+    const { deps, emailId, service, forms, markUsed } = setup()
+
+    const result = await handleDriveFormUpload(formPayload(emailId), deps)
+
+    expect(result).toMatchObject({ ok: true })
+    expect(forms).toHaveBeenCalledWith(FORM)
+    expect(service.upload).toHaveBeenCalledWith(
+      { fileName: 'ODS 7-2026.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([9]) },
+      KNOWN_FOLDER_ID,
+      [
+        {
+          id: 'report',
+          fileName: 'Report Q3.pdf',
+          mimeType: 'application/pdf',
+          bytes: new Uint8Array([4, 2])
+        }
+      ]
+    )
+    expect(markUsed).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the report out on request and keeps the number free when the upload fails', async () => {
+    const { deps, emailId, service, exportBytes, markUsed } = setup()
+    service.upload.mockResolvedValueOnce({ ok: false, reason: 'folder-unavailable' })
+
+    const result = await handleDriveFormUpload(formPayload(emailId, { includeReport: false }), deps)
+
+    expect(result).toEqual({ ok: false, reason: 'folder-unavailable' })
+    expect(exportBytes).not.toHaveBeenCalled()
+    expect(service.upload.mock.calls[0][2]).toEqual([])
+    expect(markUsed).not.toHaveBeenCalled()
+  })
+
+  it('names the report apart when it would take the name of the form', async () => {
+    const { deps, emailId, service, forms } = setup()
+    forms.mockResolvedValueOnce({
+      fileName: 'report q3.PDF',
+      bytes: new Uint8Array([9]),
+      markUsed: vi.fn(async () => undefined)
+    })
+
+    await handleDriveFormUpload(formPayload(emailId), deps)
+
+    expect(service.upload.mock.calls[0][2][0].fileName).toBe('Report Q3 (segnalazione).pdf')
+  })
+
+  it('rejects a bad form request and reports a form that cannot be built', async () => {
+    const { deps, emailId, service, forms } = setup()
+
+    expect(
+      await handleDriveFormUpload(formPayload(emailId, { form: { id: 'x', values: {} } }), deps)
+    ).toEqual({ ok: false, reason: 'invalid' })
+    forms.mockResolvedValueOnce(null)
+    expect(await handleDriveFormUpload(formPayload(emailId), deps)).toEqual({
+      ok: false,
+      reason: 'failed'
+    })
+    expect(service.upload).not.toHaveBeenCalled()
   })
 })
 

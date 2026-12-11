@@ -68,12 +68,18 @@ describe('appReducer', () => {
       emailStep: 'choose',
       files: [],
       selectedKey: null,
-      preferences: { format: 'pdf', includeAttachments: true, defaultTemplateId: null },
+      preferences: {
+        format: 'pdf',
+        includeAttachments: true,
+        includeReport: true,
+        defaultTemplateId: null
+      },
       drafts: {},
       fills: {},
       uploaded: null,
       driveStart: null,
-      openTemplateId: null
+      openTemplateId: null,
+      formFlow: false
     })
   })
 
@@ -131,6 +137,20 @@ describe('appReducer', () => {
     expect(
       appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })
     ).toBe(initialState)
+  })
+
+  it('remembers whether the email goes on Drive as a filled form', () => {
+    const state = stateWith({ view: 'email', files: [ready] })
+
+    const filling = appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })
+    const toFolder = appReducer(filling, { type: 'email-step-set', step: 'folder' })
+    const editing = appReducer(toFolder, { type: 'email-step-set', step: 'edit' })
+    const asIs = appReducer(filling, { type: 'file-opened', key: 'b', next: 'folder' })
+
+    expect(filling.formFlow).toBe(true)
+    expect(toFolder.formFlow).toBe(true)
+    expect(editing.formFlow).toBe(false)
+    expect(asIs.formFlow).toBe(false)
   })
 
   it('opens a template in the templates view and goes back to the list', () => {
@@ -228,6 +248,7 @@ describe('appReducer', () => {
     expect(next.preferences).toEqual({
       format: 'docx',
       includeAttachments: false,
+      includeReport: true,
       defaultTemplateId: null
     })
   })

@@ -103,6 +103,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     getDriveStatus: vi
       .fn<RendererApi['getDriveStatus']>()
       .mockResolvedValue({ configured: true, connected: false }),
+    uploadFormToDrive: vi
+      .fn<RendererApi['uploadFormToDrive']>()
+      .mockResolvedValue({ ok: false, reason: 'failed' }),
     uploadToDrive: vi.fn<RendererApi['uploadToDrive']>().mockResolvedValue({
       ok: true,
       fileName: 'documento.pdf',

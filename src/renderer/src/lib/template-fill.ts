@@ -1,5 +1,13 @@
+import { formFileBase } from '@shared/form-file-name'
 import { MAX_TEMPLATE_VALUE_LENGTH } from '@shared/limits'
-import type { TemplateField, TemplateSummary, TemplateValues } from '@shared/template'
+import type {
+  TemplateDefinition,
+  TemplateField,
+  TemplateSummary,
+  TemplateValues
+} from '@shared/template'
+
+import { documentFileName } from '@renderer/lib/output-formats'
 
 export function chooseTemplateId(
   templates: ReadonlyArray<TemplateSummary>,
@@ -42,4 +50,8 @@ export function formOrder(fields: ReadonlyArray<TemplateField>): ReadonlyArray<T
 
 export function fillInputId(field: TemplateField): string {
   return `fill-input-${field.id}`
+}
+
+export function formDocumentName(template: TemplateDefinition, values: TemplateValues): string {
+  return documentFileName(formFileBase(template, values, new Date()), 'pdf')
 }

@@ -44,6 +44,7 @@ import {
 import { createMailboxService, type MailboxService } from './services/mailbox/mailbox-service'
 import { fillTemplatePdf } from './services/templates/fill-pdf'
 import { createCounterStore, type CounterStore } from './services/templates/counter-store'
+import { createFormBuilder, type FormBuilder } from './services/templates/template-form'
 import { proposeTemplateNumber } from './services/templates/template-number'
 import { fillStoredTemplate, previewTemplate } from './services/templates/template-preview'
 import { importTemplateFromPath } from './services/templates/template-service'
@@ -258,6 +259,16 @@ export function createTemplateNumberer(
 ): (id: string) => Promise<TemplateNumberResult> {
   const deps = { getTemplate: (id: string) => store.get(id), counters, now: () => new Date() }
   return (id) => proposeTemplateNumber(deps, id)
+}
+
+export function createAppFormBuilder(store: TemplateStore, counters: CounterStore): FormBuilder {
+  return createFormBuilder({
+    getTemplate: (id) => store.get(id),
+    fill: fillTemplatePdf,
+    counters,
+    now: () => new Date(),
+    logError: logError('Template form failed')
+  })
 }
 
 export function createTemplateFiller(store: TemplateStore): TemplateFiller {

@@ -39,10 +39,12 @@ const materialSymbolsSubset: Plugin = {
 
 export default defineConfig({
   main: {
-    resolve: { alias: sharedAlias }
+    resolve: { alias: sharedAlias },
+    build: { externalizeDeps: false }
   },
   preload: {
-    resolve: { alias: sharedAlias }
+    resolve: { alias: sharedAlias },
+    build: { externalizeDeps: false }
   },
   renderer: {
     resolve: {

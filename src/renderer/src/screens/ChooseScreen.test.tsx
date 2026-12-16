@@ -12,6 +12,7 @@ import {
   okResult,
   type MockApi
 } from '@renderer/test/mock-api'
+import { chooseRowMenuItem, openRowMenu } from '@renderer/test/row-menu'
 import { renderScreen } from '@renderer/test/screen-harness'
 
 const NOW = new Date(2026, 11, 6, 12, 0).getTime()
@@ -395,9 +396,7 @@ describe('ChooseScreen added files', () => {
     await waitFor(() =>
       expect(screen.getByTestId('file-row-file-1')).toHaveAttribute('data-status', 'ready')
     )
-    const row = screen.getByTestId('file-row-file-1')
-
-    fireEvent.click(within(row).getByRole('button', { name: 'Rimuovi dalla lista' }))
+    chooseRowMenuItem('file-row-file-1-menu', 'remove')
 
     await waitFor(() => expect(screen.queryByTestId('file-row-file-1')).not.toBeInTheDocument())
     expect(api.removeEmail).toHaveBeenCalledWith('id-a.eml')
@@ -439,20 +438,24 @@ describe('ChooseScreen page', () => {
 
 describe('ChooseScreen more actions', () => {
   async function openMenuItem(rowId: string, item: string): Promise<void> {
-    const row = await screen.findByTestId(rowId)
-    fireEvent.click(within(row).getByRole('button', { name: item }))
+    await screen.findByTestId(rowId)
+    chooseRowMenuItem(`${rowId}-menu`, item)
   }
 
-  it('shows save next to Metti su Drive, without a hidden menu', async () => {
+  it('shows Metti su Drive on the row and save in its menu', async () => {
     setup()
     renderChoose()
 
     const row = await screen.findByTestId('email-row-fresh')
 
     expect(within(row).getByRole('button', { name: 'Metti su Drive' })).toBeVisible()
-    expect(within(row).getByRole('button', { name: 'Salva sul computer' })).toBeVisible()
-    expect(within(row).queryByRole('button', { name: 'Invia per email' })).toBeNull()
-    expect(within(row).queryByRole('button', { name: 'Altre azioni' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: 'Salva sul computer' })).toBeNull()
+    const menu = openRowMenu('email-row-fresh-menu')
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['saveSalva sul computer'])
   })
 
   it('saves a listed email on the computer with the saved preferences', async () => {
@@ -460,7 +463,7 @@ describe('ChooseScreen more actions', () => {
     api.openListedEml.mockResolvedValue(okResult('fresh.eml'))
     const { getState } = renderChoose()
 
-    await openMenuItem('email-row-fresh', 'Salva sul computer')
+    await openMenuItem('email-row-fresh', 'save')
 
     const banner = await screen.findByTestId('action-result')
     expect(banner).toHaveTextContent('Salvato: documento.pdf')
@@ -481,7 +484,7 @@ describe('ChooseScreen more actions', () => {
       expect(screen.getByTestId('file-row-file-1')).toHaveAttribute('data-status', 'ready')
     )
 
-    await openMenuItem('file-row-file-1', 'Salva sul computer')
+    await openMenuItem('file-row-file-1', 'save')
 
     expect(await screen.findByTestId('action-result')).toHaveTextContent('Salvato')
     expect(api.openListedEml).not.toHaveBeenCalled()
@@ -496,7 +499,7 @@ describe('ChooseScreen more actions', () => {
     api.exportDocument.mockResolvedValue({ ok: false, reason: 'doc-unavailable' })
     renderChoose()
 
-    await openMenuItem('email-row-fresh', 'Salva sul computer')
+    await openMenuItem('email-row-fresh', 'save')
 
     expect(await screen.findByTestId('action-error')).toHaveTextContent('Microsoft Word')
     expect(screen.queryByTestId('action-result')).not.toBeInTheDocument()

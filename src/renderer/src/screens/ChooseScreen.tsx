@@ -137,7 +137,6 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
           status={file.status}
           name={file.name}
           message={loading ? 'Lettura in corso…' : FAILURE_MESSAGES[file.reason]}
-          removeSlot
           onRemove={loading ? undefined : () => removeAdded(file)}
         />
       )
@@ -156,7 +155,6 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         busy={rows.busyKey === file.key}
         busyAction={rows.busyAction}
         disabled={busy}
-        removeSlot
         onRemove={() => removeAdded(file)}
         {...rows.handlersFor({ kind: 'added', file })}
       />
@@ -178,7 +176,6 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
         busy={rows.busyKey === entry.id}
         busyAction={rows.busyAction}
         disabled={busy}
-        removeSlot={addedFiles.length > 0}
         {...rows.handlersFor({ kind: 'listed', entry })}
       />
     )
@@ -199,7 +196,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
             name="Email"
             detail="Ricevuta"
             wideMain
-            actions={<EmailColumnsSpacer removeSlot={addedFiles.length > 0} />}
+            actions={<EmailColumnsSpacer />}
           />
         )}
         {folder.loading && listing === null && <LoadingState />}

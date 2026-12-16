@@ -61,8 +61,7 @@ function Columns({
         <RowActionsSpacer
           fill={Boolean(onFillItem)}
           share={Boolean(onShareItem)}
-          rename={Boolean(onRenameItem)}
-          trash={Boolean(onTrashItem)}
+          menu={Boolean(onRenameItem || onTrashItem)}
         />
       }
     />

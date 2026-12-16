@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import type { DriveFileItem, DriveFolder } from '@shared/ipc'
 
 import { FileRow, FolderRow, NewFolderRow } from '@renderer/components/drive/DriveExplorerRows'
 import { MOCK_ACCESS, MOCK_DRIVE_FOLDER } from '@renderer/test/mock-api'
+import { chooseRowMenuItem, openRowMenu, rightClickRow } from '@renderer/test/row-menu'
 
 const SHARED_FOLDER: DriveFolder = {
   ...MOCK_DRIVE_FOLDER,
@@ -18,6 +19,8 @@ const FILE: DriveFileItem = {
   shared: false,
   access: { ...MOCK_ACCESS, canTrash: false, canRename: false, anyoneWithLink: true }
 }
+
+const MENU = `explorer-menu-${MOCK_DRIVE_FOLDER.id}`
 
 function renderInList(row: React.JSX.Element): void {
   render(<ul>{row}</ul>)
@@ -57,7 +60,7 @@ describe('FolderRow', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Condividi «Archivio»' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Elimina «Archivio»' }))
+    chooseRowMenuItem(MENU, 'trash')
 
     const item = { id: SHARED_FOLDER.id, name: 'Archivio', isFolder: true }
     expect(onShare).toHaveBeenCalledWith(item)
@@ -70,7 +73,7 @@ describe('FolderRow', () => {
     const onRename = vi.fn()
     renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={onOpen} onRename={onRename} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rinomina «Archivio»' }))
+    chooseRowMenuItem(MENU, 'rename')
 
     expect(onRename).toHaveBeenCalledWith({
       id: SHARED_FOLDER.id,
@@ -80,17 +83,37 @@ describe('FolderRow', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('labels share as tonal primary and rename as a quieter text action', () => {
+  it('shows share on the row and keeps rename and delete in the menu', () => {
     renderInList(
-      <FolderRow folder={SHARED_FOLDER} onOpen={vi.fn()} onShare={vi.fn()} onRename={vi.fn()} />
+      <FolderRow
+        folder={SHARED_FOLDER}
+        onOpen={vi.fn()}
+        onShare={vi.fn()}
+        onRename={vi.fn()}
+        onTrash={vi.fn()}
+      />
     )
 
-    const rename = screen.getByRole('button', { name: 'Rinomina «Archivio»' })
     const share = screen.getByRole('button', { name: 'Condividi «Archivio»' })
-    expect(rename).toHaveTextContent('Rinomina')
-    expect(rename).toHaveClass('bg-transparent')
-    expect(share).toHaveTextContent('Condividi')
     expect(share).toHaveClass('bg-secondary-container')
+    expect(screen.queryByText('Rinomina')).not.toBeInTheDocument()
+    const menu = openRowMenu(MENU)
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['editRinomina', 'deleteElimina'])
+    expect(screen.getByTestId(`${MENU}-trash`)).toHaveClass('text-error')
+  })
+
+  it('opens the same menu with a right click on the row', () => {
+    const onRename = vi.fn()
+    renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={vi.fn()} onRename={onRename} />)
+
+    rightClickRow(screen.getByTestId(`explorer-folder-${SHARED_FOLDER.id}`))
+    fireEvent.click(screen.getByTestId(`${MENU}-rename`))
+
+    expect(onRename).toHaveBeenCalledWith(expect.objectContaining({ id: SHARED_FOLDER.id }))
   })
 
   it('exposes the full list of names in the tooltip', () => {
@@ -107,13 +130,11 @@ describe('FolderRow', () => {
     expect(line).toHaveAttribute('title', 'Anche Mario Rossi, Luca, Anna e Paola')
   })
 
-  it('renders delete as a quiet icon-only red button', () => {
-    renderInList(<FolderRow folder={SHARED_FOLDER} onOpen={vi.fn()} onTrash={vi.fn()} />)
+  it('leaves out of the menu what the folder does not allow', () => {
+    renderInList(<FileRow file={FILE} onOpen={vi.fn()} onRename={vi.fn()} onTrash={vi.fn()} />)
 
-    const trash = screen.getByRole('button', { name: 'Elimina «Archivio»' })
-    expect(trash).not.toHaveTextContent('Elimina')
-    expect(trash).toHaveClass('text-error', 'bg-transparent')
-    expect(trash).not.toHaveClass('border-error')
+    expect(screen.getByTestId(`explorer-file-${FILE.id}`)).toBeVisible()
+    expect(screen.queryByTestId(`explorer-menu-${FILE.id}-button`)).not.toBeInTheDocument()
   })
 
   it('tells that the folder is private and read-only when it is', () => {
@@ -179,6 +200,15 @@ describe('FolderRow', () => {
 })
 
 describe('FileRow', () => {
+  it('colours Compila modulo apart from Condividi', () => {
+    renderInList(<FileRow file={FILE} onOpen={vi.fn()} onFill={vi.fn()} onShare={vi.fn()} />)
+
+    expect(screen.getByTestId(`explorer-fill-${FILE.id}`)).toHaveClass('bg-tertiary-container')
+    expect(screen.getByRole('button', { name: 'Condividi «Verbale.pdf»' })).toHaveClass(
+      'bg-secondary-container'
+    )
+  })
+
   it('shares a file and tells it is open to anyone with the link', () => {
     const onShare = vi.fn()
     renderInList(<FileRow file={FILE} onOpen={vi.fn()} onShare={onShare} onTrash={vi.fn()} />)

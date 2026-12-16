@@ -2,9 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { initialState } from '@renderer/state/app-state'
 import { MOCK_ACCESS, MOCK_DRIVE_FOLDER, installMockApi } from '@renderer/test/mock-api'
+import { chooseRowMenuItem } from '@renderer/test/row-menu'
 
 import { DriveScreen } from './DriveScreen'
 
+const MENU = `explorer-menu-${MOCK_DRIVE_FOLDER.id}`
 const CONNECTED = { configured: true, connected: true }
 const FOLDER_SHARING = {
   fileId: MOCK_DRIVE_FOLDER.id,
@@ -237,7 +239,8 @@ describe('DriveScreen', () => {
     }))
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rinomina «Archivio»' }))
+    await screen.findByTestId(`${MENU}-button`)
+    chooseRowMenuItem(MENU, 'rename')
     const input = await screen.findByTestId('rename-name')
     fireEvent.change(input, { target: { value: 'Archivio 2026' } })
     const listed = api.listDriveFolders.mock.calls.length
@@ -260,7 +263,8 @@ describe('DriveScreen', () => {
     }))
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elimina «Archivio»' }))
+    await screen.findByTestId(`${MENU}-button`)
+    chooseRowMenuItem(MENU, 'trash')
     const dialog = await screen.findByTestId('trash-dialog')
     expect(dialog).toHaveTextContent('30 giorni')
     const listed = api.listDriveFolders.mock.calls.length
@@ -283,7 +287,8 @@ describe('DriveScreen', () => {
     }))
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elimina «Archivio»' }))
+    await screen.findByTestId(`${MENU}-button`)
+    chooseRowMenuItem(MENU, 'trash')
     fireEvent.click(await screen.findByTestId('trash-confirm'))
 
     expect(await screen.findByTestId('trash-error')).toHaveTextContent('permesso')

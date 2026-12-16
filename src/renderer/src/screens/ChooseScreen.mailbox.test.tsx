@@ -15,6 +15,7 @@ import {
   okResult,
   type MockApi
 } from '@renderer/test/mock-api'
+import { chooseRowMenuItem } from '@renderer/test/row-menu'
 import { renderScreen } from '@renderer/test/screen-harness'
 
 const PASSWORD = 'Password-Casella-77'
@@ -453,7 +454,8 @@ describe('ChooseScreen mailbox rows', () => {
     renderChoose()
     const row = await openRow('mailbox-row-m1')
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Salva sul computer' }))
+    expect(row).toBeVisible()
+    chooseRowMenuItem('mailbox-row-m1-menu', 'save')
 
     expect(await screen.findByTestId('action-result')).toHaveTextContent('Salvato')
     expect(screen.queryByRole('region', { name: 'Aggiunti da te' })).not.toBeInTheDocument()

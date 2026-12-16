@@ -5,11 +5,11 @@ import {
   DATA_LIST_SLOT,
   DataListAction,
   DataListRow,
-  DataListSlot
+  DataListSlot,
+  type DataListRowMenu
 } from '@renderer/components/ui/data-list'
-import { Button } from '@renderer/components/ui/button'
+import type { RowMenuItem } from '@renderer/components/ui/row-menu'
 import { Icon } from '@renderer/components/ui/icon'
-import { Tooltip } from '@renderer/components/ui/tooltip'
 import type { ExplorerItem } from '@renderer/hooks/use-drive-explorer'
 import {
   isSharedWithOthers,
@@ -106,20 +106,17 @@ function AccessLine({
 export function RowActionsSpacer({
   fill = false,
   share,
-  rename,
-  trash
+  menu
 }: {
   fill?: boolean
   share: boolean
-  rename: boolean
-  trash: boolean
+  menu: boolean
 }): React.JSX.Element {
   return (
     <>
       {fill && <DataListSlot width={DATA_LIST_SLOT.labelled} />}
       {share && <DataListSlot width={DATA_LIST_SLOT.labelled} />}
-      {rename && <DataListSlot width={DATA_LIST_SLOT.compact} />}
-      {trash && <DataListSlot width={DATA_LIST_SLOT.icon} />}
+      {menu && <DataListSlot width={DATA_LIST_SLOT.icon} />}
     </>
   )
 }
@@ -129,9 +126,7 @@ function RowActions({
   access,
   file = null,
   onFill,
-  onShare,
-  onRename,
-  onTrash
+  onShare
 }: ItemActions & {
   item: ExplorerItem
   access: DriveItemAccess
@@ -143,7 +138,7 @@ function RowActions({
         <DataListSlot width={DATA_LIST_SLOT.labelled}>
           {file && isFillableDocument(file.mimeType) && (
             <DataListAction
-              variant="tonal"
+              variant="tertiary"
               icon="assignment"
               label="Compila modulo"
               aria-label={`Compila un modulo da «${item.name}»`}
@@ -166,38 +161,35 @@ function RowActions({
           )}
         </DataListSlot>
       )}
-      {onRename && (
-        <DataListSlot width={DATA_LIST_SLOT.compact}>
-          {access.canRename && (
-            <DataListAction
-              variant="text"
-              icon="edit"
-              label="Rinomina"
-              aria-label={`Rinomina «${item.name}»`}
-              onClick={() => onRename(item)}
-            />
-          )}
-        </DataListSlot>
-      )}
-      {onTrash && (
-        <DataListSlot width={DATA_LIST_SLOT.icon}>
-          {access.canTrash && (
-            <Tooltip content="Elimina">
-              <Button
-                variant="text"
-                size="icon"
-                aria-label={`Elimina «${item.name}»`}
-                className="text-error"
-                onClick={() => onTrash(item)}
-              >
-                <Icon name="delete" size={20} />
-              </Button>
-            </Tooltip>
-          )}
-        </DataListSlot>
-      )}
     </>
   )
+}
+
+function rowMenu(
+  item: ExplorerItem,
+  access: DriveItemAccess,
+  { onRename, onTrash }: ItemActions
+): DataListRowMenu | undefined {
+  if (!onRename && !onTrash) {
+    return undefined
+  }
+  const items: ReadonlyArray<RowMenuItem> = [
+    ...(onRename && access.canRename
+      ? [{ id: 'rename', icon: 'edit', label: 'Rinomina', onSelect: () => onRename(item) }]
+      : []),
+    ...(onTrash && access.canTrash
+      ? [
+          {
+            id: 'trash',
+            icon: 'delete',
+            label: 'Elimina',
+            danger: true,
+            onSelect: () => onTrash(item)
+          }
+        ]
+      : [])
+  ]
+  return { items, testId: `explorer-menu-${item.id}`, label: `Altre azioni per «${item.name}»` }
 }
 
 type FolderRowProps = ItemActions & {
@@ -210,7 +202,10 @@ export function FolderRow({ folder, onOpen, ...actions }: FolderRowProps): React
   const item = { id: folder.id, name: folder.name, isFolder: true }
 
   return (
-    <DataListRow actions={<RowActions item={item} access={folder.access} {...actions} />}>
+    <DataListRow
+      actions={<RowActions item={item} access={folder.access} {...actions} />}
+      menu={rowMenu(item, folder.access, actions)}
+    >
       <button
         type="button"
         data-testid={`explorer-folder-${folder.id}`}
@@ -257,6 +252,7 @@ export function FileRow({
     <DataListRow
       highlighted={highlighted}
       actions={<RowActions item={item} access={file.access} file={file} {...actions} />}
+      menu={rowMenu(item, file.access, actions)}
     >
       <button
         type="button"

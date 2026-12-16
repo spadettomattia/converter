@@ -14,6 +14,7 @@ import {
   okResult,
   type MockApi
 } from '@renderer/test/mock-api'
+import { chooseRowMenuItem } from '@renderer/test/row-menu'
 import { frameBody, renderScreen } from '@renderer/test/screen-harness'
 
 const DOWNLOADS: EmlFolderListing = {
@@ -128,10 +129,7 @@ describe('ChooseScreen email preview', () => {
     expect(await screen.findByTestId('email-preview-loading')).toHaveTextContent('Sto aprendo')
     expect(screen.getByTestId('email-row-fresh')).toHaveAttribute('data-busy', 'true')
     expect(
-      within(screen.getByTestId('email-row-fresh')).getByRole('button', {
-        name: 'Salva sul computer',
-        hidden: true
-      })
+      within(screen.getByTestId('email-row-fresh')).getByTestId('email-row-fresh-menu-button')
     ).toBeDisabled()
 
     finish(
@@ -147,7 +145,7 @@ describe('ChooseScreen email preview', () => {
     expect(screen.queryByTestId('email-preview-loading')).not.toBeInTheDocument()
   })
 
-  it('shows the spinner on the save icon only while saving', async () => {
+  it('shows the spinner on the menu button only while saving', async () => {
     const api = setup()
     api.openListedEml.mockReturnValue(new Promise(() => undefined))
     renderChoose()
@@ -156,27 +154,25 @@ describe('ChooseScreen email preview', () => {
     await screen.findByTestId('email-preview-loading')
 
     const row = within(screen.getByTestId('email-row-fresh'))
-    const save = row.getByRole('button', { name: 'Salva sul computer', hidden: true })
-    expect(save).toBeDisabled()
-    expect(save).toHaveTextContent('save')
-    expect(save).not.toHaveTextContent('progress_activity')
+    const more = row.getByTestId('email-row-fresh-menu-button')
+    expect(more).toBeDisabled()
+    expect(more).toHaveTextContent('more_vert')
+    expect(more).not.toHaveTextContent('progress_activity')
     expect(row.getByRole('button', { name: 'Metti su Drive', hidden: true })).not.toHaveAttribute(
       'aria-busy'
     )
   })
 
-  it('shows the spinner on the save icon while the email is being saved', async () => {
+  it('shows the spinner on the menu button while the email is being saved', async () => {
     const api = setup()
     api.openListedEml.mockReturnValue(new Promise(() => undefined))
     renderChoose()
 
     const row = within(await screen.findByTestId('email-row-fresh'))
-    fireEvent.click(row.getByRole('button', { name: 'Salva sul computer' }))
+    chooseRowMenuItem('email-row-fresh-menu', 'save')
 
     await waitFor(() =>
-      expect(
-        row.getByRole('button', { name: 'Salva sul computer', hidden: true })
-      ).toHaveTextContent('progress_activity')
+      expect(row.getByTestId('email-row-fresh-menu-button')).toHaveTextContent('progress_activity')
     )
     expect(row.getByRole('button', { name: 'Metti su Drive', hidden: true })).not.toHaveAttribute(
       'aria-busy'

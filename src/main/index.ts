@@ -22,7 +22,9 @@ import {
 } from './composition-root'
 import { registerAttachmentHandlers } from './ipc/attachment-handlers'
 import { registerDocumentHandlers } from './ipc/document-handlers'
+import { registerDriveDocumentHandlers } from './ipc/drive-document-handlers'
 import { registerDriveHandlers } from './ipc/drive-handlers'
+import { docxToHtml } from './services/document/docx-to-html'
 import { electronExportBytes } from './ipc/electron-export-bytes'
 import { registerEmlFolderHandlers } from './ipc/eml-folder-handlers'
 import { registerEmlHandlers } from './ipc/eml-handlers'
@@ -162,13 +164,21 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
+  const driveService = createAppDriveService()
   registerDriveHandlers({
     store,
-    service: createAppDriveService(),
+    service: driveService,
     exportBytes: electronExportBytes,
     forms: createAppFormBuilder(templateStore, counters),
     openExternal: (url) => shell.openExternal(url),
     logError: (error) => logSafeError('Google Drive failed', error),
+    rendererDevUrl,
+    rendererFilePath
+  })
+  registerDriveDocumentHandlers({
+    service: driveService,
+    convertDocx: docxToHtml,
+    logError: (error) => logSafeError('Drive document failed', error),
     rendererDevUrl,
     rendererFilePath
   })

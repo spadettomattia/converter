@@ -100,7 +100,6 @@ export function MailboxList({
         busy={rows.busyKey === targetKey(target)}
         busyAction={rows.busyAction}
         disabled={rows.busyKey !== null}
-        removeSlot={hasAdded}
         {...rows.handlersFor(target)}
       />
     )
@@ -109,12 +108,7 @@ export function MailboxList({
   return (
     <>
       {(hasAdded || entries.length > 0) && (
-        <DataListColumns
-          name="Email"
-          detail="Ricevuta"
-          wideMain
-          actions={<EmailColumnsSpacer removeSlot={hasAdded} />}
-        />
+        <DataListColumns name="Email" detail="Ricevuta" wideMain actions={<EmailColumnsSpacer />} />
       )}
       {mailbox.loading && mailbox.listing === null && <LoadingState />}
       {added}

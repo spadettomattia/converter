@@ -12,14 +12,44 @@ import { FillScreen } from './FillScreen'
 vi.mock('@renderer/lib/pdf-render', () => ({
   loadPdf: vi.fn(() => ({
     document: Promise.resolve({
+      numPages: 1,
       getPage: vi.fn().mockResolvedValue({
         getViewport: () => ({ width: 595, height: 842 }),
-        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() })
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+        streamTextContent: vi.fn()
       })
     }),
     destroy: vi.fn()
-  }))
+  })),
+  pdfPlainText: vi.fn().mockResolvedValue('Testo letto dal PDF'),
+  loadTextLayer: vi.fn(() => new Promise(() => undefined))
 }))
+
+const DOCUMENT_ID = 'doc_12345678'
+const FILL_KEY = `drive:${DOCUMENT_ID}`
+const FOLDER = { id: 'folder_12345678', name: 'Segnalazioni' }
+const EMAIL = {
+  subject: 'Rifiuti in Via dei Prati',
+  from: { name: 'Mario Rossi', address: 'mario@example.com' },
+  date: '2026-12-11T09:30:00.000Z'
+}
+
+function wordDocument(): Awaited<ReturnType<RendererApi['readDriveDocument']>> {
+  return {
+    ok: true,
+    document: {
+      fileId: DOCUMENT_ID,
+      name: 'Rifiuti in Via dei Prati.docx',
+      folder: FOLDER,
+      email: EMAIL,
+      content: {
+        kind: 'html',
+        html: '<p>In Via dei Prati ci sono dei materassi.</p>',
+        text: 'In Via dei Prati ci sono dei materassi.'
+      }
+    }
+  }
+}
 
 const ODS_ID = '11111111-1111-4111-8111-111111111111'
 const VERBALE_ID = '22222222-2222-4222-8222-222222222222'
@@ -87,20 +117,23 @@ function installTemplates(
       pdf: new Uint8Array([1]),
       overflowFieldIds: [],
       invalidFieldIds: []
-    })
+    }),
+    readDriveDocument: vi.fn<RendererApi['readDriveDocument']>().mockResolvedValue(wordDocument())
   })
 }
 
-function fillState(defaultTemplateId: string | null = ODS_ID): ReturnType<typeof stateFor> {
-  const state = stateFor(
-    { emailStep: 'fill' },
-    {
-      subject: 'Rifiuti in Via dei Prati',
-      html: '<p>In Via dei Prati ci sono dei materassi.</p>',
-      text: 'In Via dei Prati ci sono dei materassi.'
+function fillState(templateId: string = ODS_ID): ReturnType<typeof stateFor> {
+  const state = stateFor({
+    view: 'drive',
+    driveFill: {
+      fileId: DOCUMENT_ID,
+      name: 'Rifiuti in Via dei Prati.docx',
+      folder: FOLDER,
+      templateId,
+      step: 'fill'
     }
-  )
-  return { ...state, preferences: { ...state.preferences, defaultTemplateId } }
+  })
+  return { ...state, preferences: { ...state.preferences, defaultTemplateId: ODS_ID } }
 }
 
 async function openField(id: string): Promise<HTMLElement> {
@@ -116,7 +149,7 @@ describe('FillScreen', () => {
 
     expect(await screen.findByTestId('fill-field-oggetto')).toHaveValue('Rifiuti in Via dei Prati')
     expect(screen.getByTestId('fill-template-card')).toHaveTextContent('Ordine di Servizio')
-    expect(getState().fills.k1).toEqual({
+    expect(getState().fills[FILL_KEY]).toEqual({
       templateId: ODS_ID,
       values: { oggetto: 'Rifiuti in Via dei Prati' }
     })
@@ -129,7 +162,7 @@ describe('FillScreen', () => {
     fireEvent.change(await openField('capo'), { target: { value: 'Rossi Marco' } })
     fireEvent.click(await openField('auto'))
 
-    expect(getState().fills.k1.values).toMatchObject({ capo: 'Rossi Marco', auto: true })
+    expect(getState().fills[FILL_KEY].values).toMatchObject({ capo: 'Rossi Marco', auto: true })
     await waitFor(() =>
       expect(api.fillTemplate).toHaveBeenLastCalledWith({
         id: ODS_ID,
@@ -169,7 +202,7 @@ describe('FillScreen', () => {
     expect(screen.getByTestId('fill-next')).toBeEnabled()
     fireEvent.click(screen.getByTestId('fill-next'))
 
-    expect(getState().emailStep).toBe('folder')
+    expect(getState().driveFill?.step).toBe('folder')
   })
 
   it('adds the text selected in the email to a field', async () => {
@@ -190,7 +223,7 @@ describe('FillScreen', () => {
     fireEvent.mouseUp(body)
     fireEvent.click(await screen.findByTestId('fill-insert-zona'))
 
-    expect(getState().fills.k1.values.zona).toBe('Via dei Prati ci')
+    expect(getState().fills[FILL_KEY].values.zona).toBe('Via dei Prati ci')
   })
 
   it('offers every field that can take the selected words, the open one first', async () => {
@@ -216,7 +249,7 @@ describe('FillScreen', () => {
     expect(offered).toEqual(['fill-insert-zona', 'fill-insert-oggetto', 'fill-insert-capo'])
 
     fireEvent.click(within(menu).getByTestId('fill-insert-capo'))
-    expect(getState().fills.k1.values.capo).toMatch(/materassi/)
+    expect(getState().fills[FILL_KEY].values.capo).toMatch(/materassi/)
   })
 
   it('closes the insert menu when the selection goes away', async () => {
@@ -242,14 +275,15 @@ describe('FillScreen', () => {
     expect(screen.queryByTestId('fill-insert-menu')).not.toBeInTheDocument()
   })
 
-  it('lets the user pick a template when there is no default', async () => {
+  it('opens the template chosen in Drive and lets the user change it', async () => {
     installTemplates([ODS, VERBALE])
-    const { getState } = renderScreen(FillScreen, fillState(null))
+    const { getState } = renderScreen(FillScreen, fillState(ODS_ID))
 
+    fireEvent.click(await screen.findByTestId('fill-change-template'))
     fireEvent.click(await screen.findByTestId(`fill-choose-${VERBALE_ID}`))
 
     expect(await screen.findByTestId('fill-field-luogo')).toBeVisible()
-    expect(getState().fills.k1.templateId).toBe(VERBALE_ID)
+    expect(getState().fills[FILL_KEY].templateId).toBe(VERBALE_ID)
   })
 
   it('proposes the next number and warns when a used one is written', async () => {
@@ -369,11 +403,64 @@ describe('FillScreen', () => {
     measure.mockRestore()
   })
 
-  it('says when there is no template to fill', async () => {
-    installMockApi()
+  it('shows the Drive document beside the form with its sender and date', async () => {
+    installTemplates()
+    renderScreen(FillScreen, fillState())
 
-    renderScreen(FillScreen, fillState(null))
+    expect(await screen.findByTestId('fill-source-title')).toHaveTextContent(
+      'Rifiuti in Via dei Prati'
+    )
+    expect(screen.getByText(/Mario Rossi · /)).toBeVisible()
+    expect(frameBody(await screen.findByTestId('fill-email-body'))).toHaveTextContent(
+      'ci sono dei materassi'
+    )
+  })
 
-    expect(await screen.findByTestId('fill-no-templates')).toBeVisible()
+  it('reads the text of a PDF document to fill the form', async () => {
+    const withText: TemplateDefinition = {
+      ...ODS,
+      fields: [
+        field({
+          id: 'zona',
+          label: 'Zona',
+          type: 'multiline',
+          lines: 4,
+          prefill: { kind: 'email-text' }
+        })
+      ]
+    }
+    const api = installTemplates([withText])
+    api.readDriveDocument.mockResolvedValue({
+      ok: true,
+      document: {
+        fileId: DOCUMENT_ID,
+        name: 'Segnalazione.pdf',
+        folder: FOLDER,
+        email: null,
+        content: { kind: 'pdf', data: new Uint8Array([37, 80, 68, 70]) }
+      }
+    })
+    const { getState } = renderScreen(FillScreen, fillState())
+
+    expect(await screen.findByTestId('fill-source-pdf')).toBeInTheDocument()
+    expect(screen.getByTestId('fill-source-title')).toHaveTextContent('Segnalazione.pdf')
+    expect(screen.getByText('Nella cartella «Segnalazioni»')).toBeVisible()
+    await waitFor(() =>
+      expect(getState().fills[FILL_KEY]?.values).toEqual({ zona: 'Testo letto dal PDF' })
+    )
+  })
+
+  it('says when the document cannot be read and tries again', async () => {
+    const api = installTemplates()
+    api.readDriveDocument.mockResolvedValueOnce({ ok: false, reason: 'not-found' })
+    renderScreen(FillScreen, fillState())
+
+    const error = await screen.findByTestId('fill-document-error')
+    expect(error).toHaveTextContent('Questo documento non è più su Drive.')
+
+    fireEvent.click(within(error).getByRole('button', { name: 'Riprova' }))
+
+    expect(await screen.findByTestId('fill-field-oggetto')).toHaveValue('Rifiuti in Via dei Prati')
+    expect(api.readDriveDocument).toHaveBeenCalledTimes(2)
   })
 })

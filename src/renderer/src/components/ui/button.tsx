@@ -15,6 +15,7 @@ const buttonVariants = cva(
       variant: {
         filled: `bg-primary text-on-primary shadow-[0_1px_2px_rgb(0_0_0/0.2)] ${DISABLED_CONTAINER}`,
         tonal: `bg-secondary-container text-on-secondary-container ${DISABLED_CONTAINER}`,
+        tertiary: `bg-tertiary-container text-on-tertiary-container ${DISABLED_CONTAINER}`,
         outlined: `border border-outline bg-transparent text-primary ${DISABLED_PLAIN} disabled:border-on-surface/12`,
         text: `bg-transparent text-primary ${DISABLED_PLAIN}`,
         elevated: `bg-surface-container-low text-primary shadow-[0_1px_3px_rgb(0_0_0/0.25)] ${DISABLED_CONTAINER}`,

@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import { RowContextMenu, RowMenuButton, type RowMenuItem } from '@renderer/components/ui/row-menu'
 import { LIST_ROW_DIVIDER } from '@renderer/lib/list-row'
 import { cn } from '@renderer/lib/utils'
 
@@ -30,7 +31,9 @@ export function DataListSlot({
   width: string
   children?: ReactNode
 }): React.JSX.Element {
-  return <span className={cn('flex shrink-0 justify-end', width)}>{children}</span>
+  return (
+    <span className={cn('flex shrink-0 justify-end @4xl:[&>*]:w-full', width)}>{children}</span>
+  )
 }
 
 export function DataListColumns({
@@ -83,20 +86,29 @@ export function DataListGroupTitle({ children }: { children: string }): React.JS
   )
 }
 
+export type DataListRowMenu = {
+  readonly items: ReadonlyArray<RowMenuItem>
+  readonly testId: string
+  readonly label: string
+  readonly busy?: boolean
+}
+
 type DataListRowProps = Omit<ComponentProps<'li'>, 'children'> & {
   children: ReactNode
   actions?: ReactNode
+  menu?: DataListRowMenu
   highlighted?: boolean
 }
 
 export function DataListRow({
   children,
   actions,
+  menu,
   highlighted = false,
   className,
   ...props
 }: DataListRowProps): React.JSX.Element {
-  return (
+  const row = (
     <li
       className={cn(
         'state-layer flex min-h-[72px] items-center rounded-lg',
@@ -107,8 +119,31 @@ export function DataListRow({
       {...props}
     >
       {children}
-      {actions && <span className={DATA_LIST_ACTIONS}>{actions}</span>}
+      {(actions || menu) && (
+        <span className={DATA_LIST_ACTIONS}>
+          {actions}
+          {menu && (
+            <DataListSlot width={DATA_LIST_SLOT.icon}>
+              {menu.items.length > 0 && (
+                <RowMenuButton
+                  items={menu.items}
+                  testId={menu.testId}
+                  label={menu.label}
+                  busy={menu.busy}
+                />
+              )}
+            </DataListSlot>
+          )}
+        </span>
+      )}
     </li>
+  )
+  return menu ? (
+    <RowContextMenu items={menu.items} testId={menu.testId}>
+      {row}
+    </RowContextMenu>
+  ) : (
+    row
   )
 }
 

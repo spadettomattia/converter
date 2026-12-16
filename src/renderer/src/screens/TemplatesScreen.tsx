@@ -5,7 +5,6 @@ import type { TemplateSummary } from '@shared/template'
 import { LoadingState } from '@renderer/components/EmailListStates'
 import { RemoveTemplateDialog } from '@renderer/components/templates/RemoveTemplateDialog'
 import { Banner } from '@renderer/components/ui/banner'
-import { Button } from '@renderer/components/ui/button'
 import { DataListAction, DataListColumns, DataListRow } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
 import { useTemplates } from '@renderer/hooks/use-templates'
@@ -109,37 +108,23 @@ function TemplateRow({
             data-testid={`template-edit-${template.id}`}
             onClick={onEdit}
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            title={isDefault ? 'Non usarlo più come predefinito' : 'Usalo come predefinito'}
-            aria-pressed={isDefault}
-            data-testid={`template-default-${template.id}`}
-            onClick={onToggleDefault}
-          >
-            <Icon name="star" size={22} filled={isDefault} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Duplica il modello"
-            data-testid={`template-duplicate-${template.id}`}
-            onClick={onDuplicate}
-          >
-            <Icon name="content_copy" size={22} />
-          </Button>
-          <Button
-            variant="text"
-            size="icon"
-            className="text-error"
-            title="Elimina il modello"
-            data-testid={`template-remove-${template.id}`}
-            onClick={onRemove}
-          >
-            <Icon name="delete" size={22} />
-          </Button>
         </>
       }
+      menu={{
+        testId: `template-menu-${template.id}`,
+        label: `Altre azioni per «${template.name}»`,
+        items: [
+          {
+            id: 'default',
+            icon: 'star',
+            filled: isDefault,
+            label: isDefault ? 'Non usarlo più come predefinito' : 'Usalo come predefinito',
+            onSelect: onToggleDefault
+          },
+          { id: 'duplicate', icon: 'content_copy', label: 'Duplica', onSelect: onDuplicate },
+          { id: 'remove', icon: 'delete', label: 'Elimina', danger: true, onSelect: onRemove }
+        ]
+      }}
     >
       <button
         type="button"

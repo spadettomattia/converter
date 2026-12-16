@@ -5,7 +5,6 @@ import { OUTPUT_FORMATS, type OutputFormat } from '@shared/output-format'
 export type Preferences = {
   readonly format: OutputFormat
   readonly includeAttachments: boolean
-  readonly includeReport: boolean
   readonly defaultTemplateId: string | null
   readonly fillEmailWidth: number | null
 }
@@ -13,7 +12,6 @@ export type Preferences = {
 export const DEFAULT_PREFERENCES: Preferences = {
   format: 'pdf',
   includeAttachments: true,
-  includeReport: true,
   defaultTemplateId: null,
   fillEmailWidth: null
 }
@@ -25,7 +23,6 @@ const MAX_STORED_WIDTH = 4000
 const storedSchema = z.object({
   format: z.enum(OUTPUT_FORMATS).catch(DEFAULT_PREFERENCES.format),
   includeAttachments: z.boolean().catch(DEFAULT_PREFERENCES.includeAttachments),
-  includeReport: z.boolean().catch(DEFAULT_PREFERENCES.includeReport),
   defaultTemplateId: z.uuid().nullable().catch(DEFAULT_PREFERENCES.defaultTemplateId),
   fillEmailWidth: z
     .number()

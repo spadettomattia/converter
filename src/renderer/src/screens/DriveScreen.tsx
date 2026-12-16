@@ -1,6 +1,10 @@
 import { useState, type Dispatch } from 'react'
 
+import type { DriveFileItem } from '@shared/ipc'
+
 import { DriveExplorer } from '@renderer/components/drive/DriveExplorer'
+import { TemplateChoiceDialog } from '@renderer/components/fill/TemplateChoiceDialog'
+import { useTemplates } from '@renderer/hooks/use-templates'
 import { DriveGate } from '@renderer/components/drive/DriveGate'
 import { NewFolderDialog } from '@renderer/components/drive/NewFolderDialog'
 import { RenameDialog } from '@renderer/components/drive/RenameDialog'
@@ -25,15 +29,38 @@ type OpenDialog =
   | { readonly kind: 'share'; readonly item: ExplorerItem }
   | { readonly kind: 'rename'; readonly item: ExplorerItem }
   | { readonly kind: 'trash'; readonly item: ExplorerItem }
+  | { readonly kind: 'fill'; readonly file: DriveFileItem }
 
 const CLOSED: OpenDialog = { kind: 'none' }
 
-export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
+export function DriveScreen({ state, dispatch }: DriveScreenProps): React.JSX.Element {
   const [dialog, setDialog] = useState<OpenDialog>(CLOSED)
   const [accessKey, setAccessKey] = useState(0)
   const drive = useDrivePanel(state.driveStart, accessKey)
   const { control, access } = drive
   const { current } = control
+  const { templates } = useTemplates()
+
+  function openFill(file: DriveFileItem, templateId: string): void {
+    setDialog(CLOSED)
+    dispatch({
+      type: 'drive-fill-opened',
+      file: {
+        fileId: file.id,
+        name: file.name,
+        folder: current ? { id: current.id, name: current.name } : null
+      },
+      templateId
+    })
+  }
+
+  function startFill(file: DriveFileItem): void {
+    if (templates?.length === 1) {
+      openFill(file, templates[0].id)
+      return
+    }
+    setDialog({ kind: 'fill', file })
+  }
 
   const actions = (
     <>
@@ -78,6 +105,7 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
           onShareItem={(item) => setDialog({ kind: 'share', item })}
           onRenameItem={(item) => setDialog({ kind: 'rename', item })}
           onTrashItem={(item) => setDialog({ kind: 'trash', item })}
+          onFillItem={templates ? startFill : undefined}
         />
       </DriveGate>
       {dialog.kind === 'new-folder' && (
@@ -110,6 +138,16 @@ export function DriveScreen({ state }: DriveScreenProps): React.JSX.Element {
             setDialog(CLOSED)
             control.reload()
           }}
+        />
+      )}
+      {dialog.kind === 'fill' && templates && (
+        <TemplateChoiceDialog
+          documentName={dialog.file.name}
+          templates={templates}
+          defaultId={state.preferences.defaultTemplateId}
+          onChoose={(templateId) => openFill(dialog.file, templateId)}
+          onOpenTemplates={() => dispatch({ type: 'view-set', view: 'templates' })}
+          onClose={() => setDialog(CLOSED)}
         />
       )}
       {dialog.kind === 'trash' && (

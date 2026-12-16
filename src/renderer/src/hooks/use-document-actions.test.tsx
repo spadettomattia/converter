@@ -17,7 +17,6 @@ function file(): ReadyFile {
 const PREFERENCES = {
   format: 'docx',
   includeAttachments: false,
-  includeReport: true,
   defaultTemplateId: null,
   fillEmailWidth: null
 } as const

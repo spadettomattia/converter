@@ -34,6 +34,7 @@ type DriveExplorerProps = {
   onShareItem?: (item: ExplorerItem) => void
   onRenameItem?: (item: ExplorerItem) => void
   onTrashItem?: (item: ExplorerItem) => void
+  onFillItem?: (file: DriveFileItem) => void
 }
 
 const LOAD_FAILED_MESSAGE = 'Non riesco a leggere le cartelle di Drive.'
@@ -45,8 +46,12 @@ function openFile(file: DriveFileItem): void {
 function Columns({
   onShareItem,
   onRenameItem,
-  onTrashItem
-}: Pick<DriveExplorerProps, 'onShareItem' | 'onRenameItem' | 'onTrashItem'>): React.JSX.Element {
+  onTrashItem,
+  onFillItem
+}: Pick<
+  DriveExplorerProps,
+  'onShareItem' | 'onRenameItem' | 'onTrashItem' | 'onFillItem'
+>): React.JSX.Element {
   return (
     <DataListColumns
       name="Nome"
@@ -54,9 +59,9 @@ function Columns({
       hideDetailWhenNarrow
       actions={
         <RowActionsSpacer
+          fill={Boolean(onFillItem)}
           share={Boolean(onShareItem)}
-          rename={Boolean(onRenameItem)}
-          trash={Boolean(onTrashItem)}
+          menu={Boolean(onRenameItem || onTrashItem)}
         />
       }
     />
@@ -200,7 +205,8 @@ function FolderContent({
   onCreateFolder,
   onShareItem,
   onRenameItem,
-  onTrashItem
+  onTrashItem,
+  onFillItem
 }: ContentProps): React.JSX.Element {
   if (content.status !== 'folder') {
     return <></>
@@ -209,7 +215,7 @@ function FolderContent({
   const canCreate = control.current?.canAddChildren === true
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <Columns {...{ onShareItem, onRenameItem, onTrashItem }} />
+      <Columns {...{ onShareItem, onRenameItem, onTrashItem, onFillItem }} />
       {empty && (
         <p
           data-testid="explorer-empty-folder"
@@ -225,6 +231,7 @@ function FolderContent({
               key={folder.id}
               folder={folder}
               onOpen={(next) => control.openFolder(toExplorerFolder(next))}
+              onFill={onFillItem}
               onShare={onShareItem}
               onRename={onRenameItem}
               onTrash={onTrashItem}
@@ -236,6 +243,7 @@ function FolderContent({
               file={file}
               highlighted={file.id === highlightedFileId}
               onOpen={openFile}
+              onFill={onFillItem}
               onShare={onShareItem}
               onRename={onRenameItem}
               onTrash={onTrashItem}

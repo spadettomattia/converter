@@ -5,6 +5,7 @@ import type { TemplateDefinition, TemplateSummary } from '@shared/template'
 
 import { initialState } from '@renderer/state/app-state'
 import { installMockApi } from '@renderer/test/mock-api'
+import { chooseRowMenuItem, openRowMenu } from '@renderer/test/row-menu'
 import { renderScreen } from '@renderer/test/screen-harness'
 
 import { TemplatesScreen } from './TemplatesScreen'
@@ -121,16 +122,22 @@ describe('TemplatesScreen', () => {
     expect(api.importTemplateFile).not.toHaveBeenCalled()
   })
 
-  it('shows the delete button in the error colour like the other delete buttons', async () => {
+  it('shows only Modifica i campi on the row and the rest in its menu', async () => {
     installMockApi({
       listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] })
     })
-    renderScreen(TemplatesScreen, TEMPLATES_STATE)
+    renderScreen(TemplatesScreen, withDefault(ODS_ID))
 
-    expect(await screen.findByTestId(`template-remove-${ODS_ID}`)).toHaveClass(
-      'text-error',
-      'bg-transparent'
+    expect(await screen.findByTestId(`template-edit-${ODS_ID}`)).toHaveTextContent(
+      'Modifica i campi'
     )
+    const menu = openRowMenu(`template-menu-${ODS_ID}`)
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['starNon usarlo più come predefinito', 'content_copyDuplica', 'deleteElimina'])
+    expect(within(menu).getByTestId(`template-menu-${ODS_ID}-remove`)).toHaveClass('text-error')
   })
 
   it('says why a PDF could not be imported', async () => {
@@ -172,10 +179,12 @@ describe('TemplatesScreen', () => {
     })
     const { getState } = renderScreen(TemplatesScreen, withDefault(ODS_ID))
 
-    fireEvent.click(await screen.findByTestId(`template-default-${VERBALE_ID}`))
+    await screen.findByTestId(`template-menu-${VERBALE_ID}-button`)
+    chooseRowMenuItem(`template-menu-${VERBALE_ID}`, 'default')
     expect(getState().preferences.defaultTemplateId).toBe(VERBALE_ID)
 
-    fireEvent.click(screen.getByTestId(`template-default-${VERBALE_ID}`))
+    await screen.findByTestId(`template-menu-${VERBALE_ID}-button`)
+    chooseRowMenuItem(`template-menu-${VERBALE_ID}`, 'default')
     expect(getState().preferences.defaultTemplateId).toBeNull()
   })
 
@@ -188,7 +197,8 @@ describe('TemplatesScreen', () => {
     })
     const { getState } = renderScreen(TemplatesScreen, withDefault(ODS_ID))
 
-    fireEvent.click(await screen.findByTestId(`template-remove-${ODS_ID}`))
+    await screen.findByTestId(`template-menu-${ODS_ID}-button`)
+    chooseRowMenuItem(`template-menu-${ODS_ID}`, 'remove')
     expect(screen.getByTestId('template-remove-dialog')).toHaveTextContent('Ordine di Servizio')
     fireEvent.click(screen.getByTestId('template-remove-confirm'))
 
@@ -204,7 +214,8 @@ describe('TemplatesScreen', () => {
     })
     const { getState } = renderScreen(TemplatesScreen, withDefault(ODS_ID))
 
-    fireEvent.click(await screen.findByTestId(`template-remove-${ODS_ID}`))
+    await screen.findByTestId(`template-menu-${ODS_ID}-button`)
+    chooseRowMenuItem(`template-menu-${ODS_ID}`, 'remove')
     fireEvent.click(screen.getByTestId('template-remove-confirm'))
 
     expect(await screen.findByTestId('template-remove-error')).toBeVisible()
@@ -225,7 +236,8 @@ describe('TemplatesScreen', () => {
     })
     renderScreen(TemplatesScreen, TEMPLATES_STATE)
 
-    fireEvent.click(await screen.findByTestId(`template-duplicate-${ODS_ID}`))
+    await screen.findByTestId(`template-menu-${ODS_ID}-button`)
+    chooseRowMenuItem(`template-menu-${ODS_ID}`, 'duplicate')
 
     expect(await screen.findByTestId(`template-row-${VERBALE_ID}`)).toHaveTextContent(
       'Copia di Ordine di Servizio'
@@ -240,7 +252,8 @@ describe('TemplatesScreen', () => {
     })
     renderScreen(TemplatesScreen, TEMPLATES_STATE)
 
-    fireEvent.click(await screen.findByTestId(`template-duplicate-${ODS_ID}`))
+    await screen.findByTestId(`template-menu-${ODS_ID}-button`)
+    chooseRowMenuItem(`template-menu-${ODS_ID}`, 'duplicate')
 
     expect(await screen.findByTestId('templates-error')).toHaveTextContent('duplicare')
   })

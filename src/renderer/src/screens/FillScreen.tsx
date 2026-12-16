@@ -7,7 +7,7 @@ import type {
   TemplateValue
 } from '@shared/template'
 
-import { EmailSelectionPane } from '@renderer/components/fill/EmailSelectionPane'
+import { SourceSelectionPane, type SourceBody } from '@renderer/components/fill/SourceSelectionPane'
 import { PaneDivider } from '@renderer/components/fill/PaneDivider'
 import type { FieldNotice } from '@renderer/lib/field-text'
 import { FormCanvas } from '@renderer/components/fill/FormCanvas'
@@ -23,20 +23,18 @@ import {
   useTemplateDefinition,
   type TemplateDefinitionLoad
 } from '@renderer/hooks/use-template-definition'
+import { useDriveDocument, type DriveDocumentLoad } from '@renderer/hooks/use-drive-document'
 import { useStartFill } from '@renderer/hooks/use-start-fill'
+import { documentMessage } from '@renderer/lib/drive-messages'
+import { sourceSubtitle, sourceTitle } from '@renderer/lib/drive-source'
 import { useTemplates } from '@renderer/hooks/use-templates'
+import { filledShare, formOrder, missingRequired } from '@renderer/lib/template-fill'
 import {
-  chooseTemplateId,
-  filledShare,
-  formOrder,
-  missingRequired
-} from '@renderer/lib/template-fill'
-import {
-  selectedReadyFile,
+  driveFillKey,
   type AppAction,
   type AppState,
-  type FillDraft,
-  type ReadyFile
+  type DriveFill,
+  type FillDraft
 } from '@renderer/state/app-state'
 
 const TITLE = 'Compila il modulo'
@@ -48,17 +46,23 @@ type FillScreenProps = {
   dispatch: Dispatch<AppAction>
 }
 
-type FileFillProps = {
-  file: ReadyFile
+type DriveFillProps = {
+  target: DriveFill
   fill: FillDraft | undefined
   defaultId: string | null
   savedWidth: number | null
   dispatch: Dispatch<AppAction>
-  onBack: () => void
+}
+
+type SourceView = {
+  readonly title: string
+  readonly subtitle: string
+  readonly body: SourceBody
 }
 
 type FormProps = {
-  file: ReadyFile
+  fillKey: string
+  source: SourceView
   template: TemplateDefinition
   fill: FillDraft
   isDefault: boolean
@@ -130,7 +134,8 @@ function TemplateChip({
 }
 
 function FillForm({
-  file,
+  fillKey,
+  source,
   template,
   fill,
   isDefault,
@@ -153,14 +158,16 @@ function FillForm({
   const emailWidth = draftWidth ?? savedWidth
 
   function change(field: TemplateField, value: TemplateValue): void {
-    dispatch({ type: 'fill-value-changed', key: file.key, fieldId: field.id, value })
+    dispatch({ type: 'fill-value-changed', key: fillKey, fieldId: field.id, value })
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex min-h-0 flex-1">
-        <EmailSelectionPane
-          file={file}
+        <SourceSelectionPane
+          title={source.title}
+          subtitle={source.subtitle}
+          body={source.body}
           fields={order}
           values={fill.values}
           currentId={currentId}
@@ -194,24 +201,6 @@ function FillForm({
   )
 }
 
-function NoTemplates({ onOpenTemplates }: { onOpenTemplates: () => void }): React.JSX.Element {
-  return (
-    <section
-      data-testid="fill-no-templates"
-      className="mx-auto flex max-w-[480px] flex-col items-center gap-3 py-16 text-center"
-    >
-      <Icon name="assignment" size={40} className="text-on-surface-variant" />
-      <h2 className="text-lg font-semibold text-on-surface">Non c&apos;è ancora un modello</h2>
-      <p className="text-sm text-on-surface-variant">
-        Crea un modello da un PDF nella sezione Modelli, poi torna qui a compilarlo.
-      </p>
-      <Button variant="tonal" onClick={onOpenTemplates}>
-        Vai ai modelli
-      </Button>
-    </section>
-  )
-}
-
 function LoadingStatus({ text }: { text: string }): React.JSX.Element {
   return (
     <p role="status" className="py-16 text-center text-sm text-on-surface-variant">
@@ -222,36 +211,44 @@ function LoadingStatus({ text }: { text: string }): React.JSX.Element {
 
 type FillStatusProps = {
   templates: ReadonlyArray<TemplateSummary> | null
-  templatesFailed: boolean
-  templateId: string | null
+  templateId: string
   load: TemplateDefinitionLoad
+  document: DriveDocumentLoad
   picking: boolean
   onPick: (id: string) => void
   onStartPicking: () => void
-  onCancelPicking: (() => void) | null
-  onOpenTemplates: () => void
+  onCancelPicking: () => void
+  onRetryDocument: () => void
 }
 
 function FillStatus(props: FillStatusProps): React.JSX.Element {
-  const { templates, templateId, load, picking } = props
-  if (templates && templates.length > 0 && (picking || templateId === null)) {
+  const { templates, templateId, load, document, picking } = props
+  if (templates && templates.length > 0 && picking) {
     return (
       <TemplatePicker
         templates={templates}
         currentId={templateId}
         onPick={props.onPick}
-        onCancel={props.onCancelPicking ?? undefined}
+        onCancel={props.onCancelPicking}
       />
     )
   }
-  if (templateId === null && templates) {
-    return <NoTemplates onOpenTemplates={props.onOpenTemplates} />
+  if (document.status === 'failed') {
+    return (
+      <Banner
+        data-testid="fill-document-error"
+        actionLabel="Riprova"
+        onAction={props.onRetryDocument}
+      >
+        {documentMessage(document.reason)}
+      </Banner>
+    )
   }
-  if (load.status === 'failed' || (templateId === null && props.templatesFailed)) {
+  if (load.status === 'failed') {
     return (
       <Banner
         data-testid="fill-template-error"
-        actionLabel={templates && templates.length > 0 ? 'Scegli un altro modello' : undefined}
+        actionLabel={templates && templates.length > 1 ? 'Scegli un altro modello' : undefined}
         onAction={props.onStartPicking}
       >
         Non riesco ad aprire il modello. Riprova tra poco.
@@ -261,35 +258,53 @@ function FillStatus(props: FillStatusProps): React.JSX.Element {
   return <LoadingStatus text="Sto preparando il modulo…" />
 }
 
-function FileFill({
-  file,
+function sourceView(document: DriveDocumentLoad): SourceView | null {
+  return document.status === 'ready'
+    ? {
+        title: sourceTitle(document.document),
+        subtitle: sourceSubtitle(document.document),
+        body: document.body
+      }
+    : null
+}
+
+function DriveFillView({
+  target,
   fill,
   defaultId,
   savedWidth,
-  dispatch,
-  onBack
-}: FileFillProps): React.JSX.Element {
-  const { templates, failed } = useTemplates()
+  dispatch
+}: DriveFillProps): React.JSX.Element {
+  const [attempt, setAttempt] = useState(0)
+  const document = useDriveDocument(target.fileId, attempt)
+  const { templates } = useTemplates()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
-  const templateId =
-    pickedId ?? fill?.templateId ?? (templates ? chooseTemplateId(templates, defaultId) : null)
+  const fillKey = driveFillKey(target.fileId)
+  const templateId = pickedId ?? fill?.templateId ?? target.templateId
   const load = useTemplateDefinition(templateId)
   const template = load.status === 'ready' ? load.template : null
-  useStartFill(file, fill, template, dispatch)
+  useStartFill(
+    fillKey,
+    document.status === 'ready' ? document.source : null,
+    fill,
+    template,
+    dispatch
+  )
+  const source = sourceView(document)
   const ready = !picking && template && fill?.templateId === template.id ? fill : null
   const order = template ? formOrder(template.fields) : []
   const missing = ready ? missingRequired(order, ready.values) : []
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [opened, setOpened] = useState(false)
-  if (ready && !opened && order.length > 0) {
+  if (ready && source && !opened && order.length > 0) {
     setOpened(true)
     setCurrentId(order[0].id)
   }
 
   function next(): void {
     if (missing.length === 0) {
-      dispatch({ type: 'email-step-set', step: 'folder' })
+      dispatch({ type: 'drive-fill-step-set', step: 'folder' })
     }
   }
 
@@ -304,8 +319,11 @@ function FileFill({
       <StepHeader
         title={TITLE}
         description={DESCRIPTION}
+        backText="Torna a Drive"
+        backLabel="Torna ai documenti su Drive"
         action={
-          ready && (
+          ready &&
+          source && (
             <NextButton
               progress={filledShare(order, ready.values)}
               missing={missing}
@@ -313,33 +331,34 @@ function FileFill({
             />
           )
         }
-        onBackToList={onBack}
+        onBackToList={() => dispatch({ type: 'drive-fill-closed' })}
       />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
-        {template && ready ? (
+        {template && ready && source ? (
           <FillForm
-            file={file}
+            fillKey={fillKey}
+            source={source}
             template={template}
             fill={ready}
             isDefault={template.id === defaultId}
             currentId={currentId}
             savedWidth={savedWidth}
             onCurrentChange={setCurrentId}
-            onDone={() => document.getElementById(NEXT_BUTTON_ID)?.focus()}
+            onDone={() => window.document.getElementById(NEXT_BUTTON_ID)?.focus()}
             onChangeTemplate={templates && templates.length > 1 ? () => setPicking(true) : null}
             dispatch={dispatch}
           />
         ) : (
           <FillStatus
             templates={templates}
-            templatesFailed={failed}
             templateId={templateId}
             load={load}
+            document={document}
             picking={picking}
             onPick={pick}
             onStartPicking={() => setPicking(true)}
-            onCancelPicking={picking && fill ? () => setPicking(false) : null}
-            onOpenTemplates={() => dispatch({ type: 'view-set', view: 'templates' })}
+            onCancelPicking={() => setPicking(false)}
+            onRetryDocument={() => setAttempt((value) => value + 1)}
           />
         )}
       </main>
@@ -387,21 +406,18 @@ function NextButton({
 }
 
 export function FillScreen({ state, dispatch }: FillScreenProps): React.JSX.Element {
-  const file = selectedReadyFile(state)
-  const back = (): void => dispatch({ type: 'email-step-set', step: 'choose' })
-
-  if (!file) {
-    return <StepHeader title={TITLE} description={DESCRIPTION} onBackToList={back} />
+  const target = state.driveFill
+  if (!target) {
+    return <></>
   }
   return (
-    <FileFill
-      key={file.key}
-      file={file}
-      fill={state.fills[file.key]}
+    <DriveFillView
+      key={target.fileId}
+      target={target}
+      fill={state.fills[driveFillKey(target.fileId)]}
       defaultId={state.preferences.defaultTemplateId}
       savedWidth={state.preferences.fillEmailWidth}
       dispatch={dispatch}
-      onBack={back}
     />
   )
 }

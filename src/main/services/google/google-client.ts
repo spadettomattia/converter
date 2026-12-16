@@ -41,12 +41,23 @@ function createFilesApi(auth: OAuth2Client): DriveFilesApi {
     list: (params) => files.list(params),
     create: (params) =>
       files.create({
-        requestBody: { ...params.requestBody, parents: params.requestBody.parents?.slice() },
+        requestBody: {
+          ...params.requestBody,
+          parents: params.requestBody.parents?.slice(),
+          appProperties: params.requestBody.appProperties && { ...params.requestBody.appProperties }
+        },
         media: params.media,
         fields: params.fields,
         supportsAllDrives: params.supportsAllDrives
       }),
-    update: (params) => files.update({ ...params, requestBody: { ...params.requestBody } })
+    update: (params) => files.update({ ...params, requestBody: { ...params.requestBody } }),
+    download: async (fileId) => {
+      const { data } = await files.get(
+        { fileId, alt: 'media', supportsAllDrives: true },
+        { responseType: 'arraybuffer' }
+      )
+      return new Uint8Array(data as unknown as ArrayBuffer)
+    }
   }
 }
 

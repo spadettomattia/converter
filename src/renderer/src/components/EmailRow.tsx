@@ -1,6 +1,5 @@
 import { EmailAttachmentChips } from '@renderer/components/EmailAttachmentChips'
 import { Avatar, SenderAvatar } from '@renderer/components/SenderAvatar'
-import { Button } from '@renderer/components/ui/button'
 import {
   DATA_LIST_MAIN,
   DATA_LIST_MAIN_WIDE,
@@ -10,7 +9,7 @@ import {
   DataListSlot
 } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
-import { Tooltip } from '@renderer/components/ui/tooltip'
+import type { RowMenuItem } from '@renderer/components/ui/row-menu'
 import { cn } from '@renderer/lib/utils'
 
 export type RowBusyAction = 'open' | 'drive' | 'save'
@@ -27,84 +26,37 @@ type EmailRowProps = {
   busy?: boolean
   busyAction?: RowBusyAction | null
   disabled?: boolean
-  removeSlot?: boolean
   onOpen: () => void
   onPutOnDrive: () => void
   onSave: () => void
   onRemove?: () => void
 }
 
-function RemoveSlot({
-  show,
-  onRemove
-}: {
-  show: boolean
-  onRemove?: () => void
-}): React.JSX.Element | null {
-  if (!show && !onRemove) {
-    return null
-  }
-  return (
-    <DataListSlot width={DATA_LIST_SLOT.icon}>
-      {onRemove && (
-        <Button
-          variant="text"
-          size="icon"
-          aria-label="Rimuovi dalla lista"
-          title="Rimuovi dalla lista"
-          className="text-on-surface-variant"
-          onClick={onRemove}
-        >
-          <Icon name="close" size={20} />
-        </Button>
-      )}
-    </DataListSlot>
-  )
-}
-
-function RowIconAction({
-  icon,
-  label,
-  disabled,
-  busy = false,
-  onClick
-}: {
-  icon: string
-  label: string
-  disabled: boolean
-  busy?: boolean
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <DataListSlot width={DATA_LIST_SLOT.icon}>
-      <Tooltip content={label}>
-        <Button
-          variant="text"
-          size="icon"
-          aria-label={label}
-          className="text-on-surface-variant"
-          disabled={disabled || busy}
-          onClick={onClick}
-        >
-          <Icon
-            name={busy ? 'progress_activity' : icon}
-            size={22}
-            className={busy ? 'animate-spin' : undefined}
-          />
-        </Button>
-      </Tooltip>
-    </DataListSlot>
-  )
-}
-
-export function EmailColumnsSpacer({ removeSlot }: { removeSlot: boolean }): React.JSX.Element {
+export function EmailColumnsSpacer(): React.JSX.Element {
   return (
     <>
       <DataListSlot width={DATA_LIST_SLOT.labelled} />
       <DataListSlot width={DATA_LIST_SLOT.icon} />
-      {removeSlot && <DataListSlot width={DATA_LIST_SLOT.icon} />}
     </>
   )
+}
+
+function removeItem(
+  onRemove: (() => void) | undefined,
+  disabled = false
+): ReadonlyArray<RowMenuItem> {
+  return onRemove
+    ? [
+        {
+          id: 'remove',
+          icon: 'close',
+          label: 'Rimuovi dalla lista',
+          danger: true,
+          disabled,
+          onSelect: onRemove
+        }
+      ]
+    : []
 }
 
 export function EmailRow({
@@ -119,39 +71,45 @@ export function EmailRow({
   busy = false,
   busyAction = null,
   disabled = false,
-  removeSlot = false,
   onOpen,
   onPutOnDrive,
   onSave,
   onRemove
 }: EmailRowProps): React.JSX.Element {
+  const inactive = disabled || busy
+  const menu: ReadonlyArray<RowMenuItem> = [
+    {
+      id: 'save',
+      icon: 'save',
+      label: 'Salva sul computer',
+      disabled: inactive,
+      onSelect: onSave
+    },
+    ...removeItem(onRemove, inactive)
+  ]
   return (
     <DataListRow
       data-testid={testId}
       data-status="ready"
       data-busy={busy || undefined}
       actions={
-        <>
-          <DataListSlot width={DATA_LIST_SLOT.labelled}>
-            <DataListAction
-              icon="add_to_drive"
-              label="Metti su Drive"
-              variant={primary ? 'filled' : 'tonal'}
-              busy={busy && busyAction === 'drive'}
-              disabled={disabled || busy}
-              onClick={onPutOnDrive}
-            />
-          </DataListSlot>
-          <RowIconAction
-            icon="save"
-            label="Salva sul computer"
-            busy={busy && busyAction === 'save'}
-            disabled={disabled || busy}
-            onClick={onSave}
+        <DataListSlot width={DATA_LIST_SLOT.labelled}>
+          <DataListAction
+            icon="add_to_drive"
+            label="Metti su Drive"
+            variant={primary ? 'filled' : 'tonal'}
+            busy={busy && busyAction === 'drive'}
+            disabled={inactive}
+            onClick={onPutOnDrive}
           />
-          <RemoveSlot show={removeSlot} onRemove={onRemove} />
-        </>
+        </DataListSlot>
       }
+      menu={{
+        items: menu,
+        testId: `${testId}-menu`,
+        label: `Altre azioni per «${title}»`,
+        busy: busy && busyAction === 'save'
+      }}
     >
       <button
         type="button"
@@ -202,7 +160,6 @@ type StatusRowProps = {
   status: 'loading' | 'error'
   name: string
   message: string
-  removeSlot?: boolean
   onRemove?: () => void
 }
 
@@ -211,20 +168,18 @@ export function StatusRow({
   status,
   name,
   message,
-  removeSlot = false,
   onRemove
 }: StatusRowProps): React.JSX.Element {
   return (
     <DataListRow
       data-testid={testId}
       data-status={status}
-      actions={
-        <>
-          <DataListSlot width={DATA_LIST_SLOT.labelled} />
-          <DataListSlot width={DATA_LIST_SLOT.icon} />
-          <RemoveSlot show={removeSlot} onRemove={onRemove} />
-        </>
-      }
+      actions={<DataListSlot width={DATA_LIST_SLOT.labelled} />}
+      menu={{
+        items: removeItem(onRemove),
+        testId: `${testId}-menu`,
+        label: `Altre azioni per «${name}»`
+      }}
     >
       <div className={DATA_LIST_MAIN}>
         <span className="flex min-w-0 items-center gap-3">

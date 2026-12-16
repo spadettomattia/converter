@@ -136,6 +136,9 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),
     trashDriveItem: vi.fn<RendererApi['trashDriveItem']>().mockResolvedValue({ ok: true }),
     renameDriveItem: vi.fn<RendererApi['renameDriveItem']>().mockResolvedValue({ ok: true }),
+    readDriveDocument: vi
+      .fn<RendererApi['readDriveDocument']>()
+      .mockResolvedValue({ ok: false, reason: 'failed' }),
     changeDriveSharing: vi
       .fn<RendererApi['changeDriveSharing']>()
       .mockResolvedValue({ ok: true, sharing: MOCK_FILE_SHARING }),

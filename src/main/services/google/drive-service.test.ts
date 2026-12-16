@@ -119,7 +119,8 @@ function harness(options: { configured?: boolean; token?: string | null } = {}):
         ? { data: { id: 'NewFolder-12345', name: requestBody.name, ownedByMe: true } }
         : { data: { id: 'file-1', name: requestBody.name } }
     ),
-    update: vi.fn(async () => ({ data: {} }))
+    update: vi.fn(async () => ({ data: {} })),
+    download: vi.fn(async () => new Uint8Array([37, 80, 68, 70]))
   }
   const permissions = {
     list: vi.fn(async () => ({ data: { permissions: [] as unknown[] } })),
@@ -1425,6 +1426,44 @@ describe('rename', () => {
       reason
     })
     expect(logError).toHaveBeenCalledWith(error)
+  })
+})
+
+describe('readDocument', () => {
+  const LISTED_FILE = 'Listed_file_1234'
+
+  async function listedHarness(mimeType = 'application/pdf'): Promise<Harness> {
+    const listed = harness()
+    listed.files.list.mockResolvedValue({
+      data: { files: [{ id: LISTED_FILE, name: 'Verbale.pdf', mimeType }] }
+    })
+    listed.files.get.mockResolvedValue({
+      data: { id: LISTED_FILE, name: 'Verbale.pdf', mimeType, size: '4' }
+    } as never)
+    await listed.service.listFolders({ parentId: 'root' })
+    return listed
+  }
+
+  it('reads a document the app has shown', async () => {
+    const { service } = await listedHarness()
+
+    expect(await service.readDocument(LISTED_FILE)).toMatchObject({
+      ok: true,
+      file: { fileId: LISTED_FILE, kind: 'pdf', bytes: new Uint8Array([37, 80, 68, 70]) }
+    })
+  })
+
+  it('refuses a document the app has not shown', async () => {
+    const { service, files } = harness()
+
+    expect(await service.readDocument(LISTED_FILE)).toEqual({ ok: false, reason: 'invalid' })
+    expect(files.get).not.toHaveBeenCalled()
+  })
+
+  it('says when the file is not a document it can read', async () => {
+    const { service } = await listedHarness('image/png')
+
+    expect(await service.readDocument(LISTED_FILE)).toEqual({ ok: false, reason: 'unsupported' })
   })
 })
 

@@ -1,6 +1,7 @@
 import type {
   DriveConnectResult,
   DriveCreateFolderResult,
+  DriveDocumentResult,
   DriveUploadFailureReason
 } from '@shared/ipc'
 
@@ -34,4 +35,19 @@ const CREATE_FOLDER_MESSAGES: Readonly<Partial<Record<CreateFolderFailureReason,
 
 export function createFolderMessage(reason: CreateFolderFailureReason): string {
   return CREATE_FOLDER_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
+}
+
+type DocumentFailure = Extract<DriveDocumentResult, { ok: false }>['reason']
+
+const DOCUMENT_MESSAGES: Readonly<Partial<Record<DocumentFailure, string>>> = {
+  'access-denied': 'Non hai il permesso di aprire questo documento.',
+  'not-found': 'Questo documento non è più su Drive.',
+  unsupported: 'Si possono compilare moduli solo da documenti PDF o Word.',
+  'too-large': 'Il documento è troppo grande da aprire qui.',
+  unreadable: 'Non riesco a leggere questo documento.',
+  invalid: 'Apri di nuovo la cartella e riprova.'
+}
+
+export function documentMessage(reason: DocumentFailure): string {
+  return DOCUMENT_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
 }

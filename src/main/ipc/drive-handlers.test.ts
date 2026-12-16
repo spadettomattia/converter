@@ -121,6 +121,7 @@ function setup(configured = true): Harness {
       contacts: CONTACTS
     })),
     cloudStatus: vi.fn(async () => ({ ok: true, statuses: [] })),
+    readDocument: vi.fn(async () => ({ ok: false as const, reason: 'failed' as const })),
     trash: vi.fn(async () => ({ ok: true })),
     rename: vi.fn(async () => ({ ok: true })),
     cancelAuth: vi.fn(),
@@ -300,76 +301,59 @@ describe('handleDriveChangeSharing', () => {
 
 const FORM = { id: '11111111-1111-4111-8111-111111111111', values: { numero: '7-2026' } }
 
-function formPayload(emailId: string, extra: object = {}): unknown {
-  return { ...(payload(emailId) as object), form: FORM, includeReport: true, ...extra }
+function formPayload(extra: object = {}): unknown {
+  return { folderId: KNOWN_FOLDER_ID, form: FORM, ...extra }
 }
 
 describe('handleDriveFormUpload', () => {
   it('passes the file name chosen by the user and refuses an empty one', async () => {
-    const { deps, emailId, forms } = setup()
+    const { deps, forms } = setup()
 
-    await handleDriveFormUpload(formPayload(emailId, { fileName: ' ODS finale ' }), deps)
-    const empty = await handleDriveFormUpload(formPayload(emailId, { fileName: '  ' }), deps)
+    await handleDriveFormUpload(formPayload({ fileName: ' ODS finale ' }), deps)
+    const empty = await handleDriveFormUpload(formPayload({ fileName: '  ' }), deps)
 
     expect(forms).toHaveBeenCalledWith(FORM, 'ODS finale')
     expect(empty).toMatchObject({ ok: false, reason: 'invalid' })
   })
 
-  it('uploads the filled form first, then the report, and marks the number', async () => {
-    const { deps, emailId, service, forms, markUsed } = setup()
+  it('uploads only the filled form and marks its number as used', async () => {
+    const { deps, service, forms, markUsed, exportBytes } = setup()
 
-    const result = await handleDriveFormUpload(formPayload(emailId), deps)
+    const result = await handleDriveFormUpload(formPayload(), deps)
 
     expect(result).toMatchObject({ ok: true })
     expect(forms).toHaveBeenCalledWith(FORM, undefined)
     expect(service.upload).toHaveBeenCalledWith(
       { fileName: 'ODS 7-2026.pdf', mimeType: 'application/pdf', bytes: new Uint8Array([9]) },
       KNOWN_FOLDER_ID,
-      [
-        {
-          id: 'report',
-          fileName: 'Report Q3.pdf',
-          mimeType: 'application/pdf',
-          bytes: new Uint8Array([4, 2])
-        }
-      ]
+      []
     )
+    expect(exportBytes).not.toHaveBeenCalled()
     expect(markUsed).toHaveBeenCalledTimes(1)
   })
 
-  it('leaves the report out on request and keeps the number free when the upload fails', async () => {
-    const { deps, emailId, service, exportBytes, markUsed } = setup()
+  it('keeps the number free when the upload fails', async () => {
+    const { deps, service, markUsed } = setup()
     service.upload.mockResolvedValueOnce({ ok: false, reason: 'folder-unavailable' })
 
-    const result = await handleDriveFormUpload(formPayload(emailId, { includeReport: false }), deps)
+    const result = await handleDriveFormUpload(formPayload(), deps)
 
     expect(result).toEqual({ ok: false, reason: 'folder-unavailable' })
-    expect(exportBytes).not.toHaveBeenCalled()
-    expect(service.upload.mock.calls[0][2]).toEqual([])
     expect(markUsed).not.toHaveBeenCalled()
   })
 
-  it('names the report apart when it would take the name of the form', async () => {
-    const { deps, emailId, service, forms } = setup()
-    forms.mockResolvedValueOnce({
-      fileName: 'report q3.PDF',
-      bytes: new Uint8Array([9]),
-      markUsed: vi.fn(async () => undefined)
-    })
-
-    await handleDriveFormUpload(formPayload(emailId), deps)
-
-    expect(service.upload.mock.calls[0][2][0].fileName).toBe('Report Q3 (segnalazione).pdf')
-  })
-
   it('rejects a bad form request and reports a form that cannot be built', async () => {
-    const { deps, emailId, service, forms } = setup()
+    const { deps, service, forms } = setup()
 
     expect(
-      await handleDriveFormUpload(formPayload(emailId, { form: { id: 'x', values: {} } }), deps)
+      await handleDriveFormUpload(formPayload({ form: { id: 'x', values: {} } }), deps)
     ).toEqual({ ok: false, reason: 'invalid' })
+    expect(await handleDriveFormUpload(formPayload({ folderId: '../x' }), deps)).toEqual({
+      ok: false,
+      reason: 'invalid'
+    })
     forms.mockResolvedValueOnce(null)
-    expect(await handleDriveFormUpload(formPayload(emailId), deps)).toEqual({
+    expect(await handleDriveFormUpload(formPayload(), deps)).toEqual({
       ok: false,
       reason: 'failed'
     })
@@ -429,7 +413,8 @@ describe('handleDriveUpload', () => {
       {
         fileName: 'Report Q3.docx',
         mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        bytes: new Uint8Array([4, 2])
+        bytes: new Uint8Array([4, 2]),
+        properties: { source: 'email', subject: 'Report: Q3' }
       },
       KNOWN_FOLDER_ID,
       []

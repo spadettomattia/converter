@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, TextLayer } from 'pdfjs-dist'
 
 export type { PDFDocumentProxy }
 
@@ -24,4 +24,23 @@ export function loadPdf(data: Uint8Array): PdfLoad {
       state.destroyTask()
     }
   }
+}
+
+export async function loadTextLayer(): Promise<typeof TextLayer> {
+  const engine = await import('./pdf-engine')
+  return engine.TextLayer
+}
+
+export async function pdfPlainText(pdf: PDFDocumentProxy): Promise<string> {
+  const pages: Array<string> = []
+  for (let index = 1; index <= pdf.numPages; index += 1) {
+    const page = await pdf.getPage(index)
+    const content = await page.getTextContent()
+    pages.push(
+      content.items
+        .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : ''))
+        .join('')
+    )
+  }
+  return pages.join('\n\n')
 }

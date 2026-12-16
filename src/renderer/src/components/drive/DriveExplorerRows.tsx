@@ -17,6 +17,7 @@ import {
   itemAccessSegments,
   type ItemKind
 } from '@renderer/lib/folder-access'
+import { isFillableDocument } from '@renderer/lib/drive-source'
 import { cn } from '@renderer/lib/utils'
 
 const ROW_CLASS = cn(
@@ -41,6 +42,7 @@ const DEFAULT_FILE_ICON = {
 }
 
 type ItemActions = {
+  onFill?: (file: DriveFileItem) => void
   onShare?: (item: ExplorerItem) => void
   onRename?: (item: ExplorerItem) => void
   onTrash?: (item: ExplorerItem) => void
@@ -102,16 +104,19 @@ function AccessLine({
 }
 
 export function RowActionsSpacer({
+  fill = false,
   share,
   rename,
   trash
 }: {
+  fill?: boolean
   share: boolean
   rename: boolean
   trash: boolean
 }): React.JSX.Element {
   return (
     <>
+      {fill && <DataListSlot width={DATA_LIST_SLOT.labelled} />}
       {share && <DataListSlot width={DATA_LIST_SLOT.labelled} />}
       {rename && <DataListSlot width={DATA_LIST_SLOT.compact} />}
       {trash && <DataListSlot width={DATA_LIST_SLOT.icon} />}
@@ -122,15 +127,32 @@ export function RowActionsSpacer({
 function RowActions({
   item,
   access,
+  file = null,
+  onFill,
   onShare,
   onRename,
   onTrash
 }: ItemActions & {
   item: ExplorerItem
   access: DriveItemAccess
+  file?: DriveFileItem | null
 }): React.JSX.Element {
   return (
     <>
+      {onFill && (
+        <DataListSlot width={DATA_LIST_SLOT.labelled}>
+          {file && isFillableDocument(file.mimeType) && (
+            <DataListAction
+              variant="tonal"
+              icon="assignment"
+              label="Compila modulo"
+              aria-label={`Compila un modulo da «${item.name}»`}
+              data-testid={`explorer-fill-${item.id}`}
+              onClick={() => onFill(file)}
+            />
+          )}
+        </DataListSlot>
+      )}
       {onShare && (
         <DataListSlot width={DATA_LIST_SLOT.labelled}>
           {access.canShare && (
@@ -234,7 +256,7 @@ export function FileRow({
   return (
     <DataListRow
       highlighted={highlighted}
-      actions={<RowActions item={item} access={file.access} {...actions} />}
+      actions={<RowActions item={item} access={file.access} file={file} {...actions} />}
     >
       <button
         type="button"

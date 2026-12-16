@@ -229,6 +229,16 @@ describe('uploadToFolder', () => {
     expect(await readAll(params.media.body)).toEqual(Buffer.from(INPUT.bytes))
   })
 
+  it('stores the given properties on the new file', async () => {
+    const { api, create } = filesApi()
+
+    await uploadToFolder(api, 'folder-1', { ...INPUT, properties: { source: 'email' } })
+
+    expect(create.mock.calls[0][0].requestBody).toMatchObject({
+      appProperties: { source: 'email' }
+    })
+  })
+
   it('fails when Drive returns no file id', async () => {
     const { api, create } = filesApi()
     create.mockResolvedValueOnce({ data: { name: 'Report.pdf' } })

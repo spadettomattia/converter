@@ -26,6 +26,7 @@ export const IPC_CHANNELS = {
   driveCloudStatus: 'drive:cloud-status',
   driveTrash: 'drive:trash',
   driveRename: 'drive:rename',
+  driveReadDocument: 'drive:read-document',
   openAttachment: 'attachment:open',
   listEmlFolder: 'eml:list-folder',
   chooseEmlFolder: 'eml:choose-folder',
@@ -215,11 +216,46 @@ export type DriveCreateFolderResult =
 
 export type DriveUploadRequest = ExportRequest & { readonly folderId: string }
 
-export type DriveFormUploadRequest = DriveUploadRequest & {
+export type DriveFormUploadRequest = {
+  readonly folderId: string
   readonly form: TemplateFillRequest
-  readonly includeReport: boolean
   readonly fileName?: string
 }
+
+export type DriveDocumentRequest = { readonly fileId: string }
+
+export type DriveDocumentEmail = {
+  readonly subject: string
+  readonly from: EmailAddress | null
+  readonly date: string | null
+}
+
+export type DriveDocumentContent =
+  | { readonly kind: 'pdf'; readonly data: Uint8Array }
+  | { readonly kind: 'html'; readonly html: string; readonly text: string }
+
+export type DriveDocument = {
+  readonly fileId: string
+  readonly name: string
+  readonly folder: { readonly id: string; readonly name: string } | null
+  readonly email: DriveDocumentEmail | null
+  readonly content: DriveDocumentContent
+}
+
+export type DriveDocumentFailureReason =
+  | 'not-configured'
+  | 'auth-required'
+  | 'access-denied'
+  | 'not-found'
+  | 'unsupported'
+  | 'too-large'
+  | 'unreadable'
+  | 'invalid'
+  | 'failed'
+
+export type DriveDocumentResult =
+  | { readonly ok: true; readonly document: DriveDocument }
+  | { readonly ok: false; readonly reason: DriveDocumentFailureReason }
 
 export type DriveAttachmentFailure = {
   readonly id: string

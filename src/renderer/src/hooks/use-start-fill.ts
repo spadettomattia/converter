@@ -1,9 +1,10 @@
 import { useEffect, type Dispatch } from 'react'
 
+import type { EmailDocument } from '@shared/email'
 import type { TemplateDefinition, TemplateNumberResult } from '@shared/template'
 
 import { prefillValues } from '@renderer/lib/template-prefill'
-import type { AppAction, FillDraft, FillNumber, ReadyFile } from '@renderer/state/app-state'
+import type { AppAction, FillDraft, FillNumber } from '@renderer/state/app-state'
 
 const NO_NUMBER: TemplateNumberResult = { ok: false, reason: 'failed' }
 
@@ -19,14 +20,15 @@ async function proposedNumber(template: TemplateDefinition): Promise<FillNumber 
 }
 
 export function useStartFill(
-  file: ReadyFile,
+  key: string,
+  source: EmailDocument | null,
   fill: FillDraft | undefined,
   template: TemplateDefinition | null,
   dispatch: Dispatch<AppAction>
 ): void {
   const startedId = fill?.templateId
   useEffect(() => {
-    if (!template || startedId === template.id) {
+    if (!template || !source || startedId === template.id) {
       return undefined
     }
     let cancelled = false
@@ -34,10 +36,10 @@ export function useStartFill(
       if (cancelled) {
         return
       }
-      const values = prefillValues(template, file.document, new Date())
+      const values = prefillValues(template, source, new Date())
       dispatch({
         type: 'fill-started',
-        key: file.key,
+        key,
         templateId: template.id,
         values: number ? { ...values, [number.fieldId]: number.proposed } : values,
         number
@@ -46,5 +48,5 @@ export function useStartFill(
     return () => {
       cancelled = true
     }
-  }, [template, startedId, file.key, file.document, dispatch])
+  }, [template, startedId, key, source, dispatch])
 }

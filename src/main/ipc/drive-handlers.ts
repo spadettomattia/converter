@@ -1,6 +1,5 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
-import type { OutputFormat } from '../../shared/output-format'
 
 import {
   IPC_CHANNELS,
@@ -26,6 +25,7 @@ import {
   DRIVE_FOLDER_URL_PREFIX
 } from '../services/google/config'
 import type { DriveService } from '../services/google/drive-service'
+import { emailAppProperties } from '../services/google/email-properties'
 import type { EmailStore } from '../services/email-store'
 import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
 import type { FormBuilder } from '../services/templates/template-form'
@@ -106,7 +106,7 @@ export async function handleDriveUpload(
   }
   const { fileName, mimeType } = documentFileFor(resolved.subject, resolved.format)
   return service.upload(
-    { fileName, mimeType, bytes: produced.bytes },
+    { fileName, mimeType, bytes: produced.bytes, properties: emailAppProperties(resolved.email) },
     folderId.data,
     prepareAttachmentFiles(resolved.attachments, [])
   )
@@ -115,33 +115,17 @@ export async function handleDriveUpload(
 const formUploadSchema = z.object({
   folderId: driveFolderIdSchema,
   form: templateFillRequestSchema,
-  includeReport: z.boolean(),
   fileName: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH).optional()
 })
 
-const REPORT_FILE_ID = 'report'
-const REPORT_NAME_SUFFIX = ' (segnalazione)'
-
-function reportFileFor(
-  subject: string,
-  format: OutputFormat,
-  formFileName: string
-): { readonly fileName: string; readonly mimeType: string } {
-  const file = documentFileFor(subject, format)
-  if (file.fileName.toLowerCase() !== formFileName.toLowerCase()) {
-    return file
-  }
-  return documentFileFor(`${subject}${REPORT_NAME_SUFFIX}`, format)
-}
 const FORM_MIME_TYPE = 'application/pdf'
 
 export async function handleDriveFormUpload(
   payload: unknown,
-  { store, service, exportBytes, forms, logError }: DriveHandlerDeps
+  { service, forms, logError }: DriveHandlerDeps
 ): Promise<DriveUploadResult> {
-  const resolved = resolveExportRequest(payload, store)
   const request = formUploadSchema.safeParse(payload)
-  if (!resolved || !request.success) {
+  if (!request.success) {
     return fail('invalid')
   }
   if (!service.isConfigured()) {
@@ -151,22 +135,10 @@ export async function handleDriveFormUpload(
   if (!form) {
     return fail('failed')
   }
-  const report = request.data.includeReport
-    ? await produceBytes(resolved.input, exportBytes, logError)
-    : null
-  if (report && !report.ok) {
-    return fail(report.reason)
-  }
-  const reportFile = report && {
-    id: REPORT_FILE_ID,
-    ...reportFileFor(resolved.subject, resolved.format, form.fileName),
-    bytes: report.bytes
-  }
-  const reserved = [form.fileName, ...(reportFile ? [reportFile.fileName] : [])]
   const result = await service.upload(
     { fileName: form.fileName, mimeType: FORM_MIME_TYPE, bytes: form.bytes },
     request.data.folderId,
-    [...(reportFile ? [reportFile] : []), ...prepareAttachmentFiles(resolved.attachments, reserved)]
+    []
   )
   if (result.ok) {
     await form.markUsed().catch(logError)

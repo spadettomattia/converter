@@ -61,6 +61,12 @@ import type { RecentFolderStore } from './recent-folder-store'
 import { createContactBook, peopleOfPermissions } from './contact-book'
 import type { TokenStore } from './token-store'
 import type { UploadHistoryStore } from './upload-history-store'
+import {
+  DocumentRejectedError,
+  readDriveDocument,
+  type DocumentRejection,
+  type DriveDocumentFile
+} from './drive-document'
 
 export type ExchangedTokens = {
   readonly refreshToken: string
@@ -118,6 +124,10 @@ export type DriveAttachmentsServiceOutcome =
   | ({ readonly ok: true } & DriveAttachmentsOutcome)
   | { readonly ok: false; readonly reason: DriveServiceFailure }
 
+export type DriveDocumentOutcome =
+  | { readonly ok: true; readonly file: DriveDocumentFile }
+  | { readonly ok: false; readonly reason: DriveServiceFailure | DocumentRejection | 'invalid' }
+
 export type DriveServiceStatus = {
   readonly configured: boolean
   readonly connected: boolean
@@ -146,6 +156,7 @@ export interface DriveService {
   readonly history: () => Promise<DriveHistoryResult>
   readonly contacts: () => Promise<DriveContactsResult>
   readonly cloudStatus: (fileIds: ReadonlyArray<string>) => Promise<DriveCloudStatusResult>
+  readonly readDocument: (fileId: string) => Promise<DriveDocumentOutcome>
   readonly cancelAuth: () => void
   readonly disconnect: () => Promise<void>
 }
@@ -574,6 +585,23 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
         })
       )
       return run.ok ? { ok: true, ...run.value } : run
+    },
+    async readDocument(fileId) {
+      if (!(await isShareable(fileId))) {
+        return { ok: false, reason: 'invalid' }
+      }
+      const run = await withDrive((files) =>
+        readDriveDocument(files, fileId).then(
+          (file) => ({ ok: true as const, file }),
+          (error: unknown) => {
+            if (error instanceof DocumentRejectedError) {
+              return { ok: false as const, reason: error.reason }
+            }
+            throw error
+          }
+        )
+      )
+      return run.ok ? run.value : run
     },
     readSharing: (fileId) => withSharing(fileId, null),
     changeSharing: (change) => withSharing(change.fileId, change),

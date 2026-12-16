@@ -39,6 +39,8 @@ export type DriveFile = {
   readonly permissions?: ReadonlyArray<DriveApiPermission> | null
   readonly modifiedTime?: string | null
   readonly shared?: boolean | null
+  readonly size?: string | null
+  readonly appProperties?: Readonly<Record<string, string>> | null
 }
 
 export type DriveListParams = {
@@ -68,6 +70,7 @@ export type DriveFilesApi = {
       readonly name: string
       readonly mimeType: string
       readonly parents?: ReadonlyArray<string>
+      readonly appProperties?: Readonly<Record<string, string>>
     }
     readonly media?: { readonly mimeType: string; readonly body: Readable }
     readonly fields: string
@@ -79,12 +82,14 @@ export type DriveFilesApi = {
     readonly fields?: string
     readonly supportsAllDrives: boolean
   }) => Promise<unknown>
+  readonly download: (fileId: string) => Promise<Uint8Array>
 }
 
 export type DriveUploadInput = {
   readonly fileName: string
   readonly mimeType: string
   readonly bytes: Uint8Array
+  readonly properties?: Readonly<Record<string, string>>
 }
 
 export type UploadedFile = {
@@ -208,10 +213,15 @@ export async function listChildren(
 export async function uploadToFolder(
   files: DriveFilesApi,
   folderId: string,
-  { fileName, mimeType, bytes }: DriveUploadInput
+  { fileName, mimeType, bytes, properties }: DriveUploadInput
 ): Promise<UploadedFile> {
   const created = await files.create({
-    requestBody: { name: fileName, mimeType, parents: [folderId] },
+    requestBody: {
+      name: fileName,
+      mimeType,
+      parents: [folderId],
+      ...(properties && { appProperties: { ...properties } })
+    },
     media: { mimeType, body: Readable.from(Buffer.from(bytes)) },
     fields: FILE_FIELDS,
     supportsAllDrives: true

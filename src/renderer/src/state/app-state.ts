@@ -8,7 +8,7 @@ import type { TemplateValue, TemplateValues } from '@shared/template'
 import { DEFAULT_PREFERENCES, type Preferences } from '@renderer/lib/preferences'
 
 export type ViewId = 'home' | 'email' | 'drive' | 'templates'
-export type EmailStepId = 'choose' | 'edit' | 'fill' | 'folder' | 'done'
+export type EmailStepId = 'choose' | 'edit' | 'folder' | 'done'
 export type { OutputFormat, Preferences }
 
 export type ChosenFolder = { readonly id: string; readonly name: string }
@@ -64,7 +64,17 @@ export type FillDraft = FillValues & {
   readonly others?: Readonly<Record<string, FillValues>>
 }
 
-export type OpenStep = 'edit' | 'fill' | 'folder'
+export type OpenStep = 'edit' | 'folder'
+
+export type DriveFillStep = 'fill' | 'folder'
+
+export type DriveFill = {
+  readonly fileId: string
+  readonly name: string
+  readonly folder: ChosenFolder | null
+  readonly templateId: string
+  readonly step: DriveFillStep
+}
 
 export type AppState = {
   readonly view: ViewId
@@ -77,7 +87,7 @@ export type AppState = {
   readonly uploaded: DriveUploadDone | null
   readonly driveStart: ChosenFolder | null
   readonly openTemplateId: string | null
-  readonly formFlow: boolean
+  readonly driveFill: DriveFill | null
 }
 
 export type AppAction =
@@ -108,6 +118,18 @@ export type AppAction =
   | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
   | { readonly type: 'template-opened'; readonly id: string }
   | { readonly type: 'template-closed' }
+  | {
+      readonly type: 'drive-fill-opened'
+      readonly file: {
+        readonly fileId: string
+        readonly name: string
+        readonly folder: ChosenFolder | null
+      }
+      readonly templateId: string
+    }
+  | { readonly type: 'drive-fill-step-set'; readonly step: DriveFillStep }
+  | { readonly type: 'drive-fill-closed' }
+  | { readonly type: 'drive-fill-uploaded'; readonly result: DriveUploadDone }
 
 export const initialState: AppState = {
   view: 'home',
@@ -120,7 +142,7 @@ export const initialState: AppState = {
   uploaded: null,
   driveStart: null,
   openTemplateId: null,
-  formFlow: false
+  driveFill: null
 }
 
 export function isReady(file: ImportedFile): file is ReadyFile {
@@ -147,8 +169,7 @@ function openFile(state: AppState, key: string, next: OpenStep): AppState {
         view: 'email',
         emailStep: next,
         selectedKey: key,
-        uploaded: null,
-        formFlow: next === 'fill'
+        uploaded: null
       }
     : state
 }
@@ -260,14 +281,47 @@ function setEmailStep(state: AppState, step: EmailStepId): AppState {
     ...state,
     view: 'email',
     emailStep: step,
-    uploaded: step === 'done' ? state.uploaded : null,
-    formFlow: step === 'fill' || (step !== 'edit' && state.formFlow)
+    uploaded: step === 'done' ? state.uploaded : null
+  }
+}
+
+export function driveFillKey(fileId: string): string {
+  return `drive:${fileId}`
+}
+
+function openDriveFill(
+  state: AppState,
+  file: { readonly fileId: string; readonly name: string; readonly folder: ChosenFolder | null },
+  templateId: string
+): AppState {
+  const key = driveFillKey(file.fileId)
+  return {
+    ...state,
+    view: 'drive',
+    driveFill: { ...file, templateId, step: 'fill' },
+    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
+  }
+}
+
+function finishDriveFill(state: AppState, result: DriveUploadDone): AppState {
+  if (!state.driveFill) {
+    return state
+  }
+  const key = driveFillKey(state.driveFill.fileId)
+  return {
+    ...state,
+    view: 'drive',
+    driveFill: null,
+    driveStart: { id: result.folderId, name: result.folderName },
+    uploaded: result,
+    emailStep: state.emailStep === 'done' ? 'choose' : state.emailStep,
+    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
   }
 }
 
 function changeView(state: AppState, view: ViewId): AppState {
   const leavingDone = state.view === 'email' && state.emailStep === 'done' && view !== 'email'
-  const left = { ...state, view, driveStart: null, openTemplateId: null }
+  const left = { ...state, view, driveStart: null, openTemplateId: null, driveFill: null }
   return leavingDone ? { ...left, emailStep: 'choose', uploaded: null } : left
 }
 
@@ -313,5 +367,15 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, view: 'templates', openTemplateId: action.id }
     case 'template-closed':
       return { ...state, openTemplateId: null }
+    case 'drive-fill-opened':
+      return openDriveFill(state, action.file, action.templateId)
+    case 'drive-fill-step-set':
+      return state.driveFill
+        ? { ...state, driveFill: { ...state.driveFill, step: action.step } }
+        : state
+    case 'drive-fill-closed':
+      return { ...state, driveFill: null, driveStart: state.driveFill?.folder ?? state.driveStart }
+    case 'drive-fill-uploaded':
+      return finishDriveFill(state, action.result)
   }
 }

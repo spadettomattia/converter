@@ -109,6 +109,109 @@ describe('DriveScreen', () => {
     expect(row).toHaveTextContent('Nuovo')
   })
 
+  describe('filling a form from a document', () => {
+    const DOCUMENTS = [
+      { id: 'doc-pdf-0001', name: 'Segnalazione.pdf', mimeType: 'application/pdf' },
+      {
+        id: 'doc-word-001',
+        name: 'Segnalazione.docx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      },
+      { id: 'img-0000001', name: 'Foto.jpg', mimeType: 'image/jpeg' }
+    ]
+    const ODS = {
+      id: 'tpl-ods',
+      name: 'Ordine di Servizio',
+      pageCount: 1,
+      fieldCount: 6,
+      updatedAt: ''
+    }
+    const VERBALE = {
+      id: 'tpl-verbale',
+      name: 'Verbale',
+      pageCount: 1,
+      fieldCount: 2,
+      updatedAt: ''
+    }
+
+    function setupDocuments(templates: ReadonlyArray<typeof ODS>): ReturnType<typeof vi.fn> {
+      const api = installMockApi({
+        getDriveStatus: vi.fn().mockResolvedValue(CONNECTED),
+        listTemplates: vi.fn().mockResolvedValue({ ok: true, templates })
+      })
+      api.listDriveFolders.mockResolvedValue({
+        ok: true,
+        folders: [],
+        files: DOCUMENTS.map((file) => ({
+          ...file,
+          modifiedTime: null,
+          ownedByMe: true,
+          shared: false,
+          access: MOCK_ACCESS
+        }))
+      })
+      const dispatch = vi.fn()
+      const state = {
+        ...initialState,
+        driveStart: { id: MOCK_DRIVE_FOLDER.id, name: MOCK_DRIVE_FOLDER.name },
+        preferences: { ...initialState.preferences, defaultTemplateId: 'tpl-verbale' }
+      }
+      render(<DriveScreen state={state} dispatch={dispatch} />)
+      return dispatch
+    }
+
+    it('offers Compila modulo only on PDF and Word documents', async () => {
+      setupDocuments([ODS])
+
+      expect(await screen.findByTestId('explorer-fill-doc-pdf-0001')).toBeVisible()
+      expect(screen.getByTestId('explorer-fill-doc-word-001')).toBeVisible()
+      expect(screen.getByTestId('explorer-file-img-0000001')).toBeVisible()
+      expect(screen.queryByTestId('explorer-fill-img-0000001')).not.toBeInTheDocument()
+    })
+
+    it('opens the only template straight away, from the folder of the document', async () => {
+      const dispatch = setupDocuments([ODS])
+
+      fireEvent.click(await screen.findByTestId('explorer-fill-doc-pdf-0001'))
+
+      expect(screen.queryByTestId('template-choice-dialog')).not.toBeInTheDocument()
+      expect(dispatch).toHaveBeenCalledWith({
+        type: 'drive-fill-opened',
+        file: {
+          fileId: 'doc-pdf-0001',
+          name: 'Segnalazione.pdf',
+          folder: { id: MOCK_DRIVE_FOLDER.id, name: MOCK_DRIVE_FOLDER.name }
+        },
+        templateId: 'tpl-ods'
+      })
+    })
+
+    it('asks which template to fill, with the default one already chosen', async () => {
+      const dispatch = setupDocuments([ODS, VERBALE])
+
+      fireEvent.click(await screen.findByTestId('explorer-fill-doc-word-001'))
+
+      const verbale = await screen.findByTestId('template-choice-tpl-verbale')
+      expect(verbale).toHaveAttribute('data-state', 'checked')
+      expect(verbale).toHaveTextContent('Predefinito')
+      fireEvent.click(screen.getByTestId('template-choice-tpl-ods'))
+      fireEvent.click(screen.getByTestId('template-choice-continue'))
+
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'drive-fill-opened', templateId: 'tpl-ods' })
+      )
+    })
+
+    it('sends to the templates section when there is no template yet', async () => {
+      const dispatch = setupDocuments([])
+
+      fireEvent.click(await screen.findByTestId('explorer-fill-doc-pdf-0001'))
+      fireEvent.click(await screen.findByTestId('template-choice-open-templates'))
+
+      expect(dispatch).toHaveBeenCalledWith({ type: 'view-set', view: 'templates' })
+    })
+  })
+
   it('shares a folder from the list without opening it', async () => {
     const api = installMockApi({ getDriveStatus: vi.fn().mockResolvedValue(CONNECTED) })
     api.listDriveFolders.mockImplementation(async (request) => ({

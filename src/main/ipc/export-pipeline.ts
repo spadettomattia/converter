@@ -1,4 +1,5 @@
 import { isFileAttachment } from '../../shared/attachments'
+import type { EmailDocument } from '../../shared/email'
 import type { OutputFormat } from '../../shared/output-format'
 import { DocConverterUnavailableError } from '../services/document/doc'
 import type { ExportInput } from '../services/document/export-document'
@@ -13,6 +14,7 @@ export type ExportBytes = (input: ExportInput) => Promise<Uint8Array>
 export type ResolvedExport = {
   readonly input: ExportInput
   readonly subject: string
+  readonly email: Pick<EmailDocument, 'subject' | 'from' | 'date'>
   readonly format: OutputFormat
   readonly attachments: ReadonlyArray<ParsedAttachment>
 }
@@ -37,6 +39,7 @@ export function resolveExportRequest(payload: unknown, store: EmailStore): Resol
   return {
     format,
     subject: email.document.subject,
+    email: email.document,
     attachments: includeAttachments ? fileAttachmentsOf(email) : [],
     input: {
       tree: content,

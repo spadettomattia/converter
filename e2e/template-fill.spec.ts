@@ -57,7 +57,7 @@ test.afterEach(async () => {
   await rm(workDir, { recursive: true, force: true })
 })
 
-test('creates a template from a PDF and fills it from an email', async () => {
+test('creates a template from a PDF and fills it, while Metti su Drive edits the email first', async () => {
   const templatePath = join(workDir, 'modulo.pdf')
   await writeFile(templatePath, await syntheticFormPdf())
   await app.evaluate(({ dialog }, filePath) => {
@@ -87,12 +87,9 @@ test('creates a template from a PDF and fills it from an email', async () => {
   )
   const row = page.locator('[data-testid^="file-row-"][data-status]')
   await row.getByRole('button', { name: 'Metti su Drive' }).click()
-  await expect(page.getByTestId('upload-choice-fill')).toHaveAttribute('aria-checked', 'true')
-  await page.getByTestId('upload-choice-continue').click()
-
-  const field = page.getByTestId(`fill-field-${FIELD_ID}`)
-  await field.fill(HEAD_OF_SERVICE)
-  await expect(page.getByTestId('fill-preview-page-0')).toBeVisible()
+  await expect(page.getByTestId('upload-choice-edit')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('upload-choice-folder')).toBeVisible()
+  await expect(page.locator('[data-testid^="upload-choice-fill"]')).toHaveCount(0)
 
   const filled = await page.evaluate(
     async ({ fieldId, value }) => {
@@ -102,7 +99,7 @@ test('creates a template from a PDF and fills it from an email', async () => {
       const result = await api.fillTemplate({ id, values: { [fieldId]: value } })
       return result.ok ? Array.from(result.pdf) : []
     },
-    { fieldId: FIELD_ID, value: await field.inputValue() }
+    { fieldId: FIELD_ID, value: HEAD_OF_SERVICE }
   )
 
   expect(await pdfText(new Uint8Array(filled))).toContain(HEAD_OF_SERVICE)

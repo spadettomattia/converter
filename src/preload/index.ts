@@ -29,6 +29,7 @@ const api: RendererApi = {
   changeDriveSharing: (change) => ipcRenderer.invoke(IPC_CHANNELS.driveChangeSharing, change),
   trashDriveItem: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveTrash, request),
   renameDriveItem: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveRename, request),
+  readDriveDocument: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveReadDocument, request),
   getDriveHistory: () => ipcRenderer.invoke(IPC_CHANNELS.driveHistory),
   getDriveContacts: () => ipcRenderer.invoke(IPC_CHANNELS.driveContacts),
   getDriveCloudStatus: (request) => ipcRenderer.invoke(IPC_CHANNELS.driveCloudStatus, request),

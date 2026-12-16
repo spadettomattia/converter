@@ -1,13 +1,14 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import type { EmailDocument } from '@shared/email'
 import type { TemplateField, TemplateValues } from '@shared/template'
 
 import { EmailBody, type EmailDocumentListener } from '@renderer/components/EmailBody'
+import { PdfSourcePages } from '@renderer/components/fill/PdfSourcePages'
 import { Icon } from '@renderer/components/ui/icon'
-import { formatDateTime, formatSenderName } from '@renderer/lib/format'
+import type { PDFDocumentProxy } from '@renderer/lib/pdf-render'
 import { cn } from '@renderer/lib/utils'
 import { appendsText, insertedValue } from '@renderer/lib/selection-insert'
-import type { ReadyFile } from '@renderer/state/app-state'
 
 const MENU_WIDTH = 360
 const MENU_MARGIN = 8
@@ -23,8 +24,14 @@ type SelectedText = {
   readonly left: number
 }
 
-type EmailSelectionPaneProps = {
-  file: ReadyFile
+export type SourceBody =
+  | { readonly kind: 'html'; readonly document: EmailDocument }
+  | { readonly kind: 'pdf'; readonly pdf: PDFDocumentProxy }
+
+type SourceSelectionPaneProps = {
+  title: string
+  subtitle: string
+  body: SourceBody
   fields: ReadonlyArray<TemplateField>
   values: TemplateValues
   currentId: string | null
@@ -76,16 +83,21 @@ function selectedText(doc: Document): string {
 
 function readSelection(
   container: HTMLElement,
-  frame: HTMLIFrameElement,
-  doc: Document
+  frame: HTMLIFrameElement | null,
+  doc: Document,
+  root: HTMLElement | null = null
 ): SelectedText | null {
   const selection = doc.getSelection()
   const text = selectedText(doc)
   if (!selection || !text || selection.rangeCount === 0) {
     return null
   }
-  const rect = selection.getRangeAt(0).getBoundingClientRect()
-  const frameBox = frame.getBoundingClientRect()
+  const range = selection.getRangeAt(0)
+  if (root && !root.contains(range.commonAncestorContainer)) {
+    return null
+  }
+  const rect = range.getBoundingClientRect()
+  const frameBox = frame?.getBoundingClientRect() ?? { top: 0, left: 0 }
   const box = container.getBoundingClientRect()
   const maxLeft = Math.max(MENU_MARGIN, box.width - MENU_WIDTH - MENU_MARGIN)
   return {
@@ -143,22 +155,56 @@ function InsertMenu({
   )
 }
 
-export function EmailSelectionPane({
-  file,
+function usePdfSelection(
+  root: HTMLDivElement | null,
+  container: React.RefObject<HTMLElement | null>,
+  onSelected: (selected: SelectedText | null) => void
+): void {
+  useEffect(() => {
+    if (!root) {
+      return undefined
+    }
+    const doc = root.ownerDocument
+    const update = (): void => {
+      if (container.current) {
+        onSelected(readSelection(container.current, null, doc, root))
+      }
+    }
+    const dropWhenGone = (): void => {
+      if (selectedText(doc) === '') {
+        onSelected(null)
+      }
+    }
+    root.addEventListener('mouseup', update)
+    root.addEventListener('keyup', update)
+    doc.addEventListener('selectionchange', dropWhenGone)
+    return () => {
+      root.removeEventListener('mouseup', update)
+      root.removeEventListener('keyup', update)
+      doc.removeEventListener('selectionchange', dropWhenGone)
+    }
+  }, [root, container, onSelected])
+}
+
+export function SourceSelectionPane({
+  title,
+  subtitle,
+  body,
   fields,
   values,
   currentId,
   width,
   onInsert
-}: EmailSelectionPaneProps): React.JSX.Element {
+}: SourceSelectionPaneProps): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
   const frameDocument = useRef<Document | null>(null)
+  const [pdfRoot, setPdfRoot] = useState<HTMLDivElement | null>(null)
   const [selected, setSelected] = useState<SelectedText | null>(null)
   const targets = useMemo(
     () => (selected ? targetsFor(selected.text, fields, values, currentId) : []),
     [selected, fields, values, currentId]
   )
-  const { document } = file
+  usePdfSelection(pdfRoot, container, setSelected)
 
   const listenToFrame = useCallback<EmailDocumentListener>((frame, doc) => {
     frameDocument.current = doc
@@ -193,7 +239,8 @@ export function EmailSelectionPane({
   function insert(target: Target): void {
     onInsert(target.field, target.value)
     setSelected(null)
-    frameDocument.current?.getSelection()?.removeAllRanges()
+    const doc = frameDocument.current ?? pdfRoot?.ownerDocument
+    doc?.getSelection()?.removeAllRanges()
   }
 
   return (
@@ -208,17 +255,20 @@ export function EmailSelectionPane({
       onKeyDown={(event) => event.key === 'Escape' && setSelected(null)}
     >
       <div className="border-b border-outline-variant px-4 pt-4 pb-3">
-        <p className="text-[15px] leading-snug font-semibold text-on-surface">
-          {document.subject || file.name}
+        <p
+          data-testid="fill-source-title"
+          className="text-[15px] leading-snug font-semibold text-on-surface"
+        >
+          {title}
         </p>
-        <p className="mt-1 text-sm text-on-surface-variant">
-          {[formatSenderName(document.from), formatDateTime(document.date)]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        {subtitle && <p className="mt-1 text-sm text-on-surface-variant">{subtitle}</p>}
       </div>
       <div className="px-4 py-3">
-        <EmailBody document={document} testId="fill-email-body" onDocument={listenToFrame} />
+        {body.kind === 'html' ? (
+          <EmailBody document={body.document} testId="fill-email-body" onDocument={listenToFrame} />
+        ) : (
+          <PdfSourcePages pdf={body.pdf} onRoot={setPdfRoot} />
+        )}
       </div>
       {selected && targets.length > 0 && (
         <InsertMenu

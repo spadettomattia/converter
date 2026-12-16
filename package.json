@@ -48,6 +48,7 @@
     "image-size": "^2.3.0",
     "imapflow": "^2.12.2",
     "lucide-react": "^1.87.0",
+    "mammoth": "1.13.1",
     "material-symbols": "^0.50.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",

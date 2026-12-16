@@ -2,6 +2,7 @@ import type { EmailDocument } from '@shared/email'
 
 import {
   appReducer,
+  driveFillKey,
   initialState,
   selectedReadyFile,
   toImportedFile,
@@ -71,7 +72,6 @@ describe('appReducer', () => {
       preferences: {
         format: 'pdf',
         includeAttachments: true,
-        includeReport: true,
         defaultTemplateId: null,
         fillEmailWidth: null
       },
@@ -80,16 +80,7 @@ describe('appReducer', () => {
       uploaded: null,
       driveStart: null,
       openTemplateId: null,
-      formFlow: false
-    })
-  })
-
-  it('opens a ready file on the fill step', () => {
-    const state = stateWith({ view: 'email', files: [ready] })
-
-    expect(appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })).toMatchObject({
-      emailStep: 'fill',
-      selectedKey: 'b'
+      driveFill: null
     })
   })
 
@@ -180,18 +171,83 @@ describe('appReducer', () => {
     ).toBe(initialState)
   })
 
-  it('remembers whether the email goes on Drive as a filled form', () => {
-    const state = stateWith({ view: 'email', files: [ready] })
+  it('fills a form from a Drive document, starting from its own folder', () => {
+    const folder = { id: 'folder-1', name: 'Segnalazioni' }
+    const opened = appReducer(stateWith({ view: 'drive' }), {
+      type: 'drive-fill-opened',
+      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder },
+      templateId: 'ods'
+    })
 
-    const filling = appReducer(state, { type: 'file-opened', key: 'b', next: 'fill' })
-    const toFolder = appReducer(filling, { type: 'email-step-set', step: 'folder' })
-    const editing = appReducer(toFolder, { type: 'email-step-set', step: 'edit' })
-    const asIs = appReducer(filling, { type: 'file-opened', key: 'b', next: 'folder' })
+    expect(opened.driveFill).toEqual({
+      fileId: 'doc-1',
+      name: 'Segnalazione.pdf',
+      folder,
+      templateId: 'ods',
+      step: 'fill'
+    })
+    expect(
+      appReducer(opened, { type: 'drive-fill-step-set', step: 'folder' }).driveFill
+    ).toMatchObject({ step: 'folder' })
+    expect(appReducer(opened, { type: 'drive-fill-closed' })).toMatchObject({
+      driveFill: null,
+      driveStart: folder
+    })
+  })
 
-    expect(filling.formFlow).toBe(true)
-    expect(toFolder.formFlow).toBe(true)
-    expect(editing.formFlow).toBe(false)
-    expect(asIs.formFlow).toBe(false)
+  it('starts a new fill of a document from scratch', () => {
+    const started = appReducer(initialState, {
+      type: 'fill-started',
+      key: driveFillKey('doc-1'),
+      templateId: 'ods',
+      values: { luogo: 'Via dei Prati' }
+    })
+
+    const reopened = appReducer(started, {
+      type: 'drive-fill-opened',
+      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
+      templateId: 'ods'
+    })
+
+    expect(reopened.fills[driveFillKey('doc-1')]).toBeUndefined()
+  })
+
+  it('shows the folder with the new form once it is on Drive', () => {
+    const filling = appReducer(
+      appReducer(initialState, {
+        type: 'drive-fill-opened',
+        file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
+        templateId: 'ods'
+      }),
+      { type: 'fill-started', key: driveFillKey('doc-1'), templateId: 'ods', values: {} }
+    )
+    const result = {
+      fileName: 'ODS 7.pdf',
+      fileId: 'form-1',
+      folderName: 'Archivio',
+      folderId: 'folder-2',
+      attachments: { uploaded: 0, failed: [] }
+    }
+
+    const done = appReducer(filling, { type: 'drive-fill-uploaded', result })
+
+    expect(done).toMatchObject({
+      view: 'drive',
+      driveFill: null,
+      driveStart: { id: 'folder-2', name: 'Archivio' },
+      uploaded: result
+    })
+    expect(done.fills[driveFillKey('doc-1')]).toBeUndefined()
+  })
+
+  it('leaves the form fill when going to another section', () => {
+    const opened = appReducer(initialState, {
+      type: 'drive-fill-opened',
+      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
+      templateId: 'ods'
+    })
+
+    expect(appReducer(opened, { type: 'view-set', view: 'email' }).driveFill).toBeNull()
   })
 
   it('opens a template in the templates view and goes back to the list', () => {
@@ -289,7 +345,6 @@ describe('appReducer', () => {
     expect(next.preferences).toEqual({
       format: 'docx',
       includeAttachments: false,
-      includeReport: true,
       defaultTemplateId: null,
       fillEmailWidth: null
     })

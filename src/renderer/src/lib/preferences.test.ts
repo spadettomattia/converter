@@ -24,7 +24,6 @@ describe('preferences', () => {
     const saved = {
       format: 'docx',
       includeAttachments: false,
-      includeReport: false,
       defaultTemplateId: '11111111-1111-4111-8111-111111111111',
       fillEmailWidth: 480
     } as const
@@ -73,7 +72,6 @@ describe('preferences', () => {
     expect(loadPreferences(storage)).toEqual({
       format: 'doc',
       includeAttachments: false,
-      includeReport: true,
       defaultTemplateId: null,
       fillEmailWidth: null
     })

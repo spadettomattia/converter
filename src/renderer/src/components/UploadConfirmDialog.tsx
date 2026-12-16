@@ -2,39 +2,17 @@ import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
 import type { ExplorerFolder } from '@renderer/hooks/use-drive-explorer'
-import { countFileAttachments, formatAttachmentCount } from '@renderer/lib/format'
-import { documentFileName } from '@renderer/lib/output-formats'
 import { joinNames } from '@renderer/lib/share-people'
 import { cn } from '@renderer/lib/utils'
-import type { Preferences, ReadyFile } from '@renderer/state/app-state'
 
 const DRIVE_NAME = 'Google Drive'
 
 type UploadConfirmDialogProps = {
-  file: ReadyFile
-  fileName?: string
-  preferences: Preferences
-  folderName: string
+  description: string
   trail: ReadonlyArray<ExplorerFolder>
   sharedWith: ReadonlyArray<string>
   onConfirm: () => void
   onClose: () => void
-}
-
-function confirmText(
-  file: ReadyFile,
-  preferences: Preferences,
-  folderName: string,
-  namedFile: string | undefined
-): string {
-  const fileName =
-    namedFile ?? documentFileName(file.document.subject || file.name, preferences.format)
-  const base = `Sei sicuro di voler inserire «${fileName}» nella cartella «${folderName}»?`
-  const attachments = countFileAttachments(file.document.attachments)
-  if (!preferences.includeAttachments || attachments === 0) {
-    return base
-  }
-  return `${base} Metto anche ${formatAttachmentCount(attachments)} nella stessa cartella.`
 }
 
 function DestinationPath({
@@ -82,10 +60,7 @@ function DestinationPath({
 }
 
 export function UploadConfirmDialog({
-  file,
-  fileName,
-  preferences,
-  folderName,
+  description,
   trail,
   sharedWith,
   onConfirm,
@@ -96,7 +71,7 @@ export function UploadConfirmDialog({
       <DialogContent
         title="Mettere il documento su Drive?"
         icon="add_to_drive"
-        description={confirmText(file, preferences, folderName, fileName)}
+        description={description}
         data-testid="upload-confirm-dialog"
         actions={
           <>

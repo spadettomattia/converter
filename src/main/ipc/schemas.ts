@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+import {
+  ACTIVITY_APPS,
+  MAX_ACTIVITY_ENTRIES,
+  type ActivityListRequest
+} from '../../shared/activity'
 import type { DocAttrs, DocMark, DocNode } from '../../shared/document'
 import { DRIVE_SHARE_ROLES } from '../../shared/ipc'
 import type {
@@ -262,4 +267,9 @@ export const driveSharingChangeSchema: z.ZodType<DriveSharingChange> = z.discrim
 export const openAttachmentRequestSchema: z.ZodType<OpenAttachmentRequest> = z.object({
   emailId: z.uuid(),
   attachmentId: attachmentIdSchema
+})
+
+export const activityListRequestSchema: z.ZodType<ActivityListRequest> = z.object({
+  app: z.enum(ACTIVITY_APPS).optional(),
+  limit: z.int().min(1).max(MAX_ACTIVITY_ENTRIES).optional()
 })

@@ -1,3 +1,4 @@
+import type { ActivityListRequest, ActivityListResult } from './activity'
 import type {
   DriveAttachmentsRequest,
   DriveAttachmentsResult,
@@ -107,5 +108,7 @@ export interface RendererApi {
   duplicateTemplate(request: TemplateIdRequest): Promise<TemplateSaveResult>
   fillTemplate(request: TemplateFillRequest): Promise<TemplatePreviewResult>
   proposeTemplateNumber(request: TemplateIdRequest): Promise<TemplateNumberResult>
+  listActivity(request?: ActivityListRequest): Promise<ActivityListResult>
+  clearActivity(): Promise<void>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

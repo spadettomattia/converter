@@ -93,6 +93,7 @@ function setup(subject?: string): {
   readonly writeNewFile: ReturnType<typeof vi.fn>
   readonly exportBytes: ReturnType<typeof vi.fn>
   readonly logError: ReturnType<typeof vi.fn>
+  readonly recordActivity: ReturnType<typeof vi.fn>
 } {
   const store = createEmailStore()
   const emailId = store.add(parsedEmail(subject))
@@ -104,6 +105,7 @@ function setup(subject?: string): {
   const writeNewFile = vi.fn(async () => undefined)
   const exportBytes = vi.fn(async () => new Uint8Array([9, 9]))
   const logError = vi.fn()
+  const recordActivity = vi.fn(async () => undefined)
   const deps: ExportHandlerDeps = {
     store,
     showSaveDialog,
@@ -111,9 +113,19 @@ function setup(subject?: string): {
     writeNewFile,
     exportBytes,
     documentsDir: DOCUMENTS,
-    logError
+    logError,
+    recordActivity
   }
-  return { emailId, deps, showSaveDialog, writeFile, writeNewFile, exportBytes, logError }
+  return {
+    emailId,
+    deps,
+    showSaveDialog,
+    writeFile,
+    writeNewFile,
+    exportBytes,
+    logError,
+    recordActivity
+  }
 }
 
 function payload(emailId: string, overrides: Partial<ExportRequest> = {}): unknown {
@@ -125,6 +137,31 @@ function payload(emailId: string, overrides: Partial<ExportRequest> = {}): unkno
     ...overrides
   }
 }
+
+describe('export activity recording', () => {
+  it('records the saved document with the folder it went to', async () => {
+    const { deps, emailId, recordActivity } = setup()
+
+    await handleExportRequest(payload(emailId), deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'document-exported',
+      title: 'scelto.pdf',
+      place: 'out'
+    })
+  })
+
+  it('records nothing when the export is cancelled or fails', async () => {
+    const { deps, emailId, showSaveDialog, writeFile, recordActivity } = setup()
+    showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' })
+    writeFile.mockRejectedValueOnce(new Error('disk full'))
+
+    await handleExportRequest(payload(emailId), deps)
+    await handleExportRequest(payload(emailId), deps)
+
+    expect(recordActivity).not.toHaveBeenCalled()
+  })
+})
 
 describe('handleExportRequest', () => {
   it('rejects a payload that fails the schema', async () => {
@@ -338,6 +375,7 @@ describe('registerDocumentHandlers', () => {
     const store = createEmailStore()
     registerDocumentHandlers({
       store,
+      recordActivity: vi.fn(async () => undefined),
       rendererDevUrl: 'http://localhost:5173',
       rendererFilePath: RENDERER_FILE
     })
@@ -354,6 +392,7 @@ describe('registerDocumentHandlers', () => {
     const emailId = store.add(parsedEmail())
     registerDocumentHandlers({
       store,
+      recordActivity: vi.fn(async () => undefined),
       rendererDevUrl: 'http://localhost:5173',
       rendererFilePath: RENDERER_FILE
     })
@@ -370,6 +409,7 @@ describe('registerDocumentHandlers', () => {
     const emailId = store.add(parsedEmail())
     registerDocumentHandlers({
       store,
+      recordActivity: vi.fn(async () => undefined),
       rendererDevUrl: 'http://localhost:5173',
       rendererFilePath: RENDERER_FILE
     })

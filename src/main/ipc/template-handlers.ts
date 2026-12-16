@@ -11,6 +11,7 @@ import type {
   TemplateRemoveResult,
   TemplateSaveResult
 } from '../../shared/template'
+import type { RecordActivity } from '../services/activity/activity-recorder'
 import type { TemplateStore } from '../services/templates/template-store'
 import {
   templateFileRequestSchema,
@@ -29,12 +30,27 @@ export type TemplateHandlersConfig = TrustedSenderConfig & {
   readonly fill: (request: TemplateFillRequest) => Promise<TemplatePreviewResult>
   readonly number: (id: string) => Promise<TemplateNumberResult>
   readonly logError: (error: unknown) => void
+  readonly recordActivity: RecordActivity
 }
 
 const LIST_FAILED: TemplateListResult = { ok: false, reason: 'failed' }
 const INVALID = { ok: false, reason: 'invalid' } as const
 const NOT_NUMBERED: TemplateNumberResult = { ok: false, reason: 'failed' }
 const IMPORT_FAILED: TemplateImportResult = { ok: false, reason: 'failed' }
+
+async function recordImported(
+  config: TemplateHandlersConfig,
+  result: TemplateImportResult
+): Promise<TemplateImportResult> {
+  if (result.ok) {
+    await config.recordActivity({
+      kind: 'template-imported',
+      title: result.template.name,
+      target: { templateId: result.template.id }
+    })
+  }
+  return result
+}
 
 export async function handleTemplateList(store: TemplateStore): Promise<TemplateListResult> {
   const templates = await store.list()
@@ -47,7 +63,9 @@ export async function handleTemplateImport(
 ): Promise<TemplateImportResult> {
   try {
     const path = await config.pickPdf(event)
-    return path === null ? { ok: false, reason: 'cancelled' } : await config.importFromPath(path)
+    return path === null
+      ? { ok: false, reason: 'cancelled' }
+      : await recordImported(config, await config.importFromPath(path))
   } catch (error) {
     config.logError(error)
     return IMPORT_FAILED
@@ -63,7 +81,10 @@ export async function handleTemplateImportFile(
     return { ok: false, reason: 'unreadable' }
   }
   try {
-    return await config.importFromData(request.data.name, request.data.data)
+    return await recordImported(
+      config,
+      await config.importFromData(request.data.name, request.data.data)
+    )
   } catch (error) {
     config.logError(error)
     return IMPORT_FAILED
@@ -110,20 +131,47 @@ export function handleTemplateNumber(
   return request.success ? config.number(request.data.id) : Promise.resolve(NOT_NUMBERED)
 }
 
-export function handleTemplateDuplicate(
-  store: TemplateStore,
+export async function handleTemplateDuplicate(
+  config: TemplateHandlersConfig,
   payload: unknown
 ): Promise<TemplateSaveResult> {
   const request = templateIdRequestSchema.safeParse(payload)
-  return request.success ? store.duplicate(request.data.id) : Promise.resolve(INVALID)
+  if (!request.success) {
+    return INVALID
+  }
+  const result = await config.store.duplicate(request.data.id)
+  if (result.ok) {
+    await config.recordActivity({
+      kind: 'template-duplicated',
+      title: result.template.name,
+      target: { templateId: result.template.id }
+    })
+  }
+  return result
 }
 
-export function handleTemplateRemove(
-  store: TemplateStore,
+async function templateName(config: TemplateHandlersConfig, id: string): Promise<string> {
+  const templates = await config.store.list().catch((error: unknown) => {
+    config.logError(error)
+    return null
+  })
+  return templates?.find((template) => template.id === id)?.name ?? ''
+}
+
+export async function handleTemplateRemove(
+  config: TemplateHandlersConfig,
   payload: unknown
 ): Promise<TemplateRemoveResult> {
   const request = templateIdRequestSchema.safeParse(payload)
-  return request.success ? store.remove(request.data.id) : Promise.resolve(INVALID)
+  if (!request.success) {
+    return INVALID
+  }
+  const name = await templateName(config, request.data.id)
+  const result = await config.store.remove(request.data.id)
+  if (result.ok) {
+    await config.recordActivity({ kind: 'template-removed', title: name })
+  }
+  return result
 }
 
 export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
@@ -146,7 +194,7 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
     isTrusted(event) ? handleTemplateSave(store, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesRemove, (event, payload: unknown) =>
-    isTrusted(event) ? handleTemplateRemove(store, payload) : INVALID
+    isTrusted(event) ? handleTemplateRemove(config, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesNumber, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplateNumber(config, payload) : NOT_NUMBERED
@@ -155,7 +203,7 @@ export function registerTemplateHandlers(config: TemplateHandlersConfig): void {
     isTrusted(event) ? handleTemplateFill(config, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesDuplicate, (event, payload: unknown) =>
-    isTrusted(event) ? handleTemplateDuplicate(store, payload) : INVALID
+    isTrusted(event) ? handleTemplateDuplicate(config, payload) : INVALID
   )
   ipcMain.handle(IPC_CHANNELS.templatesPreview, (event, payload: unknown) =>
     isTrusted(event) ? handleTemplatePreview(config, payload) : INVALID

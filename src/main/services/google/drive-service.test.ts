@@ -1274,10 +1274,13 @@ describe('trash', () => {
   it('moves a listed item to the Drive trash', async () => {
     const { service, files } = await listedHarness()
 
-    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+    files.update.mockResolvedValueOnce({ data: { name: 'Verbale.pdf' } })
+
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true, name: 'Verbale.pdf' })
     expect(files.update).toHaveBeenCalledWith({
       fileId: LISTED_FILE,
       requestBody: { trashed: true },
+      fields: 'name',
       supportsAllDrives: true
     })
   })
@@ -1317,7 +1320,7 @@ describe('trash', () => {
       recipients: []
     }
 
-    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true, name: null })
     expect(files.update).toHaveBeenCalledTimes(1)
   })
 
@@ -1343,7 +1346,7 @@ describe('trash', () => {
 
     expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: false, reason })
     expect(logError).toHaveBeenCalledWith(error)
-    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true })
+    expect(await service.trash({ fileId: LISTED_FILE })).toEqual({ ok: true, name: null })
   })
 
   it('drops a revoked token and asks to reconnect', async () => {
@@ -1853,7 +1856,10 @@ describe('account switch during re-authorization', () => {
     await target.service.pickFolder()
 
     expect(target.recentStore.clear).not.toHaveBeenCalled()
-    await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({ ok: true })
+    await expect(target.service.trash({ fileId: 'Top_mine_12345' })).resolves.toEqual({
+      ok: true,
+      name: null
+    })
   })
 
   it('keeps trusting the folder picked while the account changes', async () => {

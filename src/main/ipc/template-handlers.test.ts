@@ -70,6 +70,7 @@ function setup(pickedPath: string | null = 'C:\\ODS.pdf'): TemplateHandlersConfi
       invalidFieldIds: []
     })),
     logError: vi.fn(),
+    recordActivity: vi.fn(async () => undefined),
     rendererDevUrl: 'http://localhost:5173',
     rendererFilePath: RENDERER_FILE
   }
@@ -84,6 +85,92 @@ function invoke(channel: string, url: string, payload?: unknown): unknown {
   }
   return handler(event(url), payload)
 }
+
+describe('template activity recording', () => {
+  beforeEach(() => electronMock.handlers.clear())
+
+  const RECORDED = { title: 'Ordine di Servizio', target: { templateId: TEMPLATE_ID } }
+
+  it('records a template imported from the file picker', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesImport, TRUSTED_URL)
+
+    expect(config.recordActivity).toHaveBeenCalledWith({ kind: 'template-imported', ...RECORDED })
+  })
+
+  it('records a template imported from a dropped file', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: PDF })
+
+    expect(config.recordActivity).toHaveBeenCalledWith({ kind: 'template-imported', ...RECORDED })
+  })
+
+  it('records a duplicated template with the copy as target', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: TEMPLATE_ID })
+
+    expect(config.recordActivity).toHaveBeenCalledWith({
+      kind: 'template-duplicated',
+      ...RECORDED
+    })
+  })
+
+  it('records a removed template by the name it had, without a target', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, { id: TEMPLATE_ID })
+
+    expect(config.recordActivity).toHaveBeenCalledWith({ kind: 'template-removed', title: 'ODS' })
+  })
+
+  it('records a removed template without a name when the list cannot be read', async () => {
+    const config = setup()
+    vi.mocked(config.store.list).mockResolvedValueOnce(null)
+
+    await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, { id: TEMPLATE_ID })
+
+    expect(config.recordActivity).toHaveBeenCalledWith({ kind: 'template-removed', title: '' })
+  })
+
+  it('still removes a template when its name cannot be read', async () => {
+    const config = setup()
+    const failure = new Error('disk')
+    vi.mocked(config.store.list).mockRejectedValueOnce(failure)
+
+    expect(await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, { id: TEMPLATE_ID })).toEqual({
+      ok: true
+    })
+    expect(config.logError).toHaveBeenCalledWith(failure)
+    expect(config.recordActivity).toHaveBeenCalledWith({ kind: 'template-removed', title: '' })
+  })
+
+  it('records nothing when the action fails or is cancelled', async () => {
+    const config = setup(null)
+    vi.mocked(config.importFromData).mockResolvedValueOnce({ ok: false, reason: 'not-pdf' })
+    vi.mocked(config.store.duplicate).mockResolvedValueOnce({ ok: false, reason: 'missing' })
+    vi.mocked(config.store.remove).mockResolvedValueOnce({ ok: false, reason: 'missing' })
+
+    await invoke(IPC_CHANNELS.templatesImport, TRUSTED_URL)
+    await invoke(IPC_CHANNELS.templatesImportFile, TRUSTED_URL, { name: 'ODS.pdf', data: PDF })
+    await invoke(IPC_CHANNELS.templatesDuplicate, TRUSTED_URL, { id: TEMPLATE_ID })
+    await invoke(IPC_CHANNELS.templatesRemove, TRUSTED_URL, { id: TEMPLATE_ID })
+
+    expect(config.recordActivity).not.toHaveBeenCalled()
+  })
+
+  it('does not record test fills and previews', async () => {
+    const config = setup()
+
+    await invoke(IPC_CHANNELS.templatesFill, TRUSTED_URL, { id: TEMPLATE_ID, values: {} })
+    await invoke(IPC_CHANNELS.templatesPreview, TRUSTED_URL, { template: TEMPLATE })
+
+    expect(config.fill).toHaveBeenCalled()
+    expect(config.recordActivity).not.toHaveBeenCalled()
+  })
+})
 
 describe('registerTemplateHandlers', () => {
   beforeEach(() => electronMock.handlers.clear())

@@ -12,3 +12,4 @@ coverage
 test-results
 playwright-report
 *.tsbuildinfo
+src/renderer/src/assets/fonts/material-symbols-rounded.woff2

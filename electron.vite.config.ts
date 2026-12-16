@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -29,6 +30,13 @@ const devContentSecurityPolicy: Plugin = {
   }
 }
 
+const materialSymbolsSubset: Plugin = {
+  name: 'material-symbols-subset',
+  buildStart() {
+    execFileSync(process.execPath, [resolve('scripts/subset-icons.mjs')], { stdio: 'inherit' })
+  }
+}
+
 export default defineConfig({
   main: {
     resolve: { alias: sharedAlias }
@@ -43,6 +51,6 @@ export default defineConfig({
         ...sharedAlias
       }
     },
-    plugins: [react(), tailwindcss(), devContentSecurityPolicy]
+    plugins: [materialSymbolsSubset, react(), tailwindcss(), devContentSecurityPolicy]
   }
 })

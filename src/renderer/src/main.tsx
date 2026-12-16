@@ -1,7 +1,4 @@
-import '@fontsource/google-sans/latin-400.css'
-import '@fontsource/google-sans/latin-500.css'
-import '@fontsource/google-sans/latin-600.css'
-import 'material-symbols/rounded.css'
+import './assets/fonts.css'
 import './assets/main.css'
 
 import { StrictMode } from 'react'

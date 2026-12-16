@@ -11,3 +11,4 @@ coverage
 .eslintcache
 test-results
 playwright-report
+*.tsbuildinfo

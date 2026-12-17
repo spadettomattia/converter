@@ -432,9 +432,7 @@ describe('ChooseScreen page', () => {
     renderChoose()
     await screen.findByTestId('email-row-fresh')
 
-    expect(
-      screen.getByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: "Scegli l'email" })).toBeInTheDocument()
     expect(screen.queryByTestId('step-choose')).not.toBeInTheDocument()
     expect(screen.queryByTestId('open-drive-documents')).not.toBeInTheDocument()
   })

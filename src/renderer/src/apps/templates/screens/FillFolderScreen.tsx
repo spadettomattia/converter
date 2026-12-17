@@ -100,11 +100,7 @@ function FillFolderStep({ target, fill, dispatch }: FillFolderStepProps): React.
 
   return (
     <>
-      <TopAppBar
-        title="Dove metto il modulo?"
-        description="Si apre la cartella del documento: premi il pulsante blu, oppure scegline un'altra."
-        backDisabled={upload.uploading}
-      />
+      <TopAppBar title="Cartella del modulo" backDisabled={upload.uploading} />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-3 pb-3">
         {error && (
           <Banner className="mt-3" data-testid="upload-error">

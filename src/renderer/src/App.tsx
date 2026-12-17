@@ -25,22 +25,26 @@ function App(): React.JSX.Element {
     savePreferences(preferences)
   }, [preferences])
 
+  useEffect(() => {
+    void window.api.setTheme(preferences.theme).catch(() => undefined)
+  }, [preferences.theme])
+
   return (
     <TooltipProvider>
       <NavigationProvider state={state} dispatch={dispatch}>
-        <div className="flex h-full flex-col">
-          <TitleBar />
-          <div className="flex min-h-0 flex-1">
-            <NavigationRail
-              active={state.shell.active}
-              onOpenApp={(app) => dispatch(openApp(app))}
-            />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {readyVersion !== null && !updateDismissed && (
-                <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
-              )}
-              <AppHost state={state} dispatch={dispatch} />
-            </div>
+        <div className="flex h-full">
+          <NavigationRail
+            active={state.shell.active}
+            theme={preferences.theme}
+            onOpenApp={(app) => dispatch(openApp(app))}
+            onThemeChange={(theme) => dispatch({ type: 'preferences-set', preferences: { theme } })}
+          />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <TitleBar />
+            {readyVersion !== null && !updateDismissed && (
+              <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
+            )}
+            <AppHost state={state} dispatch={dispatch} />
           </div>
         </div>
       </NavigationProvider>

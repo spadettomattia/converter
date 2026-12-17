@@ -19,7 +19,7 @@ import { DataListColumns, DataListGroupTitle } from '@renderer/components/ui/dat
 import { useEmailRowActions } from '@renderer/apps/email/hooks/use-email-row-actions'
 import { useEmlFolder } from '@renderer/apps/email/hooks/use-eml-folder'
 import { useEmlImport } from '@renderer/apps/email/hooks/use-eml-import'
-import { useMailboxSource, type MailboxSource } from '@renderer/apps/email/hooks/use-mailbox-source'
+import { useMailboxSource } from '@renderer/apps/email/hooks/use-mailbox-source'
 import { FAILURE_MESSAGES } from '@renderer/lib/failure-messages'
 import {
   fileAttachmentNames,
@@ -28,7 +28,6 @@ import {
   formatSenderName,
   isRecent
 } from '@renderer/lib/format'
-import { mailboxFolderLabel } from '@renderer/lib/mailbox-messages'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
 import {
   isReady,
@@ -52,25 +51,6 @@ function matchesQuery(entry: EmlFolderEntry, query: string): boolean {
   }
   return [entry.subject, entry.from?.name ?? '', entry.from?.address ?? '', entry.fileName].some(
     (field) => field.toLowerCase().includes(needle)
-  )
-}
-
-function Subtitle({ source }: { source: MailboxSource }): React.JSX.Element {
-  const { account } = source
-  const folderPath = account?.folderPath ?? INBOX_PATH
-  const folderName = source.mailbox.listing?.folderName ?? folderPath
-  return (
-    <span data-testid="choose-subtitle">
-      {source.active && account ? (
-        <>
-          Queste sono le email della casella <b>{account.address}</b>, cartella{' '}
-          {mailboxFolderLabel({ path: folderPath, name: folderName })}.
-        </>
-      ) : (
-        'Queste sono le email scaricate sul computer.'
-      )}{' '}
-      Premi <b>Metti su Drive</b> su quella che ti serve.
-    </span>
   )
 }
 
@@ -220,10 +200,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
 
   return (
     <>
-      <TopAppBar
-        title="Quale email vuoi mettere su Drive?"
-        description={<Subtitle source={source} />}
-      />
+      <TopAppBar title="Scegli l'email" />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4">
         {mailbox.status?.connected === false && (
           <MailboxConnectCta testId="mailbox-connect-cta" onConnect={source.select} />

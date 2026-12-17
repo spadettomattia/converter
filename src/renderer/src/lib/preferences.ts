@@ -1,19 +1,22 @@
 import { z } from 'zod'
 
 import { OUTPUT_FORMATS, type OutputFormat } from '@shared/output-format'
+import { THEME_MODES, type ThemeMode } from '@shared/theme'
 
 export type Preferences = {
   readonly format: OutputFormat
   readonly includeAttachments: boolean
   readonly defaultTemplateId: string | null
   readonly fillEmailWidth: number | null
+  readonly theme: ThemeMode
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   format: 'pdf',
   includeAttachments: true,
   defaultTemplateId: null,
-  fillEmailWidth: null
+  fillEmailWidth: null,
+  theme: 'system'
 }
 
 const STORAGE_KEY = 'converti.preferences'
@@ -30,7 +33,8 @@ const storedSchema = z.object({
     .min(MIN_STORED_WIDTH)
     .max(MAX_STORED_WIDTH)
     .nullable()
-    .catch(DEFAULT_PREFERENCES.fillEmailWidth)
+    .catch(DEFAULT_PREFERENCES.fillEmailWidth),
+  theme: z.enum(THEME_MODES).catch(DEFAULT_PREFERENCES.theme)
 })
 
 function defaultStorage(): Storage | undefined {

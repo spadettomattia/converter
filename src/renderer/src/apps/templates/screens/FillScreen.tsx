@@ -47,7 +47,6 @@ import {
 } from '@renderer/state/app-state'
 
 const TITLE = 'Compila il modulo'
-const DESCRIPTION = 'Clicca un riquadro sul modulo, oppure vai avanti un campo alla volta.'
 const NEXT_BUTTON_ID = 'fill-next-button'
 
 type FillScreenProps = {
@@ -327,7 +326,6 @@ function DriveFillView({
     <>
       <TopAppBar
         title={TITLE}
-        description={DESCRIPTION}
         actions={
           ready &&
           source && (

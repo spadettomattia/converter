@@ -24,6 +24,7 @@ import {
   removeLegacyDriveFolderFile
 } from './composition-root'
 import { registerActivityHandlers } from './ipc/activity-handlers'
+import { registerThemeHandlers } from './ipc/theme-handlers'
 import { registerAttachmentHandlers } from './ipc/attachment-handlers'
 import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerDriveDocumentHandlers } from './ipc/drive-document-handlers'
@@ -135,6 +136,7 @@ app.whenReady().then(() => {
   const activityLog = createAppActivityLog(uploadHistory)
   const recordActivity = createAppActivityRecorder(activityLog)
   registerActivityHandlers({ store: activityLog, rendererDevUrl, rendererFilePath })
+  registerThemeHandlers({ theme: nativeTheme, rendererDevUrl, rendererFilePath })
   registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
   registerEmlFolderHandlers({
     service: createAppEmlFolderService(),

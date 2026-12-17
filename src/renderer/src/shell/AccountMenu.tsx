@@ -3,11 +3,63 @@ import { useMailbox } from '@renderer/apps/email/hooks/use-mailbox'
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { Popover, PopoverContent, PopoverTrigger } from '@renderer/components/ui/popover'
+import { cn } from '@renderer/lib/utils'
 import type { AppId } from '@renderer/shell/history'
+import type { ThemeMode } from '@shared/theme'
 import { RailItem } from '@renderer/shell/RailItem'
 
 type AccountMenuProps = {
+  theme: ThemeMode
   onOpenApp: (app: AppId) => void
+  onThemeChange: (theme: ThemeMode) => void
+}
+
+const THEME_OPTIONS: ReadonlyArray<{ mode: ThemeMode; icon: string; label: string }> = [
+  { mode: 'system', icon: 'computer', label: 'Sistema' },
+  { mode: 'light', icon: 'light_mode', label: 'Chiaro' },
+  { mode: 'dark', icon: 'dark_mode', label: 'Scuro' }
+]
+
+function ThemeChoice({
+  theme,
+  onThemeChange
+}: Pick<AccountMenuProps, 'theme' | 'onThemeChange'>): React.JSX.Element {
+  return (
+    <section aria-labelledby="account-theme-title" className="flex flex-col gap-2 pt-3">
+      <h2 id="account-theme-title" className="text-base font-semibold">
+        Tema
+      </h2>
+      <div
+        role="radiogroup"
+        aria-labelledby="account-theme-title"
+        data-testid="account-theme"
+        className="flex overflow-hidden rounded-full border border-outline"
+      >
+        {THEME_OPTIONS.map(({ mode, icon, label }) => {
+          const selected = mode === theme
+          return (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              data-testid={`theme-${mode}`}
+              onClick={() => onThemeChange(mode)}
+              className={cn(
+                'flex h-12 flex-1 items-center justify-center gap-1.5 border-outline text-sm font-medium transition-colors not-first:border-l focus-visible:outline-none',
+                selected
+                  ? 'bg-secondary-container text-on-secondary-container'
+                  : 'text-on-surface hover:bg-on-surface/8 focus-visible:bg-on-surface/12'
+              )}
+            >
+              <Icon name={selected ? 'check' : icon} size={18} />
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
 }
 
 type AccountRowProps = {
@@ -62,7 +114,7 @@ function driveStatus(drive: ReturnType<typeof useDriveConnection>): string {
   return drive.status.connected ? 'Collegato' : 'Non collegato'
 }
 
-function AccountDetails({ onOpenApp }: AccountMenuProps): React.JSX.Element {
+function AccountDetails({ theme, onOpenApp, onThemeChange }: AccountMenuProps): React.JSX.Element {
   const mailbox = useMailbox(false)
   const drive = useDriveConnection()
   return (
@@ -84,18 +136,19 @@ function AccountDetails({ onOpenApp }: AccountMenuProps): React.JSX.Element {
         action="Apri Drive"
         onAction={() => onOpenApp('drive')}
       />
+      <ThemeChoice theme={theme} onThemeChange={onThemeChange} />
     </div>
   )
 }
 
-export function AccountMenu({ onOpenApp }: AccountMenuProps): React.JSX.Element {
+export function AccountMenu(props: AccountMenuProps): React.JSX.Element {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <RailItem icon="account_circle" label="Account" data-testid="open-account" />
       </PopoverTrigger>
       <PopoverContent side="right" align="end" sideOffset={8} className="w-80">
-        <AccountDetails onOpenApp={onOpenApp} />
+        <AccountDetails {...props} />
       </PopoverContent>
     </Popover>
   )

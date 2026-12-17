@@ -196,8 +196,6 @@ describe('ChooseScreen mailbox source', () => {
     expect(within(unread).getByTestId('email-attachments')).toHaveTextContent('segnalazione.pdf')
     expect(within(unread).getByTestId('badge-new')).toBeInTheDocument()
     expect(within(screen.getByTestId('mailbox-row-m2')).queryByTestId('badge-new')).toBeNull()
-    expect(screen.getByTestId('choose-subtitle')).toHaveTextContent(MOCK_MAIL_ACCOUNT.address)
-    expect(screen.getByTestId('choose-subtitle')).toHaveTextContent('Posta in arrivo')
   })
 
   it('filters the mailbox by subject or sender', async () => {

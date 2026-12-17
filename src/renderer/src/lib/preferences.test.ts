@@ -25,7 +25,8 @@ describe('preferences', () => {
       format: 'docx',
       includeAttachments: false,
       defaultTemplateId: '11111111-1111-4111-8111-111111111111',
-      fillEmailWidth: 480
+      fillEmailWidth: 480,
+      theme: 'dark'
     } as const
 
     savePreferences(saved, storage)
@@ -48,6 +49,12 @@ describe('preferences', () => {
     expect(
       loadPreferences(memoryStorage({ 'converti.preferences': stored })).fillEmailWidth
     ).toBeNull()
+  })
+
+  it('falls back to the system theme when the stored theme is unknown', () => {
+    const stored = JSON.stringify({ ...DEFAULT_PREFERENCES, theme: 'purple' })
+
+    expect(loadPreferences(memoryStorage({ 'converti.preferences': stored })).theme).toBe('system')
   })
 
   it('drops a default template id that is not a template id', () => {
@@ -73,7 +80,8 @@ describe('preferences', () => {
       format: 'doc',
       includeAttachments: false,
       defaultTemplateId: null,
-      fillEmailWidth: null
+      fillEmailWidth: null,
+      theme: 'system'
     })
   })
 

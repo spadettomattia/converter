@@ -153,7 +153,6 @@ function TemplateEditor({
     <>
       <TopAppBar
         title={state.template.name.trim() || 'Modello senza nome'}
-        description="Trascina sul modulo per aggiungere un campo: le modifiche si salvano da sole."
         onBeforeBack={autosave.flush}
       />
       <main className="flex min-h-0 flex-1 flex-col gap-3 px-7 pt-4 pb-4">
@@ -274,7 +273,7 @@ export function TemplateEditorScreen({
 
   return (
     <>
-      <TopAppBar title="Modello" description="Sto aprendo il modello…" />
+      <TopAppBar title="Modello" />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
         {loaded.status === 'failed' && (
           <Banner data-testid="template-editor-error">

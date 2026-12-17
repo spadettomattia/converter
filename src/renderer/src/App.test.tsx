@@ -1,4 +1,3 @@
-import { SUITE_NAME } from '@renderer/shell/brand'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import App from './App'
@@ -48,23 +47,20 @@ describe('App', () => {
     installMockApi()
     render(<App />)
 
-    expect(screen.getByRole('heading', { level: 1, name: SUITE_NAME })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Cosa vuoi fare?' })).toBeInTheDocument()
     expect(screen.getByTestId('nav-home')).toHaveAttribute('aria-current', 'page')
 
     fireEvent.click(screen.getByTestId('home-drive-go'))
     expect(
-      await screen.findByRole('heading', { name: 'I tuoi documenti su Drive' })
+      await screen.findByRole('heading', { level: 2, name: 'Google Drive' })
     ).toBeInTheDocument()
     expect(within(screen.getByTestId('nav-drive')).getByTestId('nav-indicator')).toBeVisible()
 
     fireEvent.click(screen.getByTestId('nav-email'))
-    expect(
-      await screen.findByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "Scegli l'email" })).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('nav-templates'))
-    expect(await screen.findByRole('heading', { name: 'I tuoi modelli' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Modelli' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByTestId('nav-home'))
     expect(screen.getByRole('heading', { name: 'Cosa vuoi fare?' })).toBeInTheDocument()
@@ -87,9 +83,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByTestId('edit-next'))
 
-    expect(
-      await screen.findByRole('heading', { name: 'Dove lo metto su Drive?' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Scegli la cartella' })).toBeInTheDocument()
   })
 
   it('keeps the conversion in progress when switching app and back', async () => {
@@ -97,7 +91,7 @@ describe('App', () => {
 
     fireEvent.click(screen.getByTestId('nav-drive'))
     expect(
-      await screen.findByRole('heading', { name: 'I tuoi documenti su Drive' })
+      await screen.findByRole('heading', { level: 2, name: 'Google Drive' })
     ).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('nav-email'))
 
@@ -108,12 +102,10 @@ describe('App', () => {
     await openEditStep()
 
     const back = screen.getByTestId('steps-list')
-    expect(back).toHaveTextContent('Email')
+    expect(back).toHaveTextContent('Torna indietro')
     expect(back).toHaveAccessibleName("Torna all'elenco delle email")
     fireEvent.click(back)
-    expect(
-      await screen.findByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "Scegli l'email" })).toBeInTheDocument()
     expect(screen.queryByTestId('steps-list')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Avanti: Modifica' }))
@@ -125,17 +117,13 @@ describe('App', () => {
     await openEditStep()
 
     fireEvent.keyDown(window, { key: 'ArrowLeft', altKey: true })
-    expect(
-      await screen.findByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "Scegli l'email" })).toBeInTheDocument()
 
     fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true })
     expect(await screen.findByRole('heading', { name: 'Modifica il testo' })).toBeInTheDocument()
 
     fireEvent.mouseUp(window, { button: MOUSE_BACK_BUTTON })
-    expect(
-      await screen.findByRole('heading', { name: 'Quale email vuoi mettere su Drive?' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: "Scegli l'email" })).toBeInTheDocument()
 
     fireEvent.mouseUp(window, { button: MOUSE_FORWARD_BUTTON })
     expect(await screen.findByRole('heading', { name: 'Modifica il testo' })).toBeInTheDocument()
@@ -174,8 +162,21 @@ describe('App', () => {
       within(screen.getByTestId('account-drive')).getByRole('button', { name: 'Apri Drive' })
     )
     expect(
-      await screen.findByRole('heading', { name: 'I tuoi documenti su Drive' })
+      await screen.findByRole('heading', { level: 2, name: 'Google Drive' })
     ).toBeInTheDocument()
+  })
+
+  it('changes the theme from the account menu and keeps it', async () => {
+    const api = installMockApi()
+    render(<App />)
+
+    fireEvent.click(screen.getByTestId('open-account'))
+    fireEvent.click(await screen.findByTestId('theme-dark'))
+
+    expect(screen.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('theme-system')).toHaveAttribute('aria-checked', 'false')
+    await waitFor(() => expect(api.setTheme).toHaveBeenLastCalledWith('dark'))
+    expect(JSON.parse(localStorage.getItem('converti.preferences') ?? '{}').theme).toBe('dark')
   })
 
   it('shows no update banner when no update is ready', async () => {
@@ -194,7 +195,7 @@ describe('App', () => {
     const banner = await screen.findByTestId('update-banner')
     expect(banner).toHaveTextContent('1.4.0')
     expect(
-      screen.getByRole('heading', { level: 1, name: SUITE_NAME }).compareDocumentPosition(banner) &
+      screen.getByTestId('title-bar').compareDocumentPosition(banner) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
 

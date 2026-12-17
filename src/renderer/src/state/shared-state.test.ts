@@ -25,7 +25,8 @@ describe('sharedReducer', () => {
         format: 'pdf',
         includeAttachments: true,
         defaultTemplateId: null,
-        fillEmailWidth: null
+        fillEmailWidth: null,
+        theme: 'system'
       },
       fills: {}
     })
@@ -119,7 +120,8 @@ describe('sharedReducer', () => {
       format: 'docx',
       includeAttachments: false,
       defaultTemplateId: null,
-      fillEmailWidth: null
+      fillEmailWidth: null,
+      theme: 'system'
     })
   })
 

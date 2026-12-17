@@ -52,11 +52,7 @@ export function EditScreen({ state, dispatch }: EditScreenProps): React.JSX.Elem
 
   return (
     <>
-      <TopAppBar
-        title="Modifica il testo"
-        description="Togli o correggi quello che serve: le modifiche si salvano da sole."
-        actions={file && <NextButton dispatch={dispatch} />}
-      />
+      <TopAppBar title="Modifica il testo" actions={file && <NextButton dispatch={dispatch} />} />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
         {file && (
           <FileEditor

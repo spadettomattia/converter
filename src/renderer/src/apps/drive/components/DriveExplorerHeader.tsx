@@ -20,28 +20,6 @@ function openInDrive(folderId: string): void {
   void window.api.openDriveFile({ fileId: folderId, folder: true }).catch(() => undefined)
 }
 
-function BackButton({ control }: { control: DriveExplorerControl }): React.JSX.Element | null {
-  const { trail, goTo } = control
-  if (trail.length === 0) {
-    return null
-  }
-  const parent = trail.length > 1 ? trail[trail.length - 2] : null
-  const label = parent ? `Torna a «${parent.name}»` : `Torna a ${DRIVE_NAME}`
-  return (
-    <Button
-      variant="tonal"
-      size="icon"
-      aria-label={label}
-      title={label}
-      data-testid="explorer-back"
-      className="size-11"
-      onClick={() => goTo(trail.length - 1)}
-    >
-      <Icon name="arrow_back" size={24} />
-    </Button>
-  )
-}
-
 function Path({ control }: { control: DriveExplorerControl }): React.JSX.Element | null {
   const { trail, goTo } = control
   if (trail.length === 0) {
@@ -124,7 +102,6 @@ export function DriveExplorerHeader({
   return (
     <div className="px-4 pt-3 pb-2.5">
       <div data-testid="explorer-header" className="flex min-h-12 items-center gap-3">
-        <BackButton control={control} />
         <div className="min-w-0 flex-1">
           <Path control={control} />
           <h3 className="flex min-w-0 items-center gap-2 text-xl leading-7 font-semibold">

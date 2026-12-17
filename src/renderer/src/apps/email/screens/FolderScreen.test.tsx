@@ -58,7 +58,7 @@ describe('FolderScreen page', () => {
     setup()
     renderFolder()
 
-    expect(screen.getByRole('heading', { name: 'Dove lo metto su Drive?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Scegli la cartella' })).toBeInTheDocument()
     const card = screen.getByTestId('document-card')
     expect(card).toHaveTextContent('Report mensile.pdf')
     expect(card).toHaveTextContent('Lo salvo come PDF')
@@ -212,7 +212,8 @@ describe('FolderScreen destination', () => {
           format: 'pdf',
           includeAttachments: false,
           defaultTemplateId: null,
-          fillEmailWidth: null
+          fillEmailWidth: null,
+          theme: 'system'
         }
       }
     })

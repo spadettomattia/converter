@@ -191,10 +191,7 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
 
   return (
     <>
-      <TopAppBar
-        title="I tuoi modelli"
-        description="Quando metti un'email su Drive puoi usarli per compilare un modulo. Restano su questo computer."
-      />
+      <TopAppBar title="Modelli" />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-5">
         {error && (
           <Banner data-testid="templates-error" className="mt-4">

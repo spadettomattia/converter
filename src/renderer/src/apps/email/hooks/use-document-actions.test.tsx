@@ -21,7 +21,8 @@ const PREFERENCES = {
   format: 'docx',
   includeAttachments: false,
   defaultTemplateId: null,
-  fillEmailWidth: null
+  fillEmailWidth: null,
+  theme: 'system'
 } as const
 
 describe('buildExportRequest', () => {

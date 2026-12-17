@@ -18,6 +18,7 @@ import { useDrivePanel } from '@renderer/apps/drive/hooks/use-drive-panel'
 import { fillFromDriveFile, goToTemplates } from '@renderer/intents/intents'
 import { joinNames } from '@renderer/lib/share-people'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
+import { explorerBack } from '@renderer/apps/drive/hooks/explorer-back'
 import { currentDriveFolder, type AppAction, type AppState } from '@renderer/state/app-state'
 
 type DriveScreenProps = {
@@ -86,10 +87,7 @@ export function DriveScreen({ state, dispatch }: DriveScreenProps): React.JSX.El
 
   return (
     <>
-      <TopAppBar
-        title="I tuoi documenti su Drive"
-        description="Apri le cartelle, creane di nuove e decidi chi può vederle."
-      />
+      <TopAppBar localBack={explorerBack(control)} title="Google Drive" />
       <main className="flex min-h-0 flex-1 flex-col gap-4 px-7 pt-4 pb-6">
         {drive.pickError && <Banner data-testid="drive-pick-error">{drive.pickError}</Banner>}
         <DriveGate

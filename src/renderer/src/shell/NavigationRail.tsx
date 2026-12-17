@@ -1,23 +1,35 @@
 import { useState } from 'react'
 
+import logo from '@renderer/assets/logo.svg'
 import { GuideDialog } from '@renderer/components/guide/GuideDialog'
 import { AccountMenu } from '@renderer/shell/AccountMenu'
 import { APPS } from '@renderer/shell/apps'
 import type { AppId } from '@renderer/shell/history'
 import { RailItem } from '@renderer/shell/RailItem'
+import type { ThemeMode } from '@shared/theme'
 
 type NavigationRailProps = {
   active: AppId
+  theme: ThemeMode
   onOpenApp: (app: AppId) => void
+  onThemeChange: (theme: ThemeMode) => void
 }
 
-export function NavigationRail({ active, onOpenApp }: NavigationRailProps): React.JSX.Element {
+export function NavigationRail({
+  active,
+  theme,
+  onOpenApp,
+  onThemeChange
+}: NavigationRailProps): React.JSX.Element {
   const [guideOpen, setGuideOpen] = useState(false)
   return (
     <nav
       aria-label="Strumenti"
-      className="flex w-[88px] shrink-0 flex-col items-center gap-3 bg-surface-container py-3 select-none"
+      className="flex w-[88px] shrink-0 flex-col items-center gap-3 bg-surface-container pb-3 select-none"
     >
+      <div className="flex h-16 w-full shrink-0 items-end justify-center [-webkit-app-region:drag]">
+        <img src={logo} alt="" data-testid="rail-logo" className="size-10" />
+      </div>
       {APPS.map((app) => (
         <RailItem
           key={app.id}
@@ -35,7 +47,7 @@ export function NavigationRail({ active, onOpenApp }: NavigationRailProps): Reac
         data-testid="open-guide"
         onClick={() => setGuideOpen(true)}
       />
-      <AccountMenu onOpenApp={onOpenApp} />
+      <AccountMenu theme={theme} onOpenApp={onOpenApp} onThemeChange={onThemeChange} />
       <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
     </nav>
   )

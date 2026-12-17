@@ -54,29 +54,24 @@ describe('DriveExplorer', () => {
     expect(screen.queryByTestId('explorer-back')).not.toBeInTheDocument()
   })
 
-  it('names the open folder, keeps the actions next to it and goes back one level', () => {
+  it('names the open folder and keeps the actions next to it, without a back button', () => {
     installMockApi()
-    const value = control([CONDOMINIO, VERBALI])
-    renderExplorer(value)
+    renderExplorer(control([CONDOMINIO, VERBALI]))
 
     const header = screen.getByTestId('explorer-header')
     expect(within(header).getByRole('heading', { name: 'Verbali' })).toBeInTheDocument()
     expect(within(header).getByRole('button', { name: 'Nuova cartella' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Torna a «Condominio»' }))
-
-    expect(value.goTo).toHaveBeenCalledWith(1)
+    expect(screen.queryByTestId('explorer-back')).not.toBeInTheDocument()
   })
 
-  it('goes back to Google Drive from a first level folder and through the path', () => {
+  it('goes back to Google Drive through the path', () => {
     installMockApi()
     const goTo = vi.fn()
     renderExplorer({ ...control([CONDOMINIO]), goTo })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Torna a Google Drive' }))
     fireEvent.click(within(screen.getByTestId('explorer-breadcrumb')).getByRole('button'))
 
-    expect(goTo.mock.calls).toEqual([[0], [0]])
+    expect(goTo).toHaveBeenCalledWith(0)
   })
 
   it('keeps the Drive picker at the bottom, outside the scrolling list', () => {

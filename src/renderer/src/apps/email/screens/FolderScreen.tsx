@@ -46,11 +46,7 @@ function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Eleme
 
   return (
     <>
-      <TopAppBar
-        title="Dove lo metto su Drive?"
-        description="Apri la cartella giusta, poi premi il pulsante blu in basso."
-        backDisabled={upload.uploading}
-      />
+      <TopAppBar title="Scegli la cartella" backDisabled={upload.uploading} />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-3 pb-3">
         {error && (
           <Banner className="mt-3" data-testid="upload-error">

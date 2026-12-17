@@ -5,6 +5,8 @@ import { GuideDialog } from '@renderer/components/guide/GuideDialog'
 import { AccountMenu } from '@renderer/shell/AccountMenu'
 import { APPS } from '@renderer/shell/apps'
 import type { AppId } from '@renderer/shell/history'
+import { cn } from '@renderer/lib/utils'
+import { isMacPlatform } from '@renderer/lib/shortcuts'
 import { RailItem } from '@renderer/shell/RailItem'
 import type { ThemeMode } from '@shared/theme'
 
@@ -29,7 +31,13 @@ export function NavigationRail({
       aria-label="Strumenti"
       className="flex w-[88px] shrink-0 flex-col items-center gap-3 bg-surface-container pb-3 select-none"
     >
-      <div className="flex h-16 w-full shrink-0 items-end justify-center [-webkit-app-region:drag]">
+      <div
+        data-testid="rail-drag-area"
+        className={cn(
+          'flex w-full shrink-0 items-end justify-center [-webkit-app-region:drag]',
+          isMacPlatform() ? 'h-[76px]' : 'h-16'
+        )}
+      >
         <img src={logo} alt="" data-testid="rail-logo" className="size-10" />
       </div>
       {APPS.map((app) => (

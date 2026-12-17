@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="'Google Sans', -apple-system, sans-serif">
+  <rect width="640" height="360" rx="24" fill="#f3f3fa"/>
+  <rect x="32" y="28" width="576" height="304" rx="14" fill="#ffffff" stroke="#c4c6d0"/>
+  <path d="M32 42 a14 14 0 0 1 14 -14 h162 v304 h-162 a14 14 0 0 1 -14 -14 z" fill="#ededf4"/>
+  <circle cx="52" cy="50" r="6" fill="#ff5f57"/><circle cx="72" cy="50" r="6" fill="#febc2e"/><circle cx="92" cy="50" r="6" fill="#28c840"/>
+  <text x="52" y="98" font-size="12" fill="#44474e">Generali</text>
+  <text x="52" y="126" font-size="12" fill="#44474e">Aspetto</text>
+  <rect x="44" y="140" width="156" height="28" rx="7" fill="#415f91"/>
+  <text x="64" y="159" font-size="12" font-weight="600" fill="#ffffff">Privacy e sicurezza</text>
+  <text x="52" y="194" font-size="12" fill="#44474e">Desktop e Dock</text>
+  <text x="52" y="222" font-size="12" fill="#44474e">Schermi</text>
+  <circle cx="44" cy="154" r="12" fill="#ffd36e"/><text x="44" y="159" font-size="13" font-weight="700" fill="#191c20" text-anchor="middle">1</text>
+  <text x="232" y="68" font-size="16" font-weight="600" fill="#191c20">Privacy e sicurezza</text>
+  <text x="232" y="112" font-size="13" font-weight="600" fill="#191c20">Sicurezza</text>
+  <rect x="232" y="124" width="352" height="148" rx="12" fill="#f9f9ff" stroke="#e1e2ec"/>
+  <text x="248" y="152" font-size="12" fill="#44474e">Consenti applicazioni da</text>
+  <text x="248" y="172" font-size="12" fill="#191c20">App Store e sviluppatori identificati</text>
+  <line x1="248" y1="188" x2="568" y2="188" stroke="#e1e2ec"/>
+  <text x="248" y="210" font-size="12" fill="#191c20">L'apertura di «Converti» è stata bloccata per</text>
+  <text x="248" y="228" font-size="12" fill="#191c20">proteggere il Mac.</text>
+  <rect x="470" y="236" width="98" height="26" rx="7" fill="#ffffff" stroke="#ffd36e" stroke-width="3"/>
+  <text x="519" y="254" font-size="12" font-weight="600" fill="#191c20" text-anchor="middle">Apri comunque</text>
+  <circle cx="462" cy="249" r="12" fill="#ffd36e"/><text x="462" y="254" font-size="13" font-weight="700" fill="#191c20" text-anchor="middle">2</text>
+</svg>

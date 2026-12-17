@@ -51,4 +51,19 @@ async function pointToLatestInstaller() {
   }
 }
 
+function highlightMacDownload() {
+  if (!/Macintosh|Mac OS X/.test(navigator.userAgent)) {
+    return
+  }
+  const windows = document.querySelector('[data-download]')
+  const mac = document.querySelector('[data-download-mac]')
+  if (!windows || !mac) {
+    return
+  }
+  windows.classList.add('tonal')
+  mac.classList.remove('tonal')
+  windows.before(mac)
+}
+
+highlightMacDownload()
 pointToLatestInstaller()

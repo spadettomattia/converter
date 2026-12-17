@@ -51,3 +51,12 @@ const DOCUMENT_MESSAGES: Readonly<Partial<Record<DocumentFailure, string>>> = {
 export function documentMessage(reason: DocumentFailure): string {
   return DOCUMENT_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
 }
+
+const PREVIEW_MESSAGES: Readonly<Partial<Record<DocumentFailure, string>>> = {
+  ...DOCUMENT_MESSAGES,
+  unsupported: 'Qui si vedono solo i documenti PDF e Word: per questo file premi Apri in Drive.'
+}
+
+export function previewMessage(reason: DocumentFailure): string {
+  return PREVIEW_MESSAGES[reason] ?? GENERIC_ERROR_MESSAGE
+}

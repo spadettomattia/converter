@@ -29,6 +29,7 @@ import {
   isRecent
 } from '@renderer/lib/format'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
+import { useMediaQuery, WIDE_READER_QUERY } from '@renderer/lib/use-media-query'
 import {
   isReady,
   type AppAction,
@@ -78,6 +79,7 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
   const hasEntries = (listing?.entries.length ?? 0) > 0
   const showEmpty = !folder.loading && !folder.failed && !hasEntries && addedFiles.length === 0
   const showNoMatch = !folder.loading && hasEntries && entries.length === 0
+  const wideReader = useMediaQuery(WIDE_READER_QUERY)
   const busy = rows.busyKey !== null
   const previewActions = rows.previewFile
     ? rows.handlersFor({ kind: 'added', file: rows.previewFile })
@@ -279,13 +281,23 @@ export function ChooseScreen({ state, dispatch }: ChooseScreenProps): React.JSX.
               )}
             </div>
           </div>
+          {wideReader && (rows.previewFile || rows.previewLoading) && (
+            <EmailReader
+              mode="panel"
+              file={rows.previewFile}
+              busy={busy}
+              onClose={rows.closePreview}
+              onPutOnDrive={previewActions.onPutOnDrive}
+              onSave={previewActions.onSave}
+            />
+          )}
         </div>
         <DropArea
           onFilesDropped={(files) => void importFiles(files)}
           onBrowse={() => void browseFiles()}
         />
         <MailboxDialogs source={source} />
-        {(rows.previewFile || rows.previewLoading) && (
+        {!wideReader && (rows.previewFile || rows.previewLoading) && (
           <EmailReader
             file={rows.previewFile}
             busy={busy}

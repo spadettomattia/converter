@@ -1,4 +1,3 @@
-import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useState } from 'react'
 
 import { isFileAttachment } from '@shared/attachments'
@@ -8,8 +7,13 @@ import type { OpenAttachmentResult } from '@shared/ipc'
 import { EmailBody } from '@renderer/apps/email/components/EmailBody'
 import { SenderAvatar } from '@renderer/apps/email/components/SenderAvatar'
 import { Button } from '@renderer/components/ui/button'
+import {
+  DocumentFrame,
+  DocumentFrameBody,
+  DocumentFrameTitle,
+  type DocumentFrameMode
+} from '@renderer/components/ui/document-frame'
 import { Icon } from '@renderer/components/ui/icon'
-import { Tooltip } from '@renderer/components/ui/tooltip'
 import {
   formatAddresses,
   formatAttachmentCount,
@@ -20,6 +24,7 @@ import {
 import type { ReadyFile } from '@renderer/state/app-state'
 
 type EmailReaderProps = {
+  mode?: DocumentFrameMode
   file: ReadyFile | null
   busy: boolean
   onClose: () => void
@@ -42,33 +47,6 @@ function attachmentIcon(mimeType: string): string {
     return 'image'
   }
   return mimeType === 'application/pdf' ? 'picture_as_pdf' : 'draft'
-}
-
-function ToolbarIcon({
-  icon,
-  label,
-  disabled = false,
-  onClick
-}: {
-  icon: string
-  label: string
-  disabled?: boolean
-  onClick: () => void
-}): React.JSX.Element {
-  return (
-    <Tooltip content={label}>
-      <Button
-        variant="text"
-        size="icon"
-        aria-label={label}
-        className="text-on-surface-variant"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        <Icon name={icon} size={22} />
-      </Button>
-    </Tooltip>
-  )
 }
 
 function Attachments({
@@ -131,42 +109,6 @@ function Attachments({
   )
 }
 
-type ReaderFrameProps = {
-  actions: React.ReactNode
-  children: React.ReactNode
-  onClose: () => void
-}
-
-function ReaderFrame({ actions, children, onClose }: ReaderFrameProps): React.JSX.Element {
-  return (
-    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          data-testid="email-preview"
-          aria-describedby={undefined}
-          tabIndex={-1}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            if (event.currentTarget instanceof HTMLElement) {
-              event.currentTarget.focus()
-            }
-          }}
-          className="fixed top-[calc(50%+env(titlebar-area-height,0px)/2)] left-1/2 z-50 flex h-[calc(100vh-48px-env(titlebar-area-height,0px))] w-[min(960px,calc(100vw-48px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface-container-low text-on-surface shadow-[0_8px_28px_rgb(0_0_0/0.25)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
-        >
-          <div className="flex h-14 shrink-0 items-center border-b border-outline-variant px-2">
-            <ToolbarIcon icon="close" label="Chiudi" onClick={onClose} />
-          </div>
-          {children}
-          <div className="flex h-16 shrink-0 items-center justify-end gap-1 border-t border-outline-variant px-4">
-            {actions}
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  )
-}
-
 function ReaderLoading(): React.JSX.Element {
   return (
     <div
@@ -175,9 +117,9 @@ function ReaderLoading(): React.JSX.Element {
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center"
     >
       <Icon name="progress_activity" size={48} className="animate-spin text-primary" />
-      <DialogPrimitive.Title className="text-lg font-medium">
+      <DocumentFrameTitle className="text-lg font-medium">
         Sto aprendo l&apos;email…
-      </DialogPrimitive.Title>
+      </DocumentFrameTitle>
       <p className="max-w-[420px] text-sm text-on-surface-variant">
         Se ha allegati pesanti può volerci qualche secondo.
       </p>
@@ -193,33 +135,36 @@ function ReaderContent({ file }: { file: ReadyFile }): React.JSX.Element {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8">
-      <DialogPrimitive.Title className="text-[22px] leading-snug font-normal text-balance">
-        {document.subject || NO_SUBJECT}
-      </DialogPrimitive.Title>
-      <div data-testid="email-preview-sender" className="mt-5 flex items-start gap-3">
-        <SenderAvatar label={senderName} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm">
-            <b className="font-semibold">{senderName}</b>
-            {document.from && (
-              <span className="text-on-surface-variant"> &lt;{document.from.address}&gt;</span>
-            )}
-          </p>
-          {to && <p className="truncate text-xs text-on-surface-variant">a {to}</p>}
+      <DocumentFrameBody>
+        <DocumentFrameTitle className="text-[22px] leading-snug font-normal text-balance">
+          {document.subject || NO_SUBJECT}
+        </DocumentFrameTitle>
+        <div data-testid="email-preview-sender" className="mt-5 flex items-start gap-3">
+          <SenderAvatar label={senderName} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm">
+              <b className="font-semibold">{senderName}</b>
+              {document.from && (
+                <span className="text-on-surface-variant"> &lt;{document.from.address}&gt;</span>
+              )}
+            </p>
+            {to && <p className="truncate text-xs text-on-surface-variant">a {to}</p>}
+          </div>
+          <span className="shrink-0 text-xs text-on-surface-variant">
+            {formatDateTime(document.date)}
+          </span>
         </div>
-        <span className="shrink-0 text-xs text-on-surface-variant">
-          {formatDateTime(document.date)}
-        </span>
-      </div>
-      <div className="mt-4">
-        <EmailBody document={document} testId="email-preview-body" />
-        <Attachments emailId={file.emailId} attachments={fileAttachments} />
-      </div>
+        <div className="mt-4">
+          <EmailBody document={document} testId="email-preview-body" />
+        </div>
+      </DocumentFrameBody>
+      <Attachments emailId={file.emailId} attachments={fileAttachments} />
     </div>
   )
 }
 
 export function EmailReader({
+  mode = 'dialog',
   file,
   busy,
   onClose,
@@ -229,7 +174,10 @@ export function EmailReader({
   const locked = busy || file === null
 
   return (
-    <ReaderFrame
+    <DocumentFrame
+      mode={mode}
+      testId="email-preview"
+      printTitle={file?.document.subject || NO_SUBJECT}
       onClose={onClose}
       actions={
         <>
@@ -245,6 +193,6 @@ export function EmailReader({
       }
     >
       {file ? <ReaderContent file={file} /> : <ReaderLoading />}
-    </ReaderFrame>
+    </DocumentFrame>
   )
 }

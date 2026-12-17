@@ -36,6 +36,7 @@ type DriveExplorerProps = {
   onRenameItem?: (item: ExplorerItem) => void
   onTrashItem?: (item: ExplorerItem) => void
   onFillItem?: (file: DriveFileItem) => void
+  onOpenFile?: (file: DriveFileItem) => void
 }
 
 const LOAD_FAILED_MESSAGE = 'Non riesco a leggere le cartelle di Drive.'
@@ -208,7 +209,8 @@ function FolderContent({
   onShareItem,
   onRenameItem,
   onTrashItem,
-  onFillItem
+  onFillItem,
+  onOpenFile
 }: ContentProps): React.JSX.Element {
   if (content.status !== 'folder') {
     return <></>
@@ -244,7 +246,7 @@ function FolderContent({
               key={file.id}
               file={file}
               highlighted={file.id === highlightedFileId}
-              onOpen={openFile}
+              onOpen={onOpenFile ?? openFile}
               onFill={onFillItem}
               onShare={onShareItem}
               onRename={onRenameItem}

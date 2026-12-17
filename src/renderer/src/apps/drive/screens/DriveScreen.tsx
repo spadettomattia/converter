@@ -6,6 +6,7 @@ import { DriveExplorer } from '@renderer/apps/drive/components/DriveExplorer'
 import { TemplateChoiceDialog } from '@renderer/apps/templates/components/fill/TemplateChoiceDialog'
 import { useTemplates } from '@renderer/apps/templates/hooks/use-templates'
 import { DriveGate } from '@renderer/apps/drive/components/DriveGate'
+import { DrivePreviewDialog } from '@renderer/apps/drive/components/DrivePreviewDialog'
 import { NewFolderDialog } from '@renderer/apps/drive/components/NewFolderDialog'
 import { RenameDialog } from '@renderer/apps/drive/components/RenameDialog'
 import { ShareDialog } from '@renderer/apps/drive/components/ShareDialog'
@@ -33,6 +34,7 @@ type OpenDialog =
   | { readonly kind: 'rename'; readonly item: ExplorerItem }
   | { readonly kind: 'trash'; readonly item: ExplorerItem }
   | { readonly kind: 'fill'; readonly file: DriveFileItem }
+  | { readonly kind: 'preview'; readonly file: DriveFileItem }
 
 const CLOSED: OpenDialog = { kind: 'none' }
 
@@ -106,6 +108,7 @@ export function DriveScreen({ state, dispatch }: DriveScreenProps): React.JSX.El
             onRenameItem={(item) => setDialog({ kind: 'rename', item })}
             onTrashItem={(item) => setDialog({ kind: 'trash', item })}
             onFillItem={templates ? startFill : undefined}
+            onOpenFile={(file) => setDialog({ kind: 'preview', file })}
           />
         </DriveGate>
         {dialog.kind === 'new-folder' && (
@@ -138,6 +141,14 @@ export function DriveScreen({ state, dispatch }: DriveScreenProps): React.JSX.El
               setDialog(CLOSED)
               control.reload()
             }}
+          />
+        )}
+        {dialog.kind === 'preview' && (
+          <DrivePreviewDialog
+            file={dialog.file}
+            canFill={Boolean(templates && templates.length > 0)}
+            onFill={startFill}
+            onClose={() => setDialog(CLOSED)}
           />
         )}
         {dialog.kind === 'fill' && templates && (

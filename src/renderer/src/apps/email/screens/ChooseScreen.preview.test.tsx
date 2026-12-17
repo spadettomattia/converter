@@ -106,6 +106,30 @@ describe('ChooseScreen email preview', () => {
     )
   })
 
+  it('opens the email beside the list on a wide window, with print at the bottom', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: true,
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn()
+        }) as unknown as MediaQueryList
+    )
+    setup()
+    renderChoose()
+
+    const preview = await openPreview('email-row-fresh')
+
+    expect(preview).toHaveAttribute('data-mode', 'panel')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('email-list')).toBeInTheDocument()
+    expect(within(preview).getByTestId('document-print')).toHaveTextContent('Stampa')
+    expect(within(preview).queryByTestId('document-zoom-in')).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+
   it('opens an email of the connected mailbox over its folders', async () => {
     const api = setup({ mailbox: true })
     renderChoose()

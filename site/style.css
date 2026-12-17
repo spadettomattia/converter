@@ -442,6 +442,17 @@ footer {
   counter-increment: step;
 }
 
+.platform-title {
+  margin: 2rem 0 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.section-lead + .platform-title {
+  margin-top: 0.5rem;
+}
+
 .step.text-only {
   grid-template-columns: 1fr;
 }

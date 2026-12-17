@@ -188,6 +188,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     listActivity: vi.fn<RendererApi['listActivity']>().mockResolvedValue({ ok: true, entries: [] }),
     clearActivity: vi.fn<RendererApi['clearActivity']>().mockResolvedValue(undefined),
     setTheme: vi.fn<RendererApi['setTheme']>().mockResolvedValue(undefined),
+    dimTitleBar: vi.fn<RendererApi['dimTitleBar']>().mockResolvedValue(undefined),
     getMailboxStatus: vi
       .fn<RendererApi['getMailboxStatus']>()
       .mockResolvedValue({ connected: false }),

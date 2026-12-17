@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { handleThemeSet, type ThemeTarget } from './theme-handlers'
+import { handleThemeSet, handleTitleBarDim, type ThemeTarget } from './theme-handlers'
 
 describe('handleThemeSet', () => {
   it('applies a valid theme mode', () => {
@@ -18,5 +18,16 @@ describe('handleThemeSet', () => {
     handleThemeSet(theme, { mode: 'dark' })
 
     expect(theme.themeSource).toBe('light')
+  })
+})
+
+describe('handleTitleBarDim', () => {
+  it('dims the window buttons only for a yes or no answer', () => {
+    const onDimmed = vi.fn()
+
+    handleTitleBarDim(onDimmed, true)
+    handleTitleBarDim(onDimmed, 'yes')
+
+    expect(onDimmed.mock.calls).toEqual([[true]])
   })
 })

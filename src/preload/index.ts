@@ -57,6 +57,7 @@ const api: RendererApi = {
   listActivity: (request) => ipcRenderer.invoke(IPC_CHANNELS.activityList, request ?? {}),
   clearActivity: () => ipcRenderer.invoke(IPC_CHANNELS.activityClear),
   setTheme: (mode) => ipcRenderer.invoke(IPC_CHANNELS.themeSet, mode),
+  dimTitleBar: (dimmed) => ipcRenderer.invoke(IPC_CHANNELS.titleBarDim, dimmed),
   onUpdateReady: (listener) => {
     const handler = (_event: unknown, payload: unknown): void => {
       const info = parseUpdateReadyInfo(payload)

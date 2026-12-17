@@ -112,5 +112,6 @@ export interface RendererApi {
   listActivity(request?: ActivityListRequest): Promise<ActivityListResult>
   clearActivity(): Promise<void>
   setTheme(mode: ThemeMode): Promise<void>
+  dimTitleBar(dimmed: boolean): Promise<void>
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

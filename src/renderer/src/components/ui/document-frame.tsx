@@ -120,7 +120,10 @@ export function DocumentFrame({
     <FrameContext.Provider value={context}>
       <DialogPrimitive.Root open onOpenChange={(open) => !open && rest.onClose()}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Overlay
+            data-slot="dialog-overlay"
+            className="fixed inset-0 z-50 bg-scrim data-[state=open]:animate-in data-[state=open]:fade-in-0"
+          />
           <DialogPrimitive.Content
             data-testid={testId}
             data-mode="dialog"

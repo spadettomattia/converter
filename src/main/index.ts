@@ -38,7 +38,7 @@ import { registerTemplateHandlers } from './ipc/template-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
-import { syncTitleBarWithTheme, titleBarOverlayFor } from './title-bar'
+import { syncTitleBarWithTheme, titleBarOverlayFor, type TitleBarSync } from './title-bar'
 import { guardWebContents } from './window-guards'
 import {
   cleanupOldAttachments,
@@ -65,6 +65,7 @@ const rendererFilePath = join(__dirname, '../renderer/index.html')
 const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
 
 let mainWindow: BrowserWindow | null = null
+let titleBarSync: TitleBarSync | null = null
 
 const updateService = createUpdateService({
   isPackaged: app.isPackaged,
@@ -101,10 +102,14 @@ function createWindow(): void {
   })
 
   mainWindow = window
-  const stopTitleBarSync = syncTitleBarWithTheme(window, nativeTheme)
+  const windowTitleBar = syncTitleBarWithTheme(window, nativeTheme)
+  titleBarSync = windowTitleBar
 
   window.on('closed', () => {
-    stopTitleBarSync()
+    windowTitleBar.stop()
+    if (titleBarSync === windowTitleBar) {
+      titleBarSync = null
+    }
     if (mainWindow === window) {
       mainWindow = null
     }
@@ -136,7 +141,12 @@ app.whenReady().then(() => {
   const activityLog = createAppActivityLog(uploadHistory)
   const recordActivity = createAppActivityRecorder(activityLog)
   registerActivityHandlers({ store: activityLog, rendererDevUrl, rendererFilePath })
-  registerThemeHandlers({ theme: nativeTheme, rendererDevUrl, rendererFilePath })
+  registerThemeHandlers({
+    theme: nativeTheme,
+    onTitleBarDimmed: (dimmed) => titleBarSync?.setDimmed(dimmed),
+    rendererDevUrl,
+    rendererFilePath
+  })
   registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
   registerEmlFolderHandlers({
     service: createAppEmlFolderService(),

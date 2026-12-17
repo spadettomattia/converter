@@ -1,6 +1,6 @@
 import { execFile as nodeExecFile } from 'node:child_process'
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -14,6 +14,8 @@ const SOURCE_FILE_NAME = 'document.docx'
 const TARGET_FILE_NAME = 'document.doc'
 const DEFAULT_SYSTEM_ROOT = 'C:\\Windows'
 const POWERSHELL_SEGMENTS = ['System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'] as const
+const MAC_LIBREOFFICE_SEGMENTS = ['LibreOffice.app', 'Contents', 'MacOS', 'soffice'] as const
+const MAC_TEXTUTIL = '/usr/bin/textutil'
 const UNAVAILABLE_MESSAGE = 'No converter available for the .doc format'
 
 const WORD_SCRIPT = `
@@ -64,7 +66,9 @@ export type DocConverterDeps = {
   readonly rm: (path: string, options: { recursive: boolean; force: boolean }) => Promise<void>
   readonly exists: (path: string) => Promise<boolean>
   readonly tempDir: string
+  readonly platform: NodeJS.Platform
   readonly programFilesDirs: ReadonlyArray<string>
+  readonly macApplicationDirs: ReadonlyArray<string>
   readonly env: Readonly<Record<string, string | undefined>>
   readonly logError: (error: unknown) => void
 }
@@ -87,9 +91,11 @@ export function createDocConverterDeps(): DocConverterDeps {
         () => false
       ),
     tempDir: tmpdir(),
+    platform: process.platform,
     programFilesDirs: [process.env['ProgramFiles'], process.env['ProgramFiles(x86)']].filter(
       (dir): dir is string => Boolean(dir)
     ),
+    macApplicationDirs: ['/Applications', join(homedir(), 'Applications')],
     env: process.env,
     logError: (error) => logSafeError('Word conversion cleanup failed', error)
   }
@@ -111,9 +117,15 @@ async function convertWithWord(paths: Paths, deps: DocConverterDeps): Promise<vo
   )
 }
 
+function libreOfficeCandidates(deps: DocConverterDeps): string[] {
+  if (deps.platform === 'darwin') {
+    return deps.macApplicationDirs.map((dir) => join(dir, ...MAC_LIBREOFFICE_SEGMENTS))
+  }
+  return deps.programFilesDirs.map((dir) => join(dir, 'LibreOffice', 'program', 'soffice.exe'))
+}
+
 async function findLibreOffice(deps: DocConverterDeps): Promise<string | null> {
-  for (const dir of deps.programFilesDirs) {
-    const candidate = join(dir, 'LibreOffice', 'program', 'soffice.exe')
+  for (const candidate of libreOfficeCandidates(deps)) {
     if (await deps.exists(candidate)) {
       return candidate
     }
@@ -133,7 +145,36 @@ async function convertWithLibreOffice(
   )
 }
 
+async function convertWithTextutil(paths: Paths, deps: DocConverterDeps): Promise<void> {
+  await deps.execFile(MAC_TEXTUTIL, ['-convert', 'doc', '-output', paths.target, paths.source], {
+    env: deps.env,
+    windowsHide: true,
+    timeout: CONVERSION_TIMEOUT_MS
+  })
+}
+
+async function runMacConverters(paths: Paths, deps: DocConverterDeps): Promise<void> {
+  const soffice = await findLibreOffice(deps)
+  if (soffice !== null) {
+    try {
+      await convertWithLibreOffice(soffice, paths, deps)
+      return
+    } catch {
+      // textutil below is the fallback
+    }
+  }
+  try {
+    await convertWithTextutil(paths, deps)
+  } catch (textutilError) {
+    throw new DocConverterUnavailableError(textutilError)
+  }
+}
+
 async function runConverters(paths: Paths, deps: DocConverterDeps): Promise<void> {
+  if (deps.platform === 'darwin') {
+    await runMacConverters(paths, deps)
+    return
+  }
   try {
     await convertWithWord(paths, deps)
     return

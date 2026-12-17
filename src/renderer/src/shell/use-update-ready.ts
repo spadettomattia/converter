@@ -1,26 +1,34 @@
 import { useEffect, useState } from 'react'
 
-async function readReadyVersion(): Promise<string | null> {
+import type { UpdateReadyInfo } from '@shared/update'
+
+async function readReadyUpdate(): Promise<UpdateReadyInfo | null> {
   try {
-    return (await window.api.getUpdateState()).readyVersion
+    const state = await window.api.getUpdateState()
+    if (state.readyVersion === null) {
+      return null
+    }
+    return state.delivery === 'download'
+      ? { version: state.readyVersion, delivery: 'download' }
+      : { version: state.readyVersion }
   } catch {
     return null
   }
 }
 
-export function useUpdateReady(): string | null {
-  const [version, setVersion] = useState<string | null>(null)
+export function useUpdateReady(): UpdateReadyInfo | null {
+  const [update, setUpdate] = useState<UpdateReadyInfo | null>(null)
 
   useEffect(() => {
     let active = true
     const unsubscribe = window.api.onUpdateReady((info) => {
       if (active) {
-        setVersion(info.version)
+        setUpdate(info)
       }
     })
-    void readReadyVersion().then((readyVersion) => {
-      if (active && readyVersion !== null) {
-        setVersion(readyVersion)
+    void readReadyUpdate().then((ready) => {
+      if (active && ready !== null) {
+        setUpdate(ready)
       }
     })
     return () => {
@@ -29,5 +37,5 @@ export function useUpdateReady(): string | null {
     }
   }, [])
 
-  return version
+  return update
 }

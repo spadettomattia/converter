@@ -12,6 +12,8 @@ const TEMP_ROOT = join('C:', 'tmp')
 const WORK_DIR = join(TEMP_ROOT, 'eml-doc-1')
 const SYSTEM_ROOT = join('D:', 'Win')
 const POWERSHELL = join(SYSTEM_ROOT, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+const MAC_APPLICATIONS = join('/', 'Applications')
+const MAC_SOFFICE = join(MAC_APPLICATIONS, 'LibreOffice.app', 'Contents', 'MacOS', 'soffice')
 const SOFFICE = join('C:', 'Program Files', 'LibreOffice', 'program', 'soffice.exe')
 
 type Harness = {
@@ -26,6 +28,7 @@ function harness(options: {
   readonly execFile?: ExecFileFn
   readonly existing?: ReadonlyArray<string>
   readonly env?: Readonly<Record<string, string | undefined>>
+  readonly platform?: NodeJS.Platform
 }): Harness {
   const execFile = vi.fn<ExecFileFn>(options.execFile ?? (async () => undefined))
   const rm = vi.fn(async () => undefined)
@@ -39,7 +42,9 @@ function harness(options: {
     rm,
     exists: async (path) => (options.existing ?? []).includes(path),
     tempDir: TEMP_ROOT,
+    platform: options.platform ?? 'win32',
     programFilesDirs: [join('C:', 'Program Files')],
+    macApplicationDirs: [MAC_APPLICATIONS],
     env: options.env ?? { PATH: 'x', SystemRoot: SYSTEM_ROOT },
     logError
   }
@@ -183,5 +188,65 @@ describe('convertDocxToDoc', () => {
 
     expect(Array.from(result)).toEqual([0xd0, 0xcf])
     expect(logError).toHaveBeenCalledTimes(1)
+  })
+
+  describe('on macOS', () => {
+    it('converts with LibreOffice when it is installed, without PowerShell', async () => {
+      const { deps, execFile } = harness({ platform: 'darwin', existing: [MAC_SOFFICE] })
+
+      await convertDocxToDoc(new Uint8Array([1]), deps)
+
+      expect(execFile).toHaveBeenCalledTimes(1)
+      expect(execFile.mock.calls[0][0]).toBe(MAC_SOFFICE)
+      expect(execFile.mock.calls[0][1]).toEqual([
+        '--headless',
+        '--convert-to',
+        'doc',
+        '--outdir',
+        WORK_DIR,
+        SOURCE
+      ])
+    })
+
+    it('falls back to the built-in textutil without LibreOffice', async () => {
+      const { deps, execFile } = harness({ platform: 'darwin' })
+
+      await convertDocxToDoc(new Uint8Array([1]), deps)
+
+      expect(execFile).toHaveBeenCalledTimes(1)
+      expect(execFile.mock.calls[0][0]).toBe('/usr/bin/textutil')
+      expect(execFile.mock.calls[0][1]).toEqual(['-convert', 'doc', '-output', TARGET, SOURCE])
+    })
+
+    it('falls back to textutil when LibreOffice fails', async () => {
+      const failure = new Error('soffice')
+      const { deps, execFile } = harness({
+        platform: 'darwin',
+        existing: [MAC_SOFFICE],
+        execFile: async (file) => {
+          if (file === MAC_SOFFICE) {
+            throw failure
+          }
+        }
+      })
+
+      await convertDocxToDoc(new Uint8Array([1]), deps)
+
+      expect(execFile.mock.calls.map(([file]) => file)).toEqual([MAC_SOFFICE, '/usr/bin/textutil'])
+    })
+
+    it('reports the converter as unavailable when textutil fails too', async () => {
+      const { deps, rm } = harness({
+        platform: 'darwin',
+        execFile: async () => {
+          throw new Error('textutil')
+        }
+      })
+
+      await expect(convertDocxToDoc(new Uint8Array([1]), deps)).rejects.toBeInstanceOf(
+        DocConverterUnavailableError
+      )
+      expect(rm).toHaveBeenCalledWith(WORK_DIR, { recursive: true, force: true })
+    })
   })
 })

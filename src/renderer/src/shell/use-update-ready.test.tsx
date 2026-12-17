@@ -19,7 +19,16 @@ describe('useUpdateReady', () => {
     installMockApi({ getUpdateState: vi.fn().mockResolvedValue({ readyVersion: '1.4.0' }) })
     const { result } = renderHook(() => useUpdateReady())
 
-    await waitFor(() => expect(result.current).toBe('1.4.0'))
+    await waitFor(() => expect(result.current).toEqual({ version: '1.4.0' }))
+  })
+
+  it('keeps the manual download delivery of an update found before load', async () => {
+    installMockApi({
+      getUpdateState: vi.fn().mockResolvedValue({ readyVersion: '1.4.0', delivery: 'download' })
+    })
+    const { result } = renderHook(() => useUpdateReady())
+
+    await waitFor(() => expect(result.current).toEqual({ version: '1.4.0', delivery: 'download' }))
   })
 
   it('updates when the main process announces a new version', async () => {
@@ -35,7 +44,7 @@ describe('useUpdateReady', () => {
 
     act(() => listener({ version: '2.0.0' }))
 
-    expect(result.current).toBe('2.0.0')
+    expect(result.current).toEqual({ version: '2.0.0' })
   })
 
   it('unsubscribes on unmount', () => {

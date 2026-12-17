@@ -2,7 +2,8 @@ import type { BrowserWindowConstructorOptions } from 'electron'
 
 import { titleBarOverlayFor } from './title-bar'
 
-const MAC_TRAFFIC_LIGHTS = { x: 18, y: 14 } as const
+// Centred in the 88px navigation rail, above the logo (which starts 36px from the top).
+const MAC_TRAFFIC_LIGHTS = { x: 18, y: 12 } as const
 
 type WindowChrome = Pick<
   BrowserWindowConstructorOptions,

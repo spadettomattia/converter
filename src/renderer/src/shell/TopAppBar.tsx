@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
+import { isMacPlatform } from '@renderer/lib/shortcuts'
+import { cn } from '@renderer/lib/utils'
 import { Tooltip } from '@renderer/components/ui/tooltip'
 import { useNavigation } from '@renderer/shell/navigation-context'
 
@@ -33,20 +35,25 @@ export function TopAppBar({
     return () => setGuard(null)
   }, [backDisabled, onBeforeBack, setGuard])
 
+  const draggable = isMacPlatform()
+  const noDrag = draggable && '[-webkit-app-region:no-drag]'
   const backTarget =
     localBack ?? (back ? { label: back.label, testId: 'steps-list', onBack: goBack } : null)
 
   return (
     <header
       data-testid="top-app-bar"
-      className="flex min-h-[76px] shrink-0 items-center gap-4 border-b border-outline-variant px-6 py-3"
+      className={cn(
+        'flex min-h-[76px] shrink-0 items-center gap-4 border-b border-outline-variant px-6 py-3',
+        draggable && 'select-none [-webkit-app-region:drag]'
+      )}
     >
       {backTarget && (
         <Tooltip content={backTarget.label}>
           <Button
             variant="tonal"
             size="lg"
-            className="shrink-0 pr-5 pl-3.5"
+            className={cn('shrink-0 pr-5 pl-3.5', noDrag)}
             aria-label={backTarget.label}
             data-testid={backTarget.testId}
             disabled={backDisabled}
@@ -60,13 +67,13 @@ export function TopAppBar({
       <h2 className="min-w-0 flex-1 truncate text-[22px] leading-7 font-semibold tracking-tight">
         {title}
       </h2>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className={cn('flex shrink-0 items-center gap-2', noDrag)}>{actions}</div>}
       {forward && (
         <Tooltip content={forward.label}>
           <Button
             variant="outlined"
             size="lg"
-            className="shrink-0 pr-3.5 pl-5"
+            className={cn('shrink-0 pr-3.5 pl-5', noDrag)}
             aria-label={forward.label}
             data-testid="nav-forward"
             disabled={backDisabled}

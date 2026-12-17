@@ -6,6 +6,7 @@ import { LoadingState } from '@renderer/apps/email/components/EmailListStates'
 import { RemoveTemplateDialog } from '@renderer/apps/templates/components/RemoveTemplateDialog'
 import { TemplateViewDialog } from '@renderer/apps/templates/components/TemplateViewDialog'
 import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
 import { DataListAction, DataListColumns, DataListRow } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
 import { useTemplates } from '@renderer/apps/templates/hooks/use-templates'
@@ -41,7 +42,13 @@ function DefaultBadge(): React.JSX.Element {
   )
 }
 
-function EmptyTemplates(): React.JSX.Element {
+function EmptyTemplates({
+  disabled,
+  onImport
+}: {
+  disabled: boolean
+  onImport: () => void
+}): React.JSX.Element {
   return (
     <div
       data-testid="templates-empty"
@@ -53,6 +60,17 @@ function EmptyTemplates(): React.JSX.Element {
         Carica il PDF di un modulo, come l&apos;Ordine di Servizio, e indica dove scrivere i dati.
         Poi potrai compilarlo partendo da un&apos;email.
       </p>
+      <Button
+        size="lg"
+        className="mt-4"
+        data-testid="templates-import"
+        disabled={disabled}
+        onClick={onImport}
+      >
+        <Icon name="add" size={22} />
+        Aggiungi un modello da PDF
+      </Button>
+      <p className="text-sm text-on-surface-variant">Oppure trascina qui il PDF del modulo</p>
     </div>
   )
 }
@@ -262,8 +280,10 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
         >
           <DataListColumns name="Modello" detail="" wideMain />
           {loading && <LoadingState />}
-          {!loading && templates?.length === 0 && <EmptyTemplates />}
-          {templates && (
+          {!loading && templates?.length === 0 && (
+            <EmptyTemplates disabled={importing} onImport={() => void startImport()} />
+          )}
+          {templates && templates.length > 0 && (
             <ul>
               {templates.map((template) => (
                 <TemplateRow

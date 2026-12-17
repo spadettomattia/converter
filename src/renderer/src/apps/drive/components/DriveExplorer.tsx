@@ -221,14 +221,24 @@ function FolderContent({
     <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       <Columns {...{ onShareItem, onRenameItem, onTrashItem, onFillItem }} />
       {empty && (
-        <p
-          data-testid="explorer-empty-folder"
-          className="px-4 py-10 text-center text-sm text-on-surface-variant"
-        >
-          Questa cartella è vuota.
-        </p>
+        <div className="flex flex-col items-center gap-4 px-4 py-10 text-center">
+          <p data-testid="explorer-empty-folder" className="text-sm text-on-surface-variant">
+            Questa cartella è vuota.
+          </p>
+          {canCreate && (
+            <Button
+              variant="outlined"
+              size="lg"
+              data-testid="explorer-new-folder"
+              onClick={onCreateFolder}
+            >
+              <Icon name="create_new_folder" size={20} />
+              Aggiungi una nuova cartella
+            </Button>
+          )}
+        </div>
       )}
-      {(!empty || canCreate) && (
+      {!empty && (
         <ul>
           {content.folders.map((folder) => (
             <FolderRow

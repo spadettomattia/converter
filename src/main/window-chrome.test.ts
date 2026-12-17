@@ -18,7 +18,7 @@ describe('windowChromeFor', () => {
 
     expect(chrome.titleBarStyle).toBe('hidden')
     expect(chrome.titleBarOverlay).toBeUndefined()
-    expect(chrome.trafficLightPosition).toEqual({ x: 18, y: 12 })
+    expect(chrome.trafficLightPosition).toEqual({ x: 14, y: 10 })
     expect(chrome.backgroundColor).toBe(titleBarOverlayFor(false).color)
     expect(usesTitleBarOverlay('darwin')).toBe(false)
   })

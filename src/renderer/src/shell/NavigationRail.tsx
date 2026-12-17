@@ -26,6 +26,7 @@ export function NavigationRail({
   onThemeChange
 }: NavigationRailProps): React.JSX.Element {
   const [guideOpen, setGuideOpen] = useState(false)
+  const mac = isMacPlatform()
   return (
     <nav
       aria-label="Strumenti"
@@ -35,10 +36,10 @@ export function NavigationRail({
         data-testid="rail-drag-area"
         className={cn(
           'flex w-full shrink-0 items-end justify-center [-webkit-app-region:drag]',
-          isMacPlatform() ? 'h-[76px]' : 'h-16'
+          mac ? 'h-[76px]' : 'h-16'
         )}
       >
-        <img src={logo} alt="" data-testid="rail-logo" className="size-10" />
+        <img src={logo} alt="" data-testid="rail-logo" className={mac ? 'size-8' : 'size-10'} />
       </div>
       {APPS.map((app) => (
         <RailItem

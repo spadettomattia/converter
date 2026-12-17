@@ -32,21 +32,25 @@ import {
   useDriveDocument,
   type DriveDocumentLoad
 } from '@renderer/apps/templates/hooks/use-drive-document'
-import { useStartFill } from '@renderer/apps/templates/hooks/use-start-fill'
+import { useStartFill, type FillStart } from '@renderer/apps/templates/hooks/use-start-fill'
 import { documentMessage } from '@renderer/lib/drive-messages'
 import { sourceSubtitle, sourceTitle } from '@renderer/lib/drive-source'
 import { useTemplates } from '@renderer/apps/templates/hooks/use-templates'
 import { filledShare, formOrder, missingRequired } from '@renderer/lib/template-fill'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
 import {
-  driveFillKey,
+  formFillKey,
   type AppAction,
   type AppState,
-  type DriveFill,
-  type FillDraft
+  type DriveFileRef,
+  type FillDraft,
+  type FormFill
 } from '@renderer/state/app-state'
 
 const TITLE = 'Compila il modulo'
+const BLANK_START: FillStart = { document: null }
+const NO_SOURCE: SourceLoad = { status: 'none' }
+const noRetry = (): undefined => undefined
 const NEXT_BUTTON_ID = 'fill-next-button'
 
 type FillScreenProps = {
@@ -54,8 +58,10 @@ type FillScreenProps = {
   dispatch: Dispatch<AppAction>
 }
 
-type DriveFillProps = {
-  target: DriveFill
+type SourceLoad = DriveDocumentLoad | { readonly status: 'none' }
+
+type FillViewProps = {
+  target: FormFill
   fill: FillDraft | undefined
   defaultId: string | null
   savedWidth: number | null
@@ -70,7 +76,7 @@ type SourceView = {
 
 type FormProps = {
   fillKey: string
-  source: SourceView
+  source: SourceView | null
   template: TemplateDefinition
   fill: FillDraft
   isDefault: boolean
@@ -172,23 +178,27 @@ function FillForm({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex min-h-0 flex-1">
-        <SourceSelectionPane
-          title={source.title}
-          subtitle={source.subtitle}
-          body={source.body}
-          fields={order}
-          values={fill.values}
-          currentId={currentId}
-          width={emailWidth}
-          onInsert={change}
-        />
-        <PaneDivider
-          onResize={setDraftWidth}
-          onCommit={(width) => {
-            setDraftWidth(null)
-            dispatch({ type: 'preferences-set', preferences: { fillEmailWidth: width } })
-          }}
-        />
+        {source && (
+          <>
+            <SourceSelectionPane
+              title={source.title}
+              subtitle={source.subtitle}
+              body={source.body}
+              fields={order}
+              values={fill.values}
+              currentId={currentId}
+              width={emailWidth}
+              onInsert={change}
+            />
+            <PaneDivider
+              onResize={setDraftWidth}
+              onCommit={(width) => {
+                setDraftWidth(null)
+                dispatch({ type: 'preferences-set', preferences: { fillEmailWidth: width } })
+              }}
+            />
+          </>
+        )}
         <FormCanvas
           template={template}
           fill={fill}
@@ -221,7 +231,7 @@ type FillStatusProps = {
   templates: ReadonlyArray<TemplateSummary> | null
   templateId: string
   load: TemplateDefinitionLoad
-  document: DriveDocumentLoad
+  document: SourceLoad
   picking: boolean
   onPick: (id: string) => void
   onStartPicking: () => void
@@ -266,7 +276,14 @@ function FillStatus(props: FillStatusProps): React.JSX.Element {
   return <LoadingStatus text="Sto preparando il modulo…" />
 }
 
-function sourceView(document: DriveDocumentLoad): SourceView | null {
+function fillStart(document: SourceLoad): FillStart | null {
+  if (document.status === 'none') {
+    return BLANK_START
+  }
+  return document.status === 'ready' ? { document: document.source } : null
+}
+
+function sourceView(document: SourceLoad): SourceView | null {
   return document.status === 'ready'
     ? {
         title: sourceTitle(document.document),
@@ -276,36 +293,35 @@ function sourceView(document: DriveDocumentLoad): SourceView | null {
     : null
 }
 
-function DriveFillView({
+function FillView({
   target,
   fill,
   defaultId,
   savedWidth,
+  document,
+  onRetryDocument,
   dispatch
-}: DriveFillProps): React.JSX.Element {
-  const [attempt, setAttempt] = useState(0)
-  const document = useDriveDocument(target.fileId, attempt)
+}: FillViewProps & {
+  document: SourceLoad
+  onRetryDocument: () => void
+}): React.JSX.Element {
   const { templates } = useTemplates()
   const [pickedId, setPickedId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
-  const fillKey = driveFillKey(target.fileId)
+  const fillKey = formFillKey(target)
   const templateId = pickedId ?? fill?.templateId ?? target.templateId
   const load = useTemplateDefinition(templateId)
   const template = load.status === 'ready' ? load.template : null
-  useStartFill(
-    fillKey,
-    document.status === 'ready' ? document.source : null,
-    fill,
-    template,
-    dispatch
-  )
+  const start = fillStart(document)
+  useStartFill(fillKey, start, fill, template, dispatch)
   const source = sourceView(document)
+  const sourceReady = start !== null
   const ready = !picking && template && fill?.templateId === template.id ? fill : null
   const order = template ? formOrder(template.fields) : []
   const missing = ready ? missingRequired(order, ready.values) : []
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [opened, setOpened] = useState(false)
-  if (ready && source && !opened && order.length > 0) {
+  if (ready && sourceReady && !opened && order.length > 0) {
     setOpened(true)
     setCurrentId(order[0].id)
   }
@@ -328,7 +344,7 @@ function DriveFillView({
         title={TITLE}
         actions={
           ready &&
-          source && (
+          sourceReady && (
             <NextButton
               progress={filledShare(order, ready.values)}
               missing={missing}
@@ -338,7 +354,7 @@ function DriveFillView({
         }
       />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-4">
-        {template && ready && source ? (
+        {template && ready && sourceReady ? (
           <FillForm
             fillKey={fillKey}
             source={source}
@@ -362,7 +378,7 @@ function DriveFillView({
             onPick={pick}
             onStartPicking={() => setPicking(true)}
             onCancelPicking={() => setPicking(false)}
-            onRetryDocument={() => setAttempt((value) => value + 1)}
+            onRetryDocument={onRetryDocument}
           />
         )}
       </main>
@@ -409,19 +425,36 @@ function NextButton({
   )
 }
 
+function DriveSourceFillView({
+  source,
+  ...props
+}: FillViewProps & { source: DriveFileRef }): React.JSX.Element {
+  const [attempt, setAttempt] = useState(0)
+  const document = useDriveDocument(source.fileId, attempt)
+  return (
+    <FillView
+      {...props}
+      document={document}
+      onRetryDocument={() => setAttempt((value) => value + 1)}
+    />
+  )
+}
+
 export function FillScreen({ state, dispatch }: FillScreenProps): React.JSX.Element {
-  const target = state.templates.driveFill
+  const target = state.templates.formFill
   if (!target) {
     return <></>
   }
-  return (
-    <DriveFillView
-      key={target.fileId}
-      target={target}
-      fill={state.shared.fills[driveFillKey(target.fileId)]}
-      defaultId={state.shared.preferences.defaultTemplateId}
-      savedWidth={state.shared.preferences.fillEmailWidth}
-      dispatch={dispatch}
-    />
+  const props: FillViewProps = {
+    target,
+    fill: state.shared.fills[formFillKey(target)],
+    defaultId: state.shared.preferences.defaultTemplateId,
+    savedWidth: state.shared.preferences.fillEmailWidth,
+    dispatch
+  }
+  return target.source ? (
+    <DriveSourceFillView key={formFillKey(target)} source={target.source} {...props} />
+  ) : (
+    <FillView key={formFillKey(target)} {...props} document={NO_SOURCE} onRetryDocument={noRetry} />
   )
 }

@@ -30,6 +30,7 @@ export type FillValues = {
 
 export type FillDraft = FillValues & {
   readonly templateId: string
+  readonly edited?: true
   readonly others?: Readonly<Record<string, FillValues>>
 }
 
@@ -122,6 +123,7 @@ function startFill(state: SharedState, action: FillStarted): SharedState {
       ...state.fills,
       [action.key]: {
         templateId: action.templateId,
+        ...(current?.edited && { edited: true }),
         ...started,
         ...(Object.keys(rest).length > 0 && { others: rest })
       }
@@ -136,12 +138,15 @@ function changeFillValue(
   value: TemplateValue
 ): SharedState {
   const fill = state.fills[key]
-  if (!fill) {
+  if (!fill || fill.values[fieldId] === value) {
     return state
   }
   return {
     ...state,
-    fills: { ...state.fills, [key]: { ...fill, values: { ...fill.values, [fieldId]: value } } }
+    fills: {
+      ...state.fills,
+      [key]: { ...fill, edited: true, values: { ...fill.values, [fieldId]: value } }
+    }
   }
 }
 

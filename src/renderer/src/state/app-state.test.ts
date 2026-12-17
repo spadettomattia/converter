@@ -7,13 +7,16 @@ import {
   goForwardAction,
   goToTemplates,
   openApp,
+  discardTemplateFill,
   openDriveFolder,
+  resumeTemplateFill,
   openTemplate
 } from '@renderer/intents/intents'
 import { backTarget, forwardTarget } from '@renderer/shell/apps'
 
 import {
   appReducer,
+  appsInProgress,
   backLocation,
   currentDriveFolder,
   driveFillKey,
@@ -197,7 +200,7 @@ describe('intents between apps', () => {
     const filling = reduceUntouched(fillFromDriveFile(DOCUMENT_FILE, 'ods'), started)
 
     expect(filling.shell.active).toBe('templates')
-    expect(filling.templates.driveFill).toEqual({ ...DOCUMENT_FILE, templateId: 'ods' })
+    expect(filling.templates.formFill).toEqual({ source: DOCUMENT_FILE, templateId: 'ods' })
     expect(filling.templates.nav.current).toEqual({ route: { screen: 'fill' }, origin: 'drive' })
     expect(filling.shared.fills[driveFillKey('doc-1')]).toBeUndefined()
     expect(backTarget(filling)).toEqual({ text: 'Drive', label: 'Torna a Drive' })
@@ -278,8 +281,67 @@ describe('intents between apps', () => {
 
     const back = appReducer(opened, goBackAction)
     expect(openTemplateId(back.templates)).toBeNull()
-    expect(forwardTarget(back)).toEqual({ text: 'Modello', label: 'Avanti: Modello' })
-    expect(openTemplateId(appReducer(back, goForwardAction).templates)).toBe('tpl-1')
+    expect(forwardTarget(back)).toBeNull()
+    expect(openTemplateId(appReducer(back, goForwardAction).templates)).toBeNull()
+  })
+
+  it('never offers Avanti in Modelli, where Riprendi takes back to a form', () => {
+    const away = run(
+      initialState,
+      openApp('drive'),
+      fillFromDriveFile(DOCUMENT_FILE, 'ods'),
+      goBackAction,
+      openApp('templates')
+    )
+
+    expect(away.templates.nav.forward).toHaveLength(1)
+    expect(forwardTarget(away)).toBeNull()
+    expect(appReducer(away, goForwardAction)).toBe(away)
+  })
+
+  it('never offers Avanti in Google Drive, where folders are browsed in the explorer', () => {
+    const back = run(initialState, openApp('email'), openDriveFolder(FOLDER, 'email'), goBackAction)
+    const drive = appReducer(back, openApp('drive'))
+
+    expect(drive.drive.nav.forward).toHaveLength(1)
+    expect(forwardTarget(drive)).toBeNull()
+    expect(appReducer(drive, goForwardAction)).toBe(drive)
+  })
+
+  it('marks the apps where a conversion or a form is left unfinished', () => {
+    const filling = run(initialState, openApp('drive'), fillFromDriveFile(DOCUMENT_FILE, 'ods'), {
+      type: 'fill-started',
+      key: driveFillKey('doc-1'),
+      templateId: 'ods',
+      values: {}
+    })
+    const written = appReducer(filling, {
+      type: 'fill-value-changed',
+      key: driveFillKey('doc-1'),
+      fieldId: 'capo',
+      value: 'Rossi'
+    })
+
+    expect(appsInProgress(initialState)).toEqual([])
+    expect(appsInProgress(filling)).toEqual([])
+    expect(appsInProgress(written)).toEqual(['templates'])
+    expect(appsInProgress(appReducer(written, discardTemplateFill))).toEqual([])
+    expect(appReducer(written, discardTemplateFill).shared.fills).toEqual({})
+  })
+
+  it('takes Riprendi back to the form left unfinished', () => {
+    const away = run(
+      initialState,
+      openApp('drive'),
+      fillFromDriveFile(DOCUMENT_FILE, 'ods'),
+      goBackAction,
+      openApp('templates')
+    )
+
+    const resumed = appReducer(away, resumeTemplateFill)
+
+    expect(resumed.shell.active).toBe('templates')
+    expect(resumed.templates.nav.current.route).toEqual({ screen: 'fill' })
   })
 })
 

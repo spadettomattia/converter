@@ -15,6 +15,9 @@ export type Intent =
       readonly file: DriveFileRef
       readonly templateId: string
     }
+  | { readonly type: 'template-fill-started'; readonly templateId: string }
+  | { readonly type: 'template-fill-resumed' }
+  | { readonly type: 'template-fill-discarded' }
   | { readonly type: 'template-opened'; readonly id: string }
   | { readonly type: 'templates-opened'; readonly from: AppId }
 
@@ -35,6 +38,13 @@ export function openDriveFolder(folder: ChosenFolder, from: AppId): Intent {
 export function fillFromDriveFile(file: DriveFileRef, templateId: string): Intent {
   return { type: 'drive-file-fill-started', file, templateId }
 }
+
+export function fillTemplate(templateId: string): Intent {
+  return { type: 'template-fill-started', templateId }
+}
+
+export const resumeTemplateFill: Intent = { type: 'template-fill-resumed' }
+export const discardTemplateFill: Intent = { type: 'template-fill-discarded' }
 
 export function openTemplate(id: string): Intent {
   return { type: 'template-opened', id }

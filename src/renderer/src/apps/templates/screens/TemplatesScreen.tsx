@@ -4,6 +4,7 @@ import type { TemplateSummary } from '@shared/template'
 
 import { LoadingState } from '@renderer/apps/email/components/EmailListStates'
 import { RemoveTemplateDialog } from '@renderer/apps/templates/components/RemoveTemplateDialog'
+import { TemplateViewDialog } from '@renderer/apps/templates/components/TemplateViewDialog'
 import { Banner } from '@renderer/components/ui/banner'
 import { DataListAction, DataListColumns, DataListRow } from '@renderer/components/ui/data-list'
 import { Icon } from '@renderer/components/ui/icon'
@@ -14,9 +15,14 @@ import {
   templateDetail,
   TEMPLATES_LIST_ERROR
 } from '@renderer/lib/template-messages'
-import { openTemplate } from '@renderer/intents/intents'
+import {
+  discardTemplateFill,
+  fillTemplate,
+  openTemplate,
+  resumeTemplateFill
+} from '@renderer/intents/intents'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
-import type { AppAction, AppState } from '@renderer/state/app-state'
+import { unfinishedFormFill, type AppAction, type AppState } from '@renderer/state/app-state'
 
 type TemplatesScreenProps = {
   state: AppState
@@ -84,6 +90,8 @@ function NewTemplateRow({
 type TemplateRowProps = {
   template: TemplateSummary
   isDefault: boolean
+  onView: () => void
+  onFill: () => void
   onEdit: () => void
   onToggleDefault: () => void
   onDuplicate: () => void
@@ -93,6 +101,8 @@ type TemplateRowProps = {
 function TemplateRow({
   template,
   isDefault,
+  onView,
+  onFill,
   onEdit,
   onToggleDefault,
   onDuplicate,
@@ -105,10 +115,19 @@ function TemplateRow({
         <>
           <DataListAction
             icon="edit"
-            label="Modifica i campi"
+            label="Modifica"
             variant="tonal"
+            aria-label={`Modifica i campi di «${template.name}»`}
             data-testid={`template-edit-${template.id}`}
             onClick={onEdit}
+          />
+          <DataListAction
+            icon="assignment"
+            label="Compila"
+            variant="tertiary"
+            aria-label={`Compila «${template.name}»`}
+            data-testid={`template-fill-${template.id}`}
+            onClick={onFill}
           />
         </>
       }
@@ -130,7 +149,8 @@ function TemplateRow({
     >
       <button
         type="button"
-        onClick={onEdit}
+        data-testid={`template-open-${template.id}`}
+        onClick={onView}
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 rounded-md px-4 py-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
       >
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
@@ -155,6 +175,7 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
   const [dragging, setDragging] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<TemplateSummary | null>(null)
   const [removing, setRemoving] = useState<TemplateSummary | null>(null)
   const defaultId = state.shared.preferences.defaultTemplateId
 
@@ -188,11 +209,27 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
   }
 
   const error = importError ?? (failed ? TEMPLATES_LIST_ERROR : null)
+  const formFill = unfinishedFormFill(state)
 
   return (
     <>
       <TopAppBar title="Modelli" />
       <main className="flex min-h-0 flex-1 flex-col px-7 pt-4 pb-5">
+        {formFill && (
+          <Banner
+            variant="info"
+            icon="pending_actions"
+            className="mb-3"
+            data-testid="templates-fill-pending"
+            actionLabel="Riprendi"
+            onAction={() => dispatch(resumeTemplateFill)}
+            secondaryActionLabel="Elimina"
+            onSecondaryAction={() => dispatch(discardTemplateFill)}
+          >
+            <b>Hai un modulo da finire</b>
+            {formFill.source ? ` partendo da «${formFill.source.name}».` : '.'}
+          </Banner>
+        )}
         {error && (
           <Banner data-testid="templates-error" className="mt-4">
             {error}
@@ -233,6 +270,8 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
                   key={template.id}
                   template={template}
                   isDefault={template.id === defaultId}
+                  onView={() => setViewing(template)}
+                  onFill={() => dispatch(fillTemplate(template.id))}
                   onEdit={() => dispatch(openTemplate(template.id))}
                   onToggleDefault={() => setDefault(template.id === defaultId ? null : template.id)}
                   onDuplicate={() => void startDuplicate(template.id)}
@@ -243,6 +282,14 @@ export function TemplatesScreen({ state, dispatch }: TemplatesScreenProps): Reac
             </ul>
           )}
         </div>
+        {viewing && (
+          <TemplateViewDialog
+            template={viewing}
+            onFill={() => dispatch(fillTemplate(viewing.id))}
+            onEdit={() => dispatch(openTemplate(viewing.id))}
+            onClose={() => setViewing(null)}
+          />
+        )}
         {removing && (
           <RemoveTemplateDialog
             template={removing}

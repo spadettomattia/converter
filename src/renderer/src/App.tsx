@@ -8,8 +8,9 @@ import { NavigationProvider } from '@renderer/shell/NavigationProvider'
 import { NavigationRail } from '@renderer/shell/NavigationRail'
 import { TitleBar } from '@renderer/shell/TitleBar'
 import { UpdateBanner } from '@renderer/shell/UpdateBanner'
+import { useTitleBarDim } from '@renderer/shell/use-title-bar-dim'
 import { useUpdateReady } from '@renderer/shell/use-update-ready'
-import { appReducer, initialState, type AppState } from '@renderer/state/app-state'
+import { appReducer, appsInProgress, initialState, type AppState } from '@renderer/state/app-state'
 
 function withSavedPreferences(state: AppState): AppState {
   return { ...state, shared: { ...state.shared, preferences: loadPreferences() } }
@@ -18,6 +19,7 @@ function withSavedPreferences(state: AppState): AppState {
 function App(): React.JSX.Element {
   const [state, dispatch] = useReducer(appReducer, initialState, withSavedPreferences)
   const readyVersion = useUpdateReady()
+  useTitleBarDim()
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const { preferences } = state.shared
 
@@ -35,6 +37,7 @@ function App(): React.JSX.Element {
         <div className="flex h-full">
           <NavigationRail
             active={state.shell.active}
+            pending={appsInProgress(state)}
             theme={preferences.theme}
             onOpenApp={(app) => dispatch(openApp(app))}
             onThemeChange={(theme) => dispatch({ type: 'preferences-set', preferences: { theme } })}

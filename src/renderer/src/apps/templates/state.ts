@@ -5,7 +5,7 @@ import {
   type AppId,
   type History
 } from '@renderer/shell/history'
-import type { ChosenFolder } from '@renderer/state/shared-state'
+import { driveFillKey, type ChosenFolder } from '@renderer/state/shared-state'
 
 export type TemplatesRoute =
   | { readonly screen: 'list' }
@@ -21,11 +21,16 @@ export type DriveFileRef = {
   readonly folder: ChosenFolder | null
 }
 
-export type DriveFill = DriveFileRef & { readonly templateId: string }
+export type FormFill = {
+  readonly templateId: string
+  readonly source: DriveFileRef | null
+}
+
+export const BLANK_FILL_KEY = 'blank'
 
 export type TemplatesState = {
   readonly nav: History<TemplatesRoute>
-  readonly driveFill: DriveFill | null
+  readonly formFill: FormFill | null
 }
 
 export type TemplatesAction = { readonly type: 'drive-fill-step-set'; readonly step: DriveFillStep }
@@ -34,7 +39,7 @@ export const TEMPLATES_ROOT: TemplatesRoute = { screen: 'list' }
 
 export const initialTemplatesState: TemplatesState = {
   nav: startHistory(TEMPLATES_ROOT),
-  driveFill: null
+  formFill: null
 }
 
 export function openTemplateId(state: TemplatesState): string | null {
@@ -53,18 +58,26 @@ export function showTemplateList(state: TemplatesState, origin?: AppId): Templat
   return { ...state, nav }
 }
 
-export function startDriveFill(
+export function formFillKey(fill: FormFill): string {
+  return fill.source ? driveFillKey(fill.source.fileId) : BLANK_FILL_KEY
+}
+
+export function startFormFill(
   state: TemplatesState,
-  fill: DriveFill,
+  fill: FormFill,
   origin?: AppId
 ): TemplatesState {
-  return { nav: pushRoute(state.nav, { screen: 'fill' }, origin), driveFill: fill }
+  return { nav: pushRoute(state.nav, { screen: 'fill' }, origin), formFill: fill }
+}
+
+export function resumeFormFill(state: TemplatesState): TemplatesState {
+  return state.formFill ? { ...state, nav: navigateTo(state.nav, { screen: 'fill' }) } : state
 }
 
 export function templatesReducer(state: TemplatesState, action: TemplatesAction): TemplatesState {
   switch (action.type) {
     case 'drive-fill-step-set':
-      return state.driveFill
+      return state.formFill
         ? {
             ...state,
             nav: navigateTo(state.nav, { screen: action.step === 'fill' ? 'fill' : 'fill-folder' })

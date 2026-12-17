@@ -11,15 +11,17 @@ const MATERIAL_SYMBOLS_TYPES = createRequire(import.meta.url).resolve('material-
 const SOURCE_FILE = /\.tsx?$/
 const TEST_FILE = /\.test\.tsx?$|^test[\\/]/
 const QUOTED_NAME = /(['"`])([a-z0-9_]+)\1/g
+const LEGACY_NAMES = ['expand_less', 'expand_more', 'system_update']
 
 const iconNames = JSON.parse(readFileSync(ICON_NAMES_PATH, 'utf8'))
 
-const materialSymbols = new Set(
-  Array.from(
+const materialSymbols = new Set([
+  ...Array.from(
     readFileSync(MATERIAL_SYMBOLS_TYPES, 'utf8').matchAll(/"([^"]+)"/g),
     (match) => match[1]
-  )
-)
+  ),
+  ...LEGACY_NAMES
+])
 
 const rendererSources = readdirSync(RENDERER_DIR, { recursive: true })
   .filter((path) => SOURCE_FILE.test(path) && !TEST_FILE.test(path))

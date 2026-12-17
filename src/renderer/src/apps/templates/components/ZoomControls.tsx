@@ -2,6 +2,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import type { PageZoom } from '@renderer/apps/templates/hooks/use-page-zoom'
 import { MAX_SCALE, MIN_SCALE } from '@renderer/lib/page-zoom'
+import { shortcutLabel } from '@renderer/lib/shortcuts'
 import { cn } from '@renderer/lib/utils'
 
 type ZoomControlsProps = {
@@ -20,8 +21,8 @@ export function ZoomControls({ zoom, className }: ZoomControlsProps): React.JSX.
       <Button
         variant="text"
         size="icon"
-        aria-label="Riduci (Ctrl −)"
-        title="Riduci (Ctrl −)"
+        aria-label={`Riduci (${shortcutLabel('zoom-out')})`}
+        title={`Riduci (${shortcutLabel('zoom-out')})`}
         data-testid="zoom-out"
         className="text-on-surface-variant"
         disabled={zoom.scale <= MIN_SCALE}
@@ -35,8 +36,8 @@ export function ZoomControls({ zoom, className }: ZoomControlsProps): React.JSX.
       <Button
         variant="text"
         size="icon"
-        aria-label="Ingrandisci (Ctrl +)"
-        title="Ingrandisci (Ctrl +)"
+        aria-label={`Ingrandisci (${shortcutLabel('zoom-in')})`}
+        title={`Ingrandisci (${shortcutLabel('zoom-in')})`}
         data-testid="zoom-in"
         className="text-on-surface-variant"
         disabled={zoom.scale >= MAX_SCALE}
@@ -47,8 +48,8 @@ export function ZoomControls({ zoom, className }: ZoomControlsProps): React.JSX.
       <Button
         variant="text"
         size="icon"
-        aria-label="Adatta alla larghezza (Ctrl 0)"
-        title="Adatta alla larghezza (Ctrl 0)"
+        aria-label={`Adatta alla larghezza (${shortcutLabel('zoom-fit')})`}
+        title={`Adatta alla larghezza (${shortcutLabel('zoom-fit')})`}
         data-testid="zoom-fit"
         data-active={zoom.fitted || undefined}
         className={cn(

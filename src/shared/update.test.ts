@@ -13,6 +13,19 @@ describe('parseUpdateReadyInfo', () => {
     })
   })
 
+  it('keeps the manual download delivery', () => {
+    expect(parseUpdateReadyInfo({ version: '1.2.3', delivery: 'download' })).toEqual({
+      version: '1.2.3',
+      delivery: 'download'
+    })
+  })
+
+  it('ignores an unknown delivery', () => {
+    expect(parseUpdateReadyInfo({ version: '1.2.3', delivery: 'other' })).toEqual({
+      version: '1.2.3'
+    })
+  })
+
   it.each([
     ['null', null],
     ['undefined', undefined],

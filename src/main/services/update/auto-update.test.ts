@@ -179,4 +179,62 @@ describe('createUpdateService', () => {
 
     expect(updater.quitAndInstall).not.toHaveBeenCalled()
   })
+
+  describe('with manual download', () => {
+    function setupManual(): Harness & { readonly openDownloadPage: ReturnType<typeof vi.fn> } {
+      const updater = new FakeUpdater()
+      const notifyReady = vi.fn<UpdateServiceDeps['notifyReady']>()
+      const logError = vi.fn<UpdateServiceDeps['logError']>()
+      const openDownloadPage = vi.fn()
+      const service = createUpdateService({
+        isPackaged: true,
+        updater,
+        delivery: 'download',
+        openDownloadPage,
+        notifyReady,
+        logError
+      })
+      return { updater, notifyReady, logError, service, openDownloadPage }
+    }
+
+    it('only checks, without downloading or installing on quit', () => {
+      const { updater, service } = setupManual()
+
+      service.start()
+
+      expect(updater.autoDownload).toBe(false)
+      expect(updater.autoInstallOnAppQuit).toBe(false)
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
+    })
+
+    it('announces an available version as a manual download', () => {
+      const { updater, notifyReady, service } = setupManual()
+      service.start()
+
+      updater.emit('update-available', { version: '1.4.0' })
+
+      expect(notifyReady).toHaveBeenCalledWith({ version: '1.4.0', delivery: 'download' })
+      expect(service.getState()).toEqual({ readyVersion: '1.4.0', delivery: 'download' })
+    })
+
+    it('opens the download page instead of installing', () => {
+      const { updater, service, openDownloadPage } = setupManual()
+      service.start()
+      updater.emit('update-available', { version: '1.4.0' })
+
+      service.install()
+
+      expect(openDownloadPage).toHaveBeenCalledTimes(1)
+      expect(updater.quitAndInstall).not.toHaveBeenCalled()
+    })
+
+    it('does not open the download page before an update is found', () => {
+      const { service, openDownloadPage } = setupManual()
+      service.start()
+
+      service.install()
+
+      expect(openDownloadPage).not.toHaveBeenCalled()
+    })
+  })
 })

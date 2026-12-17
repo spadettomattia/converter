@@ -16,6 +16,21 @@ describe('UpdateBanner', () => {
     expect(screen.getByTestId('update-install')).toHaveTextContent('Riavvia e aggiorna')
   })
 
+  it('asks to download the update by hand when it cannot install itself', async () => {
+    const api = installMockApi()
+    render(<UpdateBanner version="1.4.0" delivery="download" onDismiss={vi.fn()} />)
+
+    const banner = screen.getByTestId('update-banner')
+    expect(banner).toHaveTextContent(`È disponibile una nuova versione di ${SUITE_NAME} (1.4.0).`)
+    expect(banner).toHaveTextContent("Scaricala e sostituisci l'app nella cartella Applicazioni.")
+    expect(screen.getByTestId('update-install')).toHaveTextContent('Scarica')
+
+    await userEvent.click(screen.getByTestId('update-install'))
+
+    expect(api.installUpdate).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByTestId('update-install')).toBeEnabled())
+  })
+
   it('asks the main process to install and shows the pending state', async () => {
     let finish: () => void = () => undefined
     const api = installMockApi({

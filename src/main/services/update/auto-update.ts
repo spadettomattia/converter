@@ -1,5 +1,6 @@
 import {
   parseUpdateReadyInfo,
+  type UpdateDelivery,
   type UpdateReadyInfo,
   type UpdateState
 } from '../../../shared/update'
@@ -9,7 +10,7 @@ export const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 export interface AppUpdater {
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
-  on(event: 'update-downloaded', listener: (info: unknown) => void): unknown
+  on(event: 'update-downloaded' | 'update-available', listener: (info: unknown) => void): unknown
   on(event: 'error', listener: (error: Error) => void): unknown
   checkForUpdates(): Promise<unknown>
   quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void
@@ -18,6 +19,8 @@ export interface AppUpdater {
 export type UpdateServiceDeps = {
   readonly isPackaged: boolean
   readonly updater: AppUpdater
+  readonly delivery?: UpdateDelivery
+  readonly openDownloadPage?: () => void
   readonly notifyReady: (info: UpdateReadyInfo) => void
   readonly logError: (error: unknown) => void
 }
@@ -32,6 +35,8 @@ export type UpdateService = {
 export function createUpdateService({
   isPackaged,
   updater,
+  delivery = 'install',
+  openDownloadPage = () => undefined,
   notifyReady,
   logError
 }: UpdateServiceDeps): UpdateService {
@@ -50,15 +55,16 @@ export function createUpdateService({
     if (!isPackaged || timer !== null) {
       return
     }
-    updater.autoDownload = true
-    updater.autoInstallOnAppQuit = true
-    updater.on('update-downloaded', (payload) => {
-      const info = parseUpdateReadyInfo(payload)
-      if (!info) {
+    const manual = delivery === 'download'
+    updater.autoDownload = !manual
+    updater.autoInstallOnAppQuit = !manual
+    updater.on(manual ? 'update-available' : 'update-downloaded', (payload) => {
+      const parsed = parseUpdateReadyInfo(payload)
+      if (!parsed) {
         return
       }
-      readyVersion = info.version
-      notifyReady(info)
+      readyVersion = parsed.version
+      notifyReady(manual ? { version: parsed.version, delivery } : { version: parsed.version })
     })
     updater.on('error', logError)
     check()
@@ -76,8 +82,15 @@ export function createUpdateService({
     if (!isPackaged || readyVersion === null) {
       return
     }
+    if (delivery === 'download') {
+      openDownloadPage()
+      return
+    }
     updater.quitAndInstall(false, true)
   }
 
-  return { start, stop, getState: () => ({ readyVersion }), install }
+  const getState = (): UpdateState =>
+    delivery === 'download' && readyVersion !== null ? { readyVersion, delivery } : { readyVersion }
+
+  return { start, stop, getState, install }
 }

@@ -18,7 +18,7 @@ function withSavedPreferences(state: AppState): AppState {
 
 function App(): React.JSX.Element {
   const [state, dispatch] = useReducer(appReducer, initialState, withSavedPreferences)
-  const readyVersion = useUpdateReady()
+  const readyUpdate = useUpdateReady()
   useTitleBarDim()
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const { preferences } = state.shared
@@ -44,8 +44,12 @@ function App(): React.JSX.Element {
           />
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <TitleBar />
-            {readyVersion !== null && !updateDismissed && (
-              <UpdateBanner version={readyVersion} onDismiss={() => setUpdateDismissed(true)} />
+            {readyUpdate !== null && !updateDismissed && (
+              <UpdateBanner
+                version={readyUpdate.version}
+                delivery={readyUpdate.delivery}
+                onDismiss={() => setUpdateDismissed(true)}
+              />
             )}
             <AppHost state={state} dispatch={dispatch} />
           </div>

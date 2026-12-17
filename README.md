@@ -1,6 +1,6 @@
 # Converti
 
-Applicazione desktop per Windows che importa file `.eml`, li modifica in un editor semplice e li esporta in PDF, DOCX o DOC. Il documento si può salvare sul computer o caricare su Google Drive.
+Applicazione desktop per Windows e macOS che importa file `.eml`, li modifica in un editor semplice e li esporta in PDF, DOCX o DOC. Il documento si può salvare sul computer o caricare su Google Drive.
 
 ## Download
 
@@ -8,11 +8,27 @@ Scarica l'ultima versione dalla pagina [Releases](https://github.com/spadettomat
 
 L'app non è ancora firmata con un certificato: Windows SmartScreen può mostrare l'avviso "Windows ha protetto il PC". Clicca su "Ulteriori informazioni" e poi su "Esegui comunque".
 
+### macOS
+
+Scarica `Converti-X.Y.Z-mac-arm64.dmg` (Apple Silicon, M1 e successivi) oppure `Converti-X.Y.Z-mac-x64.dmg` (Intel), apri il DMG e trascina Converti in **Applicazioni**. Serve macOS 12 o successivo.
+
+L'app ha solo una firma ad-hoc e non è notarizzata da Apple: al primo avvio macOS avvisa che non può verificarla. Apri **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Se macOS dice che l'app è danneggiata, rimuovi la quarantena:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Converti.app
+```
+
+Differenze rispetto a Windows:
+
+- **Aggiornamenti**: senza firma Apple l'app non può installarsi da sola. Quando esce una nuova versione compare un banner con il pulsante "Scarica", che apre la pagina della release.
+- **Formato .doc**: usa LibreOffice se installato in `/Applications`, altrimenti `textutil` di macOS (sempre presente, ma con una resa più semplice).
+- **Credenziali**: token di Drive e password della posta sono cifrati nel Portachiavi. Dopo un aggiornamento macOS può chiedere una volta il permesso di accedervi.
+
 Informativa sulla privacy: <https://spadettomattia.github.io/converter/privacy.html>
 
 ## Sviluppo
 
-Requisiti: Node.js 22 e Windows.
+Requisiti: Node.js 22, Windows o macOS.
 
 ```bash
 npm ci
@@ -29,10 +45,11 @@ npm run test:coverage
 npm run build
 npm run test:e2e
 npm run build:win
+npm run build:mac
 ```
 
 `npm run test:e2e` usa l'app compilata: esegui prima `npm run build`.
-`npm run build:win` crea l'installer in `release/` senza pubblicarlo.
+`npm run build:win` crea l'installer in `dist/` senza pubblicarlo; `npm run build:mac` crea DMG e ZIP (Apple Silicon e Intel) in `dist/` e va eseguito su un Mac.
 `npm run icons` rigenera le icone in `build/` da `build/icon.svg`.
 
 Le azioni dei workflow sono fissate al commit esatto. Mappatura con le versioni:
@@ -64,7 +81,7 @@ I valori vengono incorporati nell'app durante la build. Senza di essi l'azione "
 
 1. Aggiorna `version` in `package.json`.
 2. Crea il tag `vX.Y.Z` corrispondente e fai il push del tag.
-3. Il workflow `Release` esegue i controlli e compila l'app nel job `build` (senza permessi di scrittura), poi il job `publish` carica installer, `.blockmap` e `latest.yml` in una release di GitHub creata come bozza.
+3. Il workflow `Release` esegue i controlli e compila l'app nei job `build` (Windows) e `build-mac` (macOS), senza permessi di scrittura; poi il job `publish` carica installer, DMG, ZIP, `.blockmap`, `latest.yml` e `latest-mac.yml` in una release di GitHub creata come bozza.
 4. Controlla la bozza e pubblicala a mano: l'aggiornamento automatico vede solo le release pubblicate.
 
 Nelle impostazioni del repository servono i secret `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Per il sito, in Settings > Pages imposta come sorgente "GitHub Actions".

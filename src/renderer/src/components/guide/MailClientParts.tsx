@@ -7,8 +7,8 @@ export function ConnectInConverti({ password }: { password: ReactNode }): React.
   return (
     <GuideStep title="Collega la casella in Converti">
       <p>
-        Nella prima schermata, nel riquadro <b>Collega la tua casella email</b>, premi{' '}
-        <Key>Collega la casella</Key>. Scrivi il tuo indirizzo: Converti riconosce da solo il
+        In <b>Riepilogo</b> o in <b>Email</b>, nel riquadro <b>Collega la tua casella email</b>,
+        premi <Key>Collega la casella</Key>. Scrivi il tuo indirizzo: Converti riconosce da solo il
         servizio.
       </p>
       <p>

@@ -100,6 +100,8 @@ describe('GuideDialog', () => {
       '1. La tua posta',
       '2. Collega Google Drive',
       "3. Metti un'email su Drive",
+      '4. Guarda e stampa',
+      '5. Compila un modulo',
       'Altre cose che puoi fare',
       'Se qualcosa non va'
     ])
@@ -127,12 +129,24 @@ describe('GuideDialog', () => {
     expect(connect).toHaveTextContent('a sinistra')
   })
 
-  it('points to the buttons on the email row instead of a menu', () => {
+  it('points to the menu of the email row to save it on the computer', () => {
     render(<GuideDialog open onClose={vi.fn()} />)
 
     const more = screen.getByTestId('guide-more')
     expect(more).toHaveTextContent('Salva sul computer')
     expect(more).not.toHaveTextContent('Invia per email')
-    expect(more).not.toHaveTextContent('⋮')
+    expect(more).toHaveTextContent('⋮')
+  })
+
+  it('explains how to look at documents and fill a form from the list of templates', () => {
+    render(<GuideDialog open onClose={() => undefined} />)
+
+    const forms = screen.getByTestId('guide-forms')
+    expect(screen.getByTestId('guide-view')).toHaveTextContent('Stampa')
+    expect(forms).toHaveTextContent('Aggiungi un modello da PDF')
+    expect(forms).toHaveTextContent('Compila modulo')
+    expect(forms).toHaveTextContent('Riprendi')
+    expect(forms).toHaveTextContent('Elimina')
+    expect(screen.getByTestId('guide-more')).toHaveTextContent('Account')
   })
 })

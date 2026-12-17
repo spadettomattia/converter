@@ -26,8 +26,7 @@ export function DriveSection(): React.JSX.Element {
           }
         >
           <p>
-            Dalla prima schermata premi <Key>Apri Google Drive</Key>, poi{' '}
-            <Key>Collega Google Drive</Key>.
+            Nella barra a sinistra premi <Key>Drive</Key>, poi <Key>Collega Google Drive</Key>.
           </p>
           <p>
             Si apre il browser: accedi con il tuo account Google e premi <Key>Continua</Key> (o{' '}
@@ -83,9 +82,9 @@ export function UploadSection(): React.JSX.Element {
       <GuideSteps>
         <GuideStep title="Scegli l'email">
           <p>
-            Dalla prima schermata premi <Key>Scegli l&apos;email</Key>. Se hai collegato la casella,
-            scegli la cartella a sinistra; altrimenti vedi le email scaricate nella cartella{' '}
-            <b>Download</b>. Le più recenti sono in cima.
+            Nella barra a sinistra premi <Key>Email</Key>. Se hai collegato la casella, scegli la
+            cartella a sinistra; altrimenti vedi le email scaricate nella cartella <b>Download</b>.
+            Le più recenti sono in cima.
           </p>
         </GuideStep>
         <GuideStep title="Premi «Metti su Drive»">
@@ -130,13 +129,28 @@ export function MoreSection(): React.JSX.Element {
     <GuideSection
       id="guide-more"
       title="Altre cose che puoi fare"
-      lead={
-        <>
-          Sulla riga di ogni email, accanto a <b>Metti su Drive</b>, c&apos;è anche il pulsante{' '}
-          <Key>Salva sul computer</Key>: salva il documento in una cartella del PC.
-        </>
-      }
-    />
+      lead="Qualche scorciatoia per il lavoro di tutti i giorni."
+    >
+      <ul className="flex list-disc flex-col gap-2 pl-5">
+        <li>
+          <b>Salvare sul computer</b>: sulla riga di ogni email, accanto a <b>Metti su Drive</b>,
+          apri il menu <Key>⋮</Key> e premi <Key>Salva sul computer</Key>.
+        </li>
+        <li>
+          <b>Vedere cosa hai fatto</b>: in <Key>Riepilogo</Key> trovi le ultime attività; clicca una
+          riga per tornare allo strumento giusto.
+        </li>
+        <li>
+          <b>Controllare i collegamenti e scegliere il tema</b>: in basso a sinistra premi{' '}
+          <Key>Account</Key>. Vedi se casella email e Google Drive sono collegati e scegli il tema{' '}
+          <b>Sistema</b>, <b>Chiaro</b> o <b>Scuro</b>.
+        </li>
+        <li>
+          <b>Spostarti tra gli strumenti</b>: con <Key>Torna indietro</Key> in alto, oppure con{' '}
+          <Key>Alt</Key> + <Key>←</Key>.
+        </li>
+      </ul>
+    </GuideSection>
   )
 }
 
@@ -171,7 +185,7 @@ const PROBLEMS: ReadonlyArray<{ readonly question: string; readonly answer: Reac
     )
   },
   {
-    question: 'Il pulsante Google Drive è grigio',
+    question: 'Google Drive non si può usare',
     answer:
       'Questa versione dell’app non può collegarsi a Drive. Puoi comunque salvare i documenti sul computer.'
   }

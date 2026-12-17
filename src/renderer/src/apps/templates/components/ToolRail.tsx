@@ -7,6 +7,7 @@ import {
   type EditorState,
   type EditorTool
 } from '@renderer/lib/template-editor'
+import { shortcutLabel } from '@renderer/lib/shortcuts'
 
 const FIELD_TOOLS = ['text', 'multiline', 'date', 'number', 'checkbox'] as const
 
@@ -52,7 +53,7 @@ export function ToolRail({ state, dispatch }: ToolRailProps): React.JSX.Element 
       <div className="mx-1.5 my-1.5 h-px bg-outline-variant" />
       <ToolbarButton
         label="Annulla"
-        description="Annulla l’ultima modifica (Ctrl+Z)"
+        description={`Annulla l’ultima modifica (${shortcutLabel('undo')})`}
         icon="undo"
         testId="tool-undo"
         disabled={state.past.length === 0}
@@ -60,7 +61,7 @@ export function ToolRail({ state, dispatch }: ToolRailProps): React.JSX.Element 
       />
       <ToolbarButton
         label="Ripeti"
-        description="Ripeti la modifica annullata (Ctrl+Y)"
+        description={`Ripeti la modifica annullata (${shortcutLabel('redo')})`}
         icon="redo"
         testId="tool-redo"
         disabled={state.future.length === 0}

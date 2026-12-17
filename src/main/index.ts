@@ -38,7 +38,9 @@ import { registerTemplateHandlers } from './ipc/template-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
 import { logSafeError } from './log-error'
 import { denyAllPermissions } from './session-permissions'
-import { syncTitleBarWithTheme, titleBarOverlayFor, type TitleBarSync } from './title-bar'
+import { applicationMenuPlan } from './app-menu'
+import { syncTitleBarWithTheme, type TitleBarSync } from './title-bar'
+import { usesTitleBarOverlay, windowChromeFor } from './window-chrome'
 import { guardWebContents } from './window-guards'
 import {
   cleanupOldAttachments,
@@ -56,6 +58,8 @@ const APP_USER_MODEL_ID = 'com.emlconverter.app'
 const QUIT_CLEANUP_TIMEOUT_MS = 2_000
 const LEGACY_CLEANUP_TIMEOUT_MS = 2_000
 const USER_DATA_DIR_NAME = 'EML Converter'
+const RELEASES_URL = 'https://github.com/spadettomattia/converter/releases/latest'
+const IS_MAC = process.platform === 'darwin'
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   app.setPath('userData', join(app.getPath('appData'), USER_DATA_DIR_NAME))
@@ -70,6 +74,8 @@ let titleBarSync: TitleBarSync | null = null
 const updateService = createUpdateService({
   isPackaged: app.isPackaged,
   updater: autoUpdater,
+  delivery: IS_MAC ? 'download' : 'install',
+  openDownloadPage: () => void shell.openExternal(RELEASES_URL),
   notifyReady: (info) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send(IPC_CHANNELS.updateReady, info)
@@ -88,9 +94,7 @@ function createWindow(): void {
     icon: appIcon,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: titleBarOverlayFor(nativeTheme.shouldUseDarkColors).color,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: titleBarOverlayFor(nativeTheme.shouldUseDarkColors),
+    ...windowChromeFor(process.platform, nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -102,12 +106,14 @@ function createWindow(): void {
   })
 
   mainWindow = window
-  const windowTitleBar = syncTitleBarWithTheme(window, nativeTheme)
+  const windowTitleBar = usesTitleBarOverlay(process.platform)
+    ? syncTitleBarWithTheme(window, nativeTheme)
+    : null
   titleBarSync = windowTitleBar
 
   window.on('closed', () => {
-    windowTitleBar.stop()
-    if (titleBarSync === windowTitleBar) {
+    windowTitleBar?.stop()
+    if (windowTitleBar && titleBarSync === windowTitleBar) {
       titleBarSync = null
     }
     if (mainWindow === window) {
@@ -132,8 +138,11 @@ function createWindow(): void {
 app.whenReady().then(() => {
   electronApp.setAppUserModelId(APP_USER_MODEL_ID)
   denyAllPermissions(session.defaultSession)
-  if (app.isPackaged) {
+  const menu = applicationMenuPlan(process.platform, app.isPackaged)
+  if (menu.kind === 'none') {
     Menu.setApplicationMenu(null)
+  } else if (menu.kind === 'template') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menu.template))
   }
 
   const store = createEmailStore()
@@ -234,5 +243,7 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
-  app.quit()
+  if (!IS_MAC) {
+    app.quit()
+  }
 })

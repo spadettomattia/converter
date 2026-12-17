@@ -20,6 +20,7 @@
     "test:coverage": "vitest run --coverage",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:win": "electron-vite build && electron-builder --win --publish never",
+    "build:mac": "electron-vite build && electron-builder --mac --publish never",
     "icons": "node scripts/generate-icons.mjs",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "size-report": "node scripts/size-report.mjs"

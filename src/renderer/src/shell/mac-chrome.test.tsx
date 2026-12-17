@@ -33,5 +33,6 @@ describe('window chrome', () => {
     renderOn('MacIntel')
 
     expect(screen.getByTestId('rail-drag-area')).toHaveClass('h-[76px]')
+    expect(screen.getByTestId('rail-logo')).toHaveClass('size-8')
   })
 })

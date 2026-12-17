@@ -2,8 +2,9 @@ import type { BrowserWindowConstructorOptions } from 'electron'
 
 import { titleBarOverlayFor } from './title-bar'
 
-// Centred in the 88px navigation rail, above the logo (which starts 36px from the top).
-const MAC_TRAFFIC_LIGHTS = { x: 18, y: 12 } as const
+// The buttons are about 23px apart: from x 14 the middle one sits on the centre of the 88px
+// navigation rail. y 10 leaves about 20px above the logo, which starts 44px from the top.
+const MAC_TRAFFIC_LIGHTS = { x: 14, y: 10 } as const
 
 type WindowChrome = Pick<
   BrowserWindowConstructorOptions,

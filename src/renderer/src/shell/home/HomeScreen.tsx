@@ -14,6 +14,9 @@ import { cn } from '@renderer/lib/utils'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
 import type { AppAction } from '@renderer/state/app-state'
 
+import { RecentActivity } from './RecentActivity'
+import { useActivity } from './use-activity'
+
 type HomeScreenProps = {
   dispatch: Dispatch<AppAction>
 }
@@ -96,11 +99,12 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
   const [connecting, setConnecting] = useState(false)
   const mailboxAddress = mailbox.status?.connected ? mailbox.status.account.address : null
   const openEmail = (): void => dispatch(chooseEmail())
+  const activity = useActivity()
 
   return (
     <>
-      <TopAppBar title="Inizio" />
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-7 overflow-y-auto px-7 pb-10">
+      <TopAppBar title="Riepilogo" />
+      <main className="flex min-h-0 flex-1 flex-col items-center gap-7 overflow-y-auto px-7 pt-6 pb-10">
         <div className="text-center">
           <h2 className="text-[30px] font-semibold">Cosa vuoi fare?</h2>
           <p className="mt-1.5 text-base text-on-surface-variant">
@@ -150,6 +154,12 @@ export function HomeScreen({ dispatch }: HomeScreenProps): React.JSX.Element {
             onClick={() => dispatch(openApp('templates'))}
           />
         </div>
+        <RecentActivity
+          entries={activity.entries}
+          failed={activity.failed}
+          now={new Date()}
+          onOpen={(app) => (app === 'email' ? openEmail() : dispatch(openApp(app)))}
+        />
         {connecting && (
           <ConnectMailboxDialog
             initialAccount={null}

@@ -44,7 +44,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Modifica il testo' })
   }
 
-  it('starts on Inizio and moves between the apps from the navigation rail', async () => {
+  it('starts on Riepilogo and moves between the apps from the navigation rail', async () => {
     installMockApi()
     render(<App />)
 
@@ -79,7 +79,7 @@ describe('App', () => {
       within(rail)
         .getAllByRole('button')
         .map((button) => button.textContent?.replace(/^[a-z_]+/, ''))
-    ).toEqual(['Inizio', 'Email', 'Drive', 'Modelli', 'Guida', 'Account'])
+    ).toEqual(['Riepilogo', 'Email', 'Drive', 'Modelli', 'Guida', 'Account'])
   })
 
   it('asks how to upload and goes to the folder step, then edits on request', async () => {

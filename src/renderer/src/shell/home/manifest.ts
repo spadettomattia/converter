@@ -3,7 +3,7 @@ import type { AppManifest } from '@renderer/shell/manifest'
 export const homeManifest: AppManifest<null> = {
   id: 'home',
   icon: 'home',
-  label: 'Inizio',
-  returnLabel: "Torna all'inizio",
-  describe: () => ({ text: 'Inizio', backLabel: "Torna all'inizio" })
+  label: 'Riepilogo',
+  returnLabel: 'Torna al riepilogo',
+  describe: () => ({ text: 'Riepilogo', backLabel: 'Torna al riepilogo' })
 }

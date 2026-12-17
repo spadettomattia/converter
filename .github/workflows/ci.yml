@@ -14,15 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify-os:
-    name: verify (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # Required status check of the main branch ruleset.
+  verify:
+    runs-on: windows-latest
     timeout-minutes: 30
-    steps:
+    steps: &verify-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -47,22 +43,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
-          name: e2e-results-${{ matrix.os }}
+          name: e2e-results-${{ runner.os }}
           path: test-results
           if-no-files-found: ignore
 
-  # Required status check of the main branch ruleset: passes only when every OS passed.
-  verify:
-    needs: verify-os
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check every operating system passed
-        env:
-          RESULT: ${{ needs.verify-os.result }}
-        run: |
-          if [ "$RESULT" != "success" ]; then
-            echo "verify-os finished with: $RESULT"
-            exit 1
-          fi
+  # Not required: hosted macOS runners can stay unavailable, so this job reports without blocking.
+  verify-macos:
+    name: verify (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps: *verify-steps

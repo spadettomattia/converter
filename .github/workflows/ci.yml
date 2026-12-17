@@ -14,7 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  verify-os:
+    name: verify (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -49,3 +50,19 @@ jobs:
           name: e2e-results-${{ matrix.os }}
           path: test-results
           if-no-files-found: ignore
+
+  # Required status check of the main branch ruleset: passes only when every OS passed.
+  verify:
+    needs: verify-os
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every operating system passed
+        env:
+          RESULT: ${{ needs.verify-os.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "verify-os finished with: $RESULT"
+            exit 1
+          fi

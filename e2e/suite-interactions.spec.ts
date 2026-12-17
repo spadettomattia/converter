@@ -127,14 +127,14 @@ test('I5: filling from Drive without templates leads to the templates', async ()
 test('goes back across apps with the labelled back button and through each app history', async () => {
   await page.getByTestId('home-templates-go').click()
   await importTemplate()
-  await expect(page.getByTestId('steps-list')).toHaveText(/Modelli/)
+  await expect(page.getByTestId('steps-list')).toHaveAttribute('aria-label', /modelli/i)
   await page.getByTestId('steps-list').click()
 
   await page.getByTestId('nav-drive').click()
   await openClientiOnDrive()
   await page.getByTestId(`explorer-fill-${FAKE_DRIVE.fileId}`).click()
   await expect(page.getByTestId('nav-templates')).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByTestId('steps-list')).toHaveText(/Drive/)
+  await expect(page.getByTestId('steps-list')).toHaveAttribute('aria-label', /drive/i)
 
   await page.getByTestId('steps-list').click()
 

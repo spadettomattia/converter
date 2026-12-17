@@ -54,6 +54,9 @@ const api: RendererApi = {
   proposeTemplateNumber: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesNumber, request),
   fillTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesFill, request),
   duplicateTemplate: (request) => ipcRenderer.invoke(IPC_CHANNELS.templatesDuplicate, request),
+  listActivity: (request) => ipcRenderer.invoke(IPC_CHANNELS.activityList, request ?? {}),
+  clearActivity: () => ipcRenderer.invoke(IPC_CHANNELS.activityClear),
+  setTheme: (mode) => ipcRenderer.invoke(IPC_CHANNELS.themeSet, mode),
   onUpdateReady: (listener) => {
     const handler = (_event: unknown, payload: unknown): void => {
       const info = parseUpdateReadyInfo(payload)

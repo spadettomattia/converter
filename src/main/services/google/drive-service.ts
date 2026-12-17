@@ -151,7 +151,7 @@ export interface DriveService {
   ) => Promise<DriveAttachmentsServiceOutcome>
   readonly readSharing: (fileId: string) => Promise<DriveSharingResult>
   readonly changeSharing: (change: DriveSharingChange) => Promise<DriveSharingResult>
-  readonly trash: (request: DriveTrashRequest) => Promise<DriveTrashResult>
+  readonly trash: (request: DriveTrashRequest) => Promise<DriveTrashOutcome>
   readonly rename: (request: DriveRenameRequest) => Promise<DriveRenameResult>
   readonly history: () => Promise<DriveHistoryResult>
   readonly contacts: () => Promise<DriveContactsResult>
@@ -174,6 +174,10 @@ type DriveSession =
   | { readonly ok: false; readonly reason: 'not-configured' | 'auth-required' }
 
 type DriveTrashFailure = Extract<DriveTrashResult, { readonly ok: false }>['reason']
+
+export type DriveTrashOutcome =
+  | { readonly ok: true; readonly name: string | null }
+  | Extract<DriveTrashResult, { readonly ok: false }>
 type DriveItemChangeResult = DriveTrashResult & DriveRenameResult
 
 type DriveRun<T> =
@@ -413,12 +417,16 @@ export function createDriveService(deps: DriveServiceDeps): DriveService {
     }
   }
 
-  async function moveToTrash(fileId: string): Promise<DriveTrashResult> {
-    const result = await changeItem(fileId, (files) => trashFile(files, fileId))
-    if (result.ok) {
-      shareable.delete(fileId)
+  async function moveToTrash(fileId: string): Promise<DriveTrashOutcome> {
+    const trashed: { name: string | null } = { name: null }
+    const result = await changeItem(fileId, async (files) => {
+      trashed.name = await trashFile(files, fileId)
+    })
+    if (!result.ok) {
+      return result
     }
-    return result
+    shareable.delete(fileId)
+    return { ok: true, name: trashed.name }
   }
 
   async function isShareable(fileId: string): Promise<boolean> {

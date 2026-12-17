@@ -1,0 +1,137 @@
+import { useMemo, useState, type Dispatch } from 'react'
+
+import { DocumentCard } from '@renderer/apps/email/components/DocumentCard'
+import { DriveExplorer } from '@renderer/apps/drive/components/DriveExplorer'
+import { DriveGate } from '@renderer/apps/drive/components/DriveGate'
+import { NewFolderDialog } from '@renderer/apps/drive/components/NewFolderDialog'
+import { FolderUploadAction } from '@renderer/components/FolderUploadAction'
+import { UploadConfirmDialog } from '@renderer/components/UploadConfirmDialog'
+import { emailConfirmText } from '@renderer/lib/upload-confirm-text'
+import { Banner } from '@renderer/components/ui/banner'
+import { Button } from '@renderer/components/ui/button'
+import { Icon } from '@renderer/components/ui/icon'
+import {
+  toExplorerFolder,
+  type ExplorerFolder
+} from '@renderer/apps/drive/hooks/use-drive-explorer'
+import { useDrivePanel } from '@renderer/apps/drive/hooks/use-drive-panel'
+import { useDriveUpload } from '@renderer/apps/email/hooks/use-drive-upload'
+import { buildEditorContent } from '@renderer/lib/editor-content'
+import { joinNames } from '@renderer/lib/share-people'
+import { TopAppBar } from '@renderer/shell/TopAppBar'
+import {
+  selectedReadyFile,
+  type AppAction,
+  type AppState,
+  type ReadyFile
+} from '@renderer/state/app-state'
+
+type FolderScreenProps = {
+  state: AppState
+  dispatch: Dispatch<AppAction>
+}
+
+type FolderStepProps = FolderScreenProps & { file: ReadyFile }
+
+function FolderStep({ state, dispatch, file }: FolderStepProps): React.JSX.Element {
+  const drive = useDrivePanel()
+  const { control, access } = drive
+  const [creating, setCreating] = useState(false)
+  const [confirming, setConfirming] = useState<ExplorerFolder | null>(null)
+  const upload = useDriveUpload({ state, file, dispatch, onAuthRequired: drive.requireAuth })
+  const draft = state.email.drafts[file.key]
+  const content = useMemo(() => draft ?? buildEditorContent(file.document), [draft, file.document])
+  const current = control.current
+  const error = upload.error ?? drive.pickError
+
+  return (
+    <>
+      <TopAppBar title="Scegli la cartella" backDisabled={upload.uploading} />
+      <main className="flex min-h-0 flex-1 flex-col px-7 pt-3 pb-3">
+        {error && (
+          <Banner className="mt-3" data-testid="upload-error">
+            {error}
+          </Banner>
+        )}
+        <div className="mt-3 flex min-h-0 flex-1 gap-4">
+          <DocumentCard
+            file={file}
+            content={content}
+            preferences={state.shared.preferences}
+            disabled={upload.uploading}
+            onPreferencesChange={(preferences) =>
+              dispatch({ type: 'preferences-set', preferences })
+            }
+            onEdit={() => dispatch({ type: 'email-step-set', step: 'edit' })}
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <DriveGate
+              connection={drive.connection}
+              authRequired={drive.needsAuth}
+              onConnected={drive.reconnected}
+            >
+              <DriveExplorer
+                control={control}
+                accessLine={access.sentence}
+                onPickFromDrive={() => void drive.pickFromDrive()}
+                onCreateFolder={() => setCreating(true)}
+                footer={
+                  <FolderUploadAction
+                    folder={current}
+                    uploading={upload.uploading}
+                    onUpload={setConfirming}
+                  />
+                }
+              />
+            </DriveGate>
+          </div>
+        </div>
+      </main>
+      {confirming && (
+        <UploadConfirmDialog
+          description={emailConfirmText(file, state.shared.preferences, confirming.name)}
+          trail={control.trail}
+          sharedWith={access.people}
+          onClose={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null)
+            void upload.upload(confirming.id)
+          }}
+        />
+      )}
+      {creating && (
+        <NewFolderDialog
+          parent={current}
+          accessText={access.people.length > 0 ? joinNames(access.people) : null}
+          onClose={() => setCreating(false)}
+          onCreated={(folder) => {
+            setCreating(false)
+            control.openFolder(toExplorerFolder(folder))
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+export function FolderScreen({ state, dispatch }: FolderScreenProps): React.JSX.Element {
+  const file = selectedReadyFile(state)
+  if (!file) {
+    return (
+      <>
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-7 text-on-surface-variant">
+          Nessuna email scelta.
+          <Button
+            variant="text"
+            size="lg"
+            onClick={() => dispatch({ type: 'email-step-set', step: 'choose' })}
+          >
+            <Icon name="arrow_back" size={20} />
+            Torna all&apos;elenco delle email
+          </Button>
+        </main>
+      </>
+    )
+  }
+  return <FolderStep key={file.key} state={state} dispatch={dispatch} file={file} />
+}

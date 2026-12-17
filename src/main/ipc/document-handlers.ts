@@ -9,6 +9,7 @@ import { FORMAT_INFO } from '../services/document/format-info'
 import { logSafeError } from '../log-error'
 import { prepareAttachmentFiles } from '../services/attachments/attachment-files'
 import { saveAttachmentFiles } from '../services/attachments/save-attachments'
+import type { RecordActivity } from '../services/activity/activity-recorder'
 import type { EmailStore } from '../services/email-store'
 import { electronExportBytes } from './electron-export-bytes'
 import {
@@ -34,9 +35,13 @@ export type ExportHandlerDeps = {
   readonly exportBytes: ExportBytes
   readonly documentsDir: string
   readonly logError: (error: unknown) => void
+  readonly recordActivity: RecordActivity
 }
 
-export type DocumentHandlersConfig = TrustedSenderConfig & { readonly store: EmailStore }
+export type DocumentHandlersConfig = TrustedSenderConfig & {
+  readonly store: EmailStore
+  readonly recordActivity: RecordActivity
+}
 
 const fail = (reason: ExportFailureReason): ExportResult => ({ ok: false, reason })
 
@@ -69,14 +74,16 @@ async function generateAndSave(
   }
   const fileName = basename(path)
   const files = prepareAttachmentFiles(resolved.attachments, [fileName])
-  return {
-    ok: true,
-    fileName,
-    attachments: await saveAttachmentFiles(files, dirname(path), {
-      writeNewFile: deps.writeNewFile,
-      logError: deps.logError
-    })
-  }
+  const attachments = await saveAttachmentFiles(files, dirname(path), {
+    writeNewFile: deps.writeNewFile,
+    logError: deps.logError
+  })
+  await deps.recordActivity({
+    kind: 'document-exported',
+    title: fileName,
+    place: basename(dirname(path))
+  })
+  return { ok: true, fileName, attachments }
 }
 
 export async function handleExportRequest(
@@ -99,7 +106,7 @@ export async function handleExportRequest(
 async function handleTrustedExport(
   event: IpcMainInvokeEvent,
   payload: unknown,
-  store: EmailStore
+  { store, recordActivity }: DocumentHandlersConfig
 ): Promise<ExportResult> {
   const window = BrowserWindow.fromWebContents(event.sender)
   if (!window) {
@@ -113,7 +120,8 @@ async function handleTrustedExport(
     writeNewFile: (path, data) => writeFile(path, data, { flag: 'wx' }),
     exportBytes: electronExportBytes,
     documentsDir: app.getPath('documents'),
-    logError: (error) => logSafeError('Document export failed', error)
+    logError: (error) => logSafeError('Document export failed', error),
+    recordActivity
   })
 }
 
@@ -121,6 +129,6 @@ export function registerDocumentHandlers(config: DocumentHandlersConfig): void {
   const isTrusted = createTrustedSenderCheck(config)
 
   ipcMain.handle(IPC_CHANNELS.exportDocument, (event, payload: unknown) =>
-    isTrusted(event) ? handleTrustedExport(event, payload, config.store) : fail('invalid')
+    isTrusted(event) ? handleTrustedExport(event, payload, config) : fail('invalid')
   )
 }

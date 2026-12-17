@@ -7,6 +7,9 @@ import appIcon from '../../build/icon.png?asset'
 
 import { runBestEffort } from './best-effort'
 import {
+  createAppActivityLog,
+  createAppActivityRecorder,
+  createAppUploadHistoryStore,
   createAppDriveService,
   createAppEmlFolderService,
   createAppMailboxService,
@@ -20,6 +23,8 @@ import {
   pickTemplatePdf,
   removeLegacyDriveFolderFile
 } from './composition-root'
+import { registerActivityHandlers } from './ipc/activity-handlers'
+import { registerThemeHandlers } from './ipc/theme-handlers'
 import { registerAttachmentHandlers } from './ipc/attachment-handlers'
 import { registerDocumentHandlers } from './ipc/document-handlers'
 import { registerDriveDocumentHandlers } from './ipc/drive-document-handlers'
@@ -127,6 +132,11 @@ app.whenReady().then(() => {
   }
 
   const store = createEmailStore()
+  const uploadHistory = createAppUploadHistoryStore()
+  const activityLog = createAppActivityLog(uploadHistory)
+  const recordActivity = createAppActivityRecorder(activityLog)
+  registerActivityHandlers({ store: activityLog, rendererDevUrl, rendererFilePath })
+  registerThemeHandlers({ theme: nativeTheme, rendererDevUrl, rendererFilePath })
   registerEmlHandlers({ store, rendererDevUrl, rendererFilePath })
   registerEmlFolderHandlers({
     service: createAppEmlFolderService(),
@@ -142,7 +152,7 @@ app.whenReady().then(() => {
     rendererDevUrl,
     rendererFilePath
   })
-  registerDocumentHandlers({ store, rendererDevUrl, rendererFilePath })
+  registerDocumentHandlers({ store, recordActivity, rendererDevUrl, rendererFilePath })
 
   const attachmentDeps = createOpenAttachmentDeps()
   registerAttachmentHandlers({
@@ -161,10 +171,11 @@ app.whenReady().then(() => {
     ...createTemplateFiller(templateStore),
     number: createTemplateNumberer(templateStore, counters),
     logError: (error) => logSafeError('Template import failed', error),
+    recordActivity,
     rendererDevUrl,
     rendererFilePath
   })
-  const driveService = createAppDriveService()
+  const driveService = createAppDriveService(uploadHistory)
   registerDriveHandlers({
     store,
     service: driveService,
@@ -172,6 +183,7 @@ app.whenReady().then(() => {
     forms: createAppFormBuilder(templateStore, counters),
     openExternal: (url) => shell.openExternal(url),
     logError: (error) => logSafeError('Google Drive failed', error),
+    recordActivity,
     rendererDevUrl,
     rendererFilePath
   })

@@ -15,6 +15,12 @@ import { createServer } from 'node:http'
 import { basename, join } from 'node:path'
 
 import { logSafeError } from './log-error'
+import {
+  createActivityLogStore,
+  type ActivityLogStore
+} from './services/activity/activity-log-store'
+import { createActivityRecorder, type RecordActivity } from './services/activity/activity-recorder'
+import { seedFromUploads } from './services/activity/upload-history-seed'
 import { buildAuthUrl } from './services/google/auth-url'
 import { googleConfigFromEnv } from './services/google/config'
 import { createDriveService, type DriveService } from './services/google/drive-service'
@@ -22,7 +28,10 @@ import { createGoogleClient, createPkceGenerator } from './services/google/googl
 import { startLoopbackAuthorization } from './services/google/oauth-loopback'
 import type { AtomicTextFileDeps } from './services/google/atomic-text-file'
 import { createRecentFolderStore } from './services/google/recent-folder-store'
-import { createUploadHistoryStore } from './services/google/upload-history-store'
+import {
+  createUploadHistoryStore,
+  type UploadHistoryStore
+} from './services/google/upload-history-store'
 import { createTokenStore } from './services/google/token-store'
 import {
   ATTACHMENTS_DIR_NAME,
@@ -64,6 +73,8 @@ const TOKEN_FILE_NAME = 'google-token.bin'
 const LEGACY_FOLDER_FILE_NAME = 'drive-folder.json'
 const RECENT_FOLDERS_FILE_NAME = 'drive-recent.json'
 const UPLOAD_HISTORY_FILE_NAME = 'drive-history.json'
+const ACTIVITY_LOG_FILE_NAME = 'activity-log.json'
+const ACTIVITY_RECORD_TIMEOUT_MS = 2000
 const MAIL_ACCOUNT_FILE_NAME = 'mail-account.json'
 const MAIL_PASSWORD_FILE_NAME = 'mail-password.bin'
 const TEMPLATES_DIR_NAME = 'templates'
@@ -100,7 +111,30 @@ function userDataTextFile(
   }
 }
 
-export function createAppDriveService(): DriveService {
+export function createAppUploadHistoryStore(): UploadHistoryStore {
+  return createUploadHistoryStore({
+    ...userDataTextFile(UPLOAD_HISTORY_FILE_NAME, 'Drive upload history failed'),
+    now: () => new Date()
+  })
+}
+
+export function createAppActivityLog(history: UploadHistoryStore): ActivityLogStore {
+  return createActivityLogStore({
+    ...userDataTextFile(ACTIVITY_LOG_FILE_NAME, 'Activity log failed'),
+    now: () => new Date(),
+    seed: async () => seedFromUploads((await history.load()).uploads)
+  })
+}
+
+export function createAppActivityRecorder(store: ActivityLogStore): RecordActivity {
+  return createActivityRecorder({
+    store,
+    timeoutMs: ACTIVITY_RECORD_TIMEOUT_MS,
+    logError: logError('Activity log failed')
+  })
+}
+
+export function createAppDriveService(historyStore: UploadHistoryStore): DriveService {
   const config = googleConfigFromEnv()
   return createDriveService({
     config,
@@ -114,10 +148,7 @@ export function createAppDriveService(): DriveService {
       ...userDataTextFile(RECENT_FOLDERS_FILE_NAME, 'Drive recent folders failed'),
       now: () => new Date()
     }),
-    historyStore: createUploadHistoryStore({
-      ...userDataTextFile(UPLOAD_HISTORY_FILE_NAME, 'Drive upload history failed'),
-      now: () => new Date()
-    }),
+    historyStore,
     startAuthorization: (googleConfig, { pickFolder }) =>
       startLoopbackAuthorization({
         createServer,

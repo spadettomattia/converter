@@ -7,7 +7,7 @@ import { syncTitleBarWithTheme, TITLE_BAR_HEIGHT, titleBarOverlayFor } from './t
 describe('titleBarOverlayFor', () => {
   it('uses the light header colors of the app theme', () => {
     expect(titleBarOverlayFor(false)).toEqual({
-      color: '#ededf4',
+      color: '#f9f9ff',
       symbolColor: '#44474e',
       height: TITLE_BAR_HEIGHT
     })
@@ -15,7 +15,7 @@ describe('titleBarOverlayFor', () => {
 
   it('uses the dark header colors of the app theme', () => {
     expect(titleBarOverlayFor(true)).toEqual({
-      color: '#1d2024',
+      color: '#111318',
       symbolColor: '#c4c6d0',
       height: TITLE_BAR_HEIGHT
     })

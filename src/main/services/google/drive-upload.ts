@@ -10,6 +10,7 @@ const FOLDER_FIELDS = `id, name, mimeType, parents, ownedByMe, owners(displayNam
 const LIST_FIELDS = `nextPageToken, files(${FOLDER_FIELDS})`
 const FILE_FIELDS = 'id, name'
 const RENAME_FIELDS = 'id'
+const TRASH_FIELDS = 'name'
 const FOLDER_QUERY = `mimeType='${DRIVE_FOLDER_MIME_TYPE}' and trashed=false`
 const LIST_PAGE_SIZE = 100
 const MAX_LISTED_FOLDERS = 500
@@ -144,8 +145,15 @@ export async function createFolder(
   return { ...data, name: data.name ?? name }
 }
 
-export async function trashFile(files: DriveFilesApi, fileId: string): Promise<void> {
-  await files.update({ fileId, requestBody: { trashed: true }, supportsAllDrives: true })
+export async function trashFile(files: DriveFilesApi, fileId: string): Promise<string | null> {
+  const response = await files.update({
+    fileId,
+    requestBody: { trashed: true },
+    fields: TRASH_FIELDS,
+    supportsAllDrives: true
+  })
+  const name = (response as { readonly data?: { readonly name?: unknown } } | null)?.data?.name
+  return typeof name === 'string' ? name : null
 }
 
 export async function renameFile(

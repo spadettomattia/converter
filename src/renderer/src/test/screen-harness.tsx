@@ -2,12 +2,24 @@ import { render } from '@testing-library/react'
 import { useReducer, type Dispatch } from 'react'
 
 import { TooltipProvider } from '@renderer/components/ui/tooltip'
+import { pushRoute, startHistory, type History } from '@renderer/shell/history'
+import { NavigationProvider } from '@renderer/shell/NavigationProvider'
 import {
   appReducer,
+  EMAIL_ROOT,
   initialState,
   type AppAction,
   type AppState,
-  type ImportedFile
+  type DriveState,
+  type EmailRoute,
+  type EmailState,
+  type EmailStepId,
+  type ImportedFile,
+  type SharedState,
+  type ShellState,
+  type TemplatesRoute,
+  type TemplatesState,
+  TEMPLATES_ROOT
 } from '@renderer/state/app-state'
 import { makeDocument } from '@renderer/test/mock-api'
 import type { EmailDocument } from '@shared/email'
@@ -30,17 +42,42 @@ export function readyFile(document: Partial<EmailDocument> = {}): ImportedFile {
   }
 }
 
+export type StateOverrides = {
+  readonly shell?: ShellState
+  readonly email?: Partial<EmailState>
+  readonly drive?: Partial<DriveState>
+  readonly templates?: Partial<TemplatesState>
+  readonly shared?: Partial<SharedState>
+}
+
+export function emailAt(step: EmailStepId): History<EmailRoute> {
+  const root = startHistory(EMAIL_ROOT)
+  return step === 'choose' ? root : pushRoute(root, { screen: step })
+}
+
+export function templatesAt(...screens: ReadonlyArray<TemplatesRoute>): History<TemplatesRoute> {
+  return screens.reduce(
+    (history, route) => pushRoute(history, route, route.screen === 'fill' ? 'drive' : undefined),
+    startHistory(TEMPLATES_ROOT)
+  )
+}
+
 export function stateFor(
-  overrides: Partial<AppState> = {},
+  overrides: StateOverrides = {},
   document: Partial<EmailDocument> = {}
 ): AppState {
   return {
-    ...initialState,
-    view: 'email',
-    emailStep: 'edit',
-    files: [readyFile(document)],
-    selectedKey: 'k1',
-    ...overrides
+    shell: overrides.shell ?? { active: 'email' },
+    email: {
+      ...initialState.email,
+      nav: emailAt('edit'),
+      files: [readyFile(document)],
+      selectedKey: 'k1',
+      ...overrides.email
+    },
+    drive: { ...initialState.drive, ...overrides.drive },
+    templates: { ...initialState.templates, ...overrides.templates },
+    shared: { ...initialState.shared, ...overrides.shared }
   }
 }
 
@@ -54,15 +91,15 @@ export function renderScreen(
   function Wrapper(): React.JSX.Element {
     const [state, reduce] = useReducer(appReducer, initial)
     current = state
+    const send: Dispatch<AppAction> = (action) => {
+      dispatch(action)
+      reduce(action)
+    }
     return (
       <TooltipProvider>
-        <Screen
-          state={state}
-          dispatch={(action) => {
-            dispatch(action)
-            reduce(action)
-          }}
-        />
+        <NavigationProvider state={state} dispatch={send}>
+          <Screen state={state} dispatch={send} />
+        </NavigationProvider>
       </TooltipProvider>
     )
   }

@@ -86,6 +86,7 @@ type Harness = {
   readonly markUsed: ReturnType<typeof vi.fn>
   readonly openExternal: ReturnType<typeof vi.fn>
   readonly logError: ReturnType<typeof vi.fn>
+  readonly recordActivity: ReturnType<typeof vi.fn>
 }
 
 function setup(configured = true): Harness {
@@ -136,6 +137,7 @@ function setup(configured = true): Harness {
   }))
   const openExternal = vi.fn(async () => undefined)
   const logError = vi.fn()
+  const recordActivity = vi.fn(async () => undefined)
   return {
     emailId,
     deps: {
@@ -144,8 +146,10 @@ function setup(configured = true): Harness {
       exportBytes,
       forms,
       openExternal,
-      logError
+      logError,
+      recordActivity
     },
+    recordActivity,
     forms,
     markUsed,
     service,
@@ -193,6 +197,177 @@ describe('handleDriveSharing', () => {
       reason: 'invalid'
     })
     expect(service.readSharing).not.toHaveBeenCalled()
+  })
+})
+
+const TEMPLATE_ID = '11111111-1111-4111-8111-111111111111'
+
+describe('activity recording', () => {
+  it('records an email put on Drive with its folder and attachments', async () => {
+    const { deps, emailId, service, recordActivity } = setup()
+    service.upload.mockResolvedValueOnce({
+      ok: true,
+      fileName: 'Report Q3.pdf',
+      fileId: SHARE_FILE_ID,
+      folderName: 'Archivio',
+      folderId: KNOWN_FOLDER_ID,
+      attachments: { uploaded: 2, failed: [] }
+    })
+
+    await handleDriveUpload(payload(emailId), deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'email-uploaded',
+      title: 'Report Q3.pdf',
+      target: { fileId: SHARE_FILE_ID, folderId: KNOWN_FOLDER_ID },
+      place: 'Archivio',
+      count: 2
+    })
+  })
+
+  it('records a filled form put on Drive with its template', async () => {
+    const { deps, recordActivity } = setup()
+
+    await handleDriveFormUpload(
+      { folderId: KNOWN_FOLDER_ID, form: { id: TEMPLATE_ID, values: { nome: 'Anna' } } },
+      deps
+    )
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'form-uploaded',
+      title: 'Report Q3.pdf',
+      target: { templateId: TEMPLATE_ID, fileId: 'file-1', folderId: KNOWN_FOLDER_ID },
+      place: 'Archivio'
+    })
+    expect(JSON.stringify(recordActivity.mock.calls)).not.toContain('Anna')
+  })
+
+  it('records the attachments put on Drive under the email subject', async () => {
+    const { deps, emailId, recordActivity } = setup()
+
+    await handleDriveUploadAttachments(
+      { emailId, folderId: KNOWN_FOLDER_ID, attachmentIds: ['att-0'] },
+      deps
+    )
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'attachments-uploaded',
+      title: 'Report: Q3',
+      target: { folderId: KNOWN_FOLDER_ID },
+      count: 1
+    })
+  })
+
+  it('does not record attachments when none was uploaded', async () => {
+    const { deps, emailId, service, recordActivity } = setup()
+    service.uploadAttachments.mockResolvedValueOnce({
+      ok: true,
+      uploaded: 0,
+      failed: [{ id: 'att-0', filename: 'fattura.pdf' }]
+    })
+
+    await handleDriveUploadAttachments(
+      { emailId, folderId: KNOWN_FOLDER_ID, attachmentIds: ['att-0'] },
+      deps
+    )
+
+    expect(recordActivity).not.toHaveBeenCalled()
+  })
+
+  it('records a new folder', async () => {
+    const { deps, recordActivity } = setup()
+
+    await handleDriveCreateFolder({ parentId: KNOWN_FOLDER_ID, name: 'Archivio' }, deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'folder-created',
+      title: 'Archivio',
+      target: { folderId: KNOWN_FOLDER_ID }
+    })
+  })
+
+  it('records a sharing change on a file', async () => {
+    const { deps, recordActivity } = setup()
+
+    await handleDriveChangeSharing({ action: 'link', fileId: SHARE_FILE_ID, enabled: true }, deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'sharing-changed',
+      title: 'Report.pdf',
+      target: { fileId: SHARE_FILE_ID }
+    })
+  })
+
+  it('records a sharing change on a folder with a folder target', async () => {
+    const { deps, service, recordActivity } = setup()
+    service.changeSharing.mockResolvedValueOnce({
+      ok: true,
+      sharing: { ...SHARING, name: 'Clienti', isFolder: true }
+    })
+
+    await handleDriveChangeSharing({ action: 'link', fileId: SHARE_FILE_ID, enabled: false }, deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'sharing-changed',
+      title: 'Clienti',
+      target: { folderId: SHARE_FILE_ID }
+    })
+  })
+
+  it('records a rename with the new name', async () => {
+    const { deps, recordActivity } = setup()
+
+    await handleDriveRename({ fileId: SHARE_FILE_ID, name: ' Nuovo nome ' }, deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({
+      kind: 'item-renamed',
+      title: 'Nuovo nome',
+      target: { fileId: SHARE_FILE_ID }
+    })
+  })
+
+  it('records a trashed item by name, without a target, and hides the name from the renderer', async () => {
+    const { deps, service, recordActivity } = setup()
+    service.trash.mockResolvedValueOnce({ ok: true, name: 'Verbale.pdf' })
+
+    expect(await handleDriveTrash({ fileId: SHARE_FILE_ID }, deps)).toEqual({ ok: true })
+    expect(recordActivity).toHaveBeenCalledWith({ kind: 'item-trashed', title: 'Verbale.pdf' })
+  })
+
+  it('records a trashed item without a known name', async () => {
+    const { deps, service, recordActivity } = setup()
+    service.trash.mockResolvedValueOnce({ ok: true, name: null })
+
+    await handleDriveTrash({ fileId: SHARE_FILE_ID }, deps)
+
+    expect(recordActivity).toHaveBeenCalledWith({ kind: 'item-trashed', title: '' })
+  })
+
+  it('records nothing when an action fails', async () => {
+    const { deps, emailId, service, recordActivity } = setup()
+    const denied = { ok: false, reason: 'access-denied' }
+    service.upload.mockResolvedValue(denied)
+    service.createFolder.mockResolvedValueOnce(denied)
+    service.changeSharing.mockResolvedValueOnce(denied)
+    service.rename.mockResolvedValueOnce(denied)
+    service.trash.mockResolvedValueOnce(denied)
+    service.uploadAttachments.mockResolvedValueOnce(denied)
+
+    await handleDriveUpload(payload(emailId), deps)
+    await handleDriveFormUpload(
+      { folderId: KNOWN_FOLDER_ID, form: { id: TEMPLATE_ID, values: {} } },
+      deps
+    )
+    await handleDriveCreateFolder({ parentId: KNOWN_FOLDER_ID, name: 'Archivio' }, deps)
+    await handleDriveChangeSharing({ action: 'link', fileId: SHARE_FILE_ID, enabled: true }, deps)
+    await handleDriveRename({ fileId: SHARE_FILE_ID, name: 'Nome' }, deps)
+    await handleDriveTrash({ fileId: SHARE_FILE_ID }, deps)
+    await handleDriveUploadAttachments(
+      { emailId, folderId: KNOWN_FOLDER_ID, attachmentIds: ['att-0'] },
+      deps
+    )
+
+    expect(recordActivity).not.toHaveBeenCalled()
   })
 })
 

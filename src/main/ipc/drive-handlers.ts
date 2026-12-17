@@ -24,6 +24,7 @@ import {
   DRIVE_FILE_URL_PREFIX,
   DRIVE_FOLDER_URL_PREFIX
 } from '../services/google/config'
+import type { RecordActivity } from '../services/activity/activity-recorder'
 import type { DriveService } from '../services/google/drive-service'
 import { emailAppProperties } from '../services/google/email-properties'
 import type { EmailStore } from '../services/email-store'
@@ -57,6 +58,7 @@ export type DriveHandlerDeps = {
   readonly forms: FormBuilder
   readonly openExternal: (url: string) => Promise<void>
   readonly logError: (error: unknown) => void
+  readonly recordActivity: RecordActivity
 }
 
 export type DriveHandlersConfig = TrustedSenderConfig & DriveHandlerDeps
@@ -88,7 +90,7 @@ const fail = (
 
 export async function handleDriveUpload(
   payload: unknown,
-  { store, service, exportBytes, logError }: DriveHandlerDeps
+  { store, service, exportBytes, logError, recordActivity }: DriveHandlerDeps
 ): Promise<DriveUploadResult> {
   const resolved = resolveExportRequest(payload, store)
   const folderId = driveFolderIdSchema.safeParse(
@@ -105,11 +107,21 @@ export async function handleDriveUpload(
     return fail(produced.reason)
   }
   const { fileName, mimeType } = documentFileFor(resolved.subject, resolved.format)
-  return service.upload(
+  const result = await service.upload(
     { fileName, mimeType, bytes: produced.bytes, properties: emailAppProperties(resolved.email) },
     folderId.data,
     prepareAttachmentFiles(resolved.attachments, [])
   )
+  if (result.ok) {
+    await recordActivity({
+      kind: 'email-uploaded',
+      title: result.fileName,
+      target: { fileId: result.fileId, folderId: result.folderId },
+      place: result.folderName,
+      count: result.attachments.uploaded
+    })
+  }
+  return result
 }
 
 const formUploadSchema = z.object({
@@ -122,7 +134,7 @@ const FORM_MIME_TYPE = 'application/pdf'
 
 export async function handleDriveFormUpload(
   payload: unknown,
-  { service, forms, logError }: DriveHandlerDeps
+  { service, forms, logError, recordActivity }: DriveHandlerDeps
 ): Promise<DriveUploadResult> {
   const request = formUploadSchema.safeParse(payload)
   if (!request.success) {
@@ -142,13 +154,23 @@ export async function handleDriveFormUpload(
   )
   if (result.ok) {
     await form.markUsed().catch(logError)
+    await recordActivity({
+      kind: 'form-uploaded',
+      title: result.fileName,
+      target: {
+        templateId: request.data.form.id,
+        fileId: result.fileId,
+        folderId: result.folderId
+      },
+      place: result.folderName
+    })
   }
   return result
 }
 
 export async function handleDriveUploadAttachments(
   payload: unknown,
-  { store, service }: DriveHandlerDeps
+  { store, service, recordActivity }: DriveHandlerDeps
 ): Promise<DriveAttachmentsResult> {
   const request = driveAttachmentsRequestSchema.safeParse(payload)
   const email = request.success ? store.get(request.data.emailId) : undefined
@@ -163,10 +185,19 @@ export async function handleDriveUploadAttachments(
   if (!service.isConfigured()) {
     return fail('not-configured')
   }
-  return service.uploadAttachments(
+  const result = await service.uploadAttachments(
     available.filter((file) => requested.has(file.id)),
     request.data.folderId
   )
+  if (result.ok && result.uploaded > 0) {
+    await recordActivity({
+      kind: 'attachments-uploaded',
+      title: email.document.subject,
+      target: { folderId: request.data.folderId },
+      count: result.uploaded
+    })
+  }
+  return result
 }
 
 export function handleDriveListFolders(
@@ -177,12 +208,23 @@ export function handleDriveListFolders(
   return request.success ? service.listFolders(request.data) : Promise.resolve(LIST_REJECTED)
 }
 
-export function handleDriveCreateFolder(
+export async function handleDriveCreateFolder(
   payload: unknown,
-  { service }: DriveHandlerDeps
+  { service, recordActivity }: DriveHandlerDeps
 ): Promise<DriveCreateFolderResult> {
   const request = driveCreateFolderRequestSchema.safeParse(payload)
-  return request.success ? service.createFolder(request.data) : Promise.resolve(CREATE_REJECTED)
+  if (!request.success) {
+    return CREATE_REJECTED
+  }
+  const result = await service.createFolder(request.data)
+  if (result.ok) {
+    await recordActivity({
+      kind: 'folder-created',
+      title: result.folder.name,
+      target: { folderId: result.folder.id }
+    })
+  }
+  return result
 }
 
 export function handleDriveSharing(
@@ -195,28 +237,59 @@ export function handleDriveSharing(
     : Promise.resolve(SHARING_REJECTED)
 }
 
-export function handleDriveChangeSharing(
+export async function handleDriveChangeSharing(
   payload: unknown,
-  { service }: DriveHandlerDeps
+  { service, recordActivity }: DriveHandlerDeps
 ): Promise<DriveSharingResult> {
   const change = driveSharingChangeSchema.safeParse(payload)
-  return change.success ? service.changeSharing(change.data) : Promise.resolve(SHARING_REJECTED)
+  if (!change.success) {
+    return SHARING_REJECTED
+  }
+  const result = await service.changeSharing(change.data)
+  if (result.ok) {
+    const { fileId, name, isFolder } = result.sharing
+    await recordActivity({
+      kind: 'sharing-changed',
+      title: name,
+      target: isFolder ? { folderId: fileId } : { fileId }
+    })
+  }
+  return result
 }
 
-export function handleDriveTrash(
+export async function handleDriveTrash(
   payload: unknown,
-  { service }: DriveHandlerDeps
+  { service, recordActivity }: DriveHandlerDeps
 ): Promise<DriveTrashResult> {
   const request = driveTrashRequestSchema.safeParse(payload)
-  return request.success ? service.trash(request.data) : Promise.resolve(TRASH_REJECTED)
+  if (!request.success) {
+    return TRASH_REJECTED
+  }
+  const result = await service.trash(request.data)
+  if (!result.ok) {
+    return result
+  }
+  await recordActivity({ kind: 'item-trashed', title: result.name ?? '' })
+  return { ok: true }
 }
 
-export function handleDriveRename(
+export async function handleDriveRename(
   payload: unknown,
-  { service }: DriveHandlerDeps
+  { service, recordActivity }: DriveHandlerDeps
 ): Promise<DriveRenameResult> {
   const request = driveRenameRequestSchema.safeParse(payload)
-  return request.success ? service.rename(request.data) : Promise.resolve(RENAME_REJECTED)
+  if (!request.success) {
+    return RENAME_REJECTED
+  }
+  const result = await service.rename(request.data)
+  if (result.ok) {
+    await recordActivity({
+      kind: 'item-renamed',
+      title: request.data.name,
+      target: { fileId: request.data.fileId }
+    })
+  }
+  return result
 }
 
 export function handleDriveCloudStatus(

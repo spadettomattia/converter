@@ -1,15 +1,30 @@
 import type { EmailDocument } from '@shared/email'
 
 import {
+  chooseEmail,
+  fillFromDriveFile,
+  goBackAction,
+  goForwardAction,
+  goToTemplates,
+  openApp,
+  openDriveFolder,
+  openTemplate
+} from '@renderer/intents/intents'
+import { backTarget, forwardTarget } from '@renderer/shell/apps'
+
+import {
   appReducer,
+  backLocation,
+  currentDriveFolder,
   driveFillKey,
+  emailStep,
+  forwardLocation,
   initialState,
+  openTemplateId,
   selectedReadyFile,
-  toImportedFile,
   type AppAction,
   type AppState,
   type DriveUploadDone,
-  type ImportedFile,
   type ReadyFile
 } from './app-state'
 
@@ -26,7 +41,6 @@ const DOCUMENT: EmailDocument = {
   hasBlockedRemoteImages: false
 }
 
-const loading: ImportedFile = { key: 'a', name: 'a.eml', size: 10, status: 'loading' }
 const ready: ReadyFile = {
   key: 'b',
   name: 'b.eml',
@@ -34,13 +48,6 @@ const ready: ReadyFile = {
   status: 'ready',
   emailId: 'id-b',
   document: DOCUMENT
-}
-const failed: ImportedFile = {
-  key: 'c',
-  name: 'c.txt',
-  size: 5,
-  status: 'error',
-  reason: 'extension'
 }
 
 const UPLOADED: DriveUploadDone = {
@@ -51,430 +58,275 @@ const UPLOADED: DriveUploadDone = {
   attachments: { uploaded: 0, failed: [] }
 }
 
-function stateWith(overrides: Partial<AppState>): AppState {
-  return { ...initialState, ...overrides }
+const FOLDER = { id: 'folder-1', name: 'Condominio' }
+const DOCUMENT_FILE = { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: FOLDER }
+
+function run(state: AppState, ...actions: ReadonlyArray<AppAction>): AppState {
+  return actions.reduce(appReducer, state)
 }
 
-function expectUntouched(action: AppAction, state: AppState): AppState {
+function reduceUntouched(action: AppAction, state: AppState): AppState {
   const snapshot = structuredClone(state)
   const next = appReducer(state, action)
   expect(state).toEqual(snapshot)
   return next
 }
 
+const withEmail = run(initialState, openApp('email'), { type: 'files-added', files: [ready] })
+
 describe('appReducer', () => {
-  it('starts on the home view with pdf and the attachments list', () => {
-    expect(initialState).toEqual({
-      view: 'home',
-      emailStep: 'choose',
-      files: [],
-      selectedKey: null,
-      preferences: {
-        format: 'pdf',
-        includeAttachments: true,
-        defaultTemplateId: null,
-        fillEmailWidth: null
-      },
-      drafts: {},
-      fills: {},
-      uploaded: null,
-      driveStart: null,
-      openTemplateId: null,
-      driveFill: null
-    })
+  it('starts on the start screen with every app at its first screen', () => {
+    expect(initialState.shell.active).toBe('home')
+    expect(emailStep(initialState.email)).toBe('choose')
+    expect(currentDriveFolder(initialState)).toBeNull()
+    expect(initialState.templates.nav.current.route).toEqual({ screen: 'list' })
+    expect(backLocation(initialState)).toBeNull()
   })
 
-  it('keeps the form values of each email and starts over with another template', () => {
-    const started = appReducer(initialState, {
-      type: 'fill-started',
-      key: 'b',
-      templateId: 'ods',
-      values: { capo: 'Rossi' }
-    })
-    const changed = appReducer(started, {
-      type: 'fill-value-changed',
-      key: 'b',
-      fieldId: 'auto',
-      value: true
-    })
-    const other = appReducer(changed, {
-      type: 'fill-started',
-      key: 'b',
-      templateId: 'verbale',
-      values: {}
-    })
+  it('opens an app without touching what is in progress in another one', () => {
+    const editing = run(withEmail, { type: 'file-opened', key: 'b', next: 'folder' })
 
-    expect(changed.fills).toEqual({
-      b: { templateId: 'ods', values: { capo: 'Rossi', auto: true } }
-    })
-    expect(started.fills.b.values).toEqual({ capo: 'Rossi' })
-    expect(other.fills.b).toEqual({
-      templateId: 'verbale',
-      values: {},
-      others: { ods: { values: { capo: 'Rossi', auto: true } } }
-    })
+    const drive = reduceUntouched(openApp('drive'), editing)
+    const back = appReducer(drive, openApp('email'))
+
+    expect(drive.shell.active).toBe('drive')
+    expect(emailStep(back.email)).toBe('folder')
+    expect(selectedReadyFile(back)).toBe(ready)
   })
 
-  it('keeps the proposed number with the form values', () => {
-    const number = { fieldId: 'n', proposed: '7-2026', used: ['6-2026'] }
+  it('remembers the screen of each app when switching and coming back', () => {
+    const editor = run(initialState, openTemplate('tpl-1'), openApp('email'), openApp('templates'))
+    const folder = run(
+      initialState,
+      openDriveFolder(FOLDER, 'email'),
+      openApp('home'),
+      openApp('drive')
+    )
 
-    const started = appReducer(initialState, {
-      type: 'fill-started',
-      key: 'b',
-      templateId: 'ods',
-      values: { n: '7-2026' },
-      number
-    })
-
-    expect(started.fills.b).toEqual({ templateId: 'ods', values: { n: '7-2026' }, number })
+    expect(openTemplateId(editor.templates)).toBe('tpl-1')
+    expect(currentDriveFolder(folder)).toEqual(FOLDER)
   })
 
-  it('gives back the values written for a template when the user switches back to it', () => {
-    const start = (state: AppState, templateId: string, values = {}): AppState =>
-      appReducer(state, { type: 'fill-started', key: 'b', templateId, values })
-    const written = appReducer(start(initialState, 'ods', { del: 'oggi' }), {
-      type: 'fill-value-changed',
-      key: 'b',
-      fieldId: 'capo',
-      value: 'Rossi'
-    })
+  it('goes back to the email list when leaving the done step', () => {
+    const done = run(
+      withEmail,
+      { type: 'file-opened', key: 'b', next: 'folder' },
+      { type: 'upload-succeeded', result: UPLOADED }
+    )
 
-    const other = start(written, 'verbale', { luogo: 'Prati' })
-    const back = start(other, 'ods', { del: 'domani' })
+    const drive = appReducer(done, openApp('drive'))
 
-    expect(other.fills.b).toMatchObject({ templateId: 'verbale', values: { luogo: 'Prati' } })
-    expect(back.fills.b).toEqual({
-      templateId: 'ods',
-      values: { del: 'oggi', capo: 'Rossi' },
-      others: { verbale: { values: { luogo: 'Prati' } } }
-    })
+    expect(emailStep(drive.email)).toBe('choose')
+    expect(drive.email.uploaded).toBeNull()
   })
 
-  it('keeps a file name chosen for the form and goes back to the proposed one when emptied', () => {
-    const started = appReducer(initialState, {
-      type: 'fill-started',
-      key: 'b',
-      templateId: 'ods',
-      values: {}
-    })
+  it('opens the email list from the start screen', () => {
+    const editing = run(withEmail, { type: 'file-opened', key: 'b', next: 'edit' }, openApp('home'))
 
-    const named = appReducer(started, { type: 'fill-file-named', key: 'b', fileName: 'ODS finale' })
-    const cleared = appReducer(named, { type: 'fill-file-named', key: 'b', fileName: ' ' })
+    const next = appReducer(editing, chooseEmail())
 
-    expect(named.fills.b?.fileName).toBe('ODS finale')
-    expect(cleared.fills.b).toEqual({ templateId: 'ods', values: {} })
+    expect(next.shell.active).toBe('email')
+    expect(emailStep(next.email)).toBe('choose')
   })
 
-  it('ignores a form value for an email without a form', () => {
-    expect(
-      appReducer(initialState, { type: 'fill-value-changed', key: 'b', fieldId: 'x', value: 'y' })
-    ).toBe(initialState)
+  it('removes an email together with its form', () => {
+    const state = run(
+      withEmail,
+      { type: 'fill-started', key: 'b', templateId: 'ods', values: {} },
+      { type: 'draft-changed', key: 'b', content: { type: 'doc' } }
+    )
+
+    const removed = appReducer(state, { type: 'file-removed', key: 'b' })
+
+    expect(removed.email).toMatchObject({ files: [], drafts: {} })
+    expect(removed.shared.fills).toEqual({})
   })
 
-  it('fills a form from a Drive document, starting from its own folder', () => {
-    const folder = { id: 'folder-1', name: 'Segnalazioni' }
-    const opened = appReducer(stateWith({ view: 'drive' }), {
-      type: 'drive-fill-opened',
-      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder },
-      templateId: 'ods'
-    })
+  it('keeps the current app when an email upload ends in the background', () => {
+    const state = run(
+      withEmail,
+      { type: 'file-opened', key: 'b', next: 'folder' },
+      openApp('drive')
+    )
 
-    expect(opened.driveFill).toEqual({
-      fileId: 'doc-1',
-      name: 'Segnalazione.pdf',
-      folder,
-      templateId: 'ods',
-      step: 'fill'
-    })
-    expect(
-      appReducer(opened, { type: 'drive-fill-step-set', step: 'folder' }).driveFill
-    ).toMatchObject({ step: 'folder' })
-    expect(appReducer(opened, { type: 'drive-fill-closed' })).toMatchObject({
-      driveFill: null,
-      driveStart: folder
-    })
+    const next = appReducer(state, { type: 'upload-succeeded', result: UPLOADED })
+
+    expect(next.shell.active).toBe('drive')
+    expect(emailStep(next.email)).toBe('done')
   })
 
-  it('starts a new fill of a document from scratch', () => {
-    const started = appReducer(initialState, {
+  it('stores preferences in the shared state', () => {
+    const next = reduceUntouched(
+      { type: 'preferences-set', preferences: { format: 'docx' } },
+      initialState
+    )
+
+    expect(next.shared.preferences.format).toBe('docx')
+  })
+})
+
+describe('intents between apps', () => {
+  it('opens the uploaded folder on Drive from the done step and comes back to the emails', () => {
+    const done = run(
+      withEmail,
+      { type: 'file-opened', key: 'b', next: 'folder' },
+      { type: 'upload-succeeded', result: UPLOADED }
+    )
+
+    const drive = reduceUntouched(openDriveFolder(FOLDER, 'email'), done)
+
+    expect(drive.shell.active).toBe('drive')
+    expect(currentDriveFolder(drive)).toEqual(FOLDER)
+    expect(emailStep(drive.email)).toBe('choose')
+    expect(backTarget(drive)).toEqual({ text: 'Email', label: 'Torna alle email' })
+
+    const back = appReducer(drive, goBackAction)
+    expect(back.shell.active).toBe('email')
+    expect(currentDriveFolder(back)).toBeNull()
+  })
+
+  it('fills a form from a Drive document in the templates app and goes back to Drive', () => {
+    const drive = run(initialState, openApp('email'), openDriveFolder(FOLDER, 'email'))
+    const started = run(drive, {
       type: 'fill-started',
       key: driveFillKey('doc-1'),
       templateId: 'ods',
       values: { luogo: 'Via dei Prati' }
     })
 
-    const reopened = appReducer(started, {
-      type: 'drive-fill-opened',
-      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
-      templateId: 'ods'
-    })
+    const filling = reduceUntouched(fillFromDriveFile(DOCUMENT_FILE, 'ods'), started)
 
-    expect(reopened.fills[driveFillKey('doc-1')]).toBeUndefined()
+    expect(filling.shell.active).toBe('templates')
+    expect(filling.templates.driveFill).toEqual({ ...DOCUMENT_FILE, templateId: 'ods' })
+    expect(filling.templates.nav.current).toEqual({ route: { screen: 'fill' }, origin: 'drive' })
+    expect(filling.shared.fills[driveFillKey('doc-1')]).toBeUndefined()
+    expect(backTarget(filling)).toEqual({ text: 'Drive', label: 'Torna a Drive' })
+
+    const back = appReducer(filling, goBackAction)
+    expect(back.shell.active).toBe('drive')
+    expect(currentDriveFolder(back)).toEqual(FOLDER)
   })
 
-  it('shows the folder with the new form once it is on Drive', () => {
-    const filling = appReducer(
-      appReducer(initialState, {
-        type: 'drive-fill-opened',
-        file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
-        templateId: 'ods'
-      }),
-      { type: 'fill-started', key: driveFillKey('doc-1'), templateId: 'ods', values: {} }
-    )
-    const result = {
-      fileName: 'ODS 7.pdf',
-      fileId: 'form-1',
-      folderName: 'Archivio',
-      folderId: 'folder-2',
-      attachments: { uploaded: 0, failed: [] }
-    }
+  it('goes back to the folder of the Drive document after opening it from the explorer', () => {
+    const filling = run(initialState, openApp('drive'), fillFromDriveFile(DOCUMENT_FILE, 'ods'))
 
+    const back = appReducer(filling, goBackAction)
+    expect(back.shell.active).toBe('drive')
+    expect(currentDriveFolder(back)).toEqual(FOLDER)
+    expect(currentDriveFolder(appReducer(back, goBackAction))).toBeNull()
+  })
+
+  it('keeps the Drive history when the document has no known folder', () => {
+    const drive = run(initialState, openApp('drive'))
+    const filling = run(drive, fillFromDriveFile({ ...DOCUMENT_FILE, folder: null }, 'ods'))
+
+    expect(filling.drive).toBe(drive.drive)
+  })
+
+  it('moves between the form and its folder, then shows the new form on Drive', () => {
+    const filling = run(
+      initialState,
+      openApp('drive'),
+      fillFromDriveFile(DOCUMENT_FILE, 'ods'),
+      { type: 'fill-started', key: driveFillKey('doc-1'), templateId: 'ods', values: {} },
+      { type: 'drive-fill-step-set', step: 'folder' }
+    )
+    expect(filling.templates.nav.current.route).toEqual({ screen: 'fill-folder' })
+    expect(backTarget(filling)).toEqual({ text: 'Modulo', label: 'Torna al modulo' })
+    expect(appReducer(filling, goBackAction).templates.nav.current.route).toEqual({
+      screen: 'fill'
+    })
+
+    const result = { ...UPLOADED, fileId: 'form-1', folderId: 'folder-2', folderName: 'Archivio' }
     const done = appReducer(filling, { type: 'drive-fill-uploaded', result })
 
-    expect(done).toMatchObject({
-      view: 'drive',
-      driveFill: null,
-      driveStart: { id: 'folder-2', name: 'Archivio' },
-      uploaded: result
-    })
-    expect(done.fills[driveFillKey('doc-1')]).toBeUndefined()
+    expect(done.shell.active).toBe('drive')
+    expect(currentDriveFolder(done)).toEqual({ id: 'folder-2', name: 'Archivio' })
+    expect(done.drive.highlightedFileId).toBe('form-1')
+    expect(done.templates).toEqual(initialState.templates)
+    expect(done.shared.fills[driveFillKey('doc-1')]).toBeUndefined()
   })
 
-  it('leaves the form fill when going to another section', () => {
-    const opened = appReducer(initialState, {
-      type: 'drive-fill-opened',
-      file: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
-      templateId: 'ods'
-    })
-
-    expect(appReducer(opened, { type: 'view-set', view: 'email' }).driveFill).toBeNull()
-  })
-
-  it('opens a template in the templates view and goes back to the list', () => {
-    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
-
-    expect(opened).toMatchObject({ view: 'templates', openTemplateId: 'tpl-1' })
-    expect(appReducer(opened, { type: 'template-closed' })).toMatchObject({
-      view: 'templates',
-      openTemplateId: null
-    })
-  })
-
-  it('closes the open template when leaving the templates view', () => {
-    const opened = appReducer(initialState, { type: 'template-opened', id: 'tpl-1' })
-
-    expect(appReducer(opened, { type: 'view-set', view: 'email' })).toMatchObject({
-      view: 'email',
-      openTemplateId: null
-    })
-  })
-
-  it('switches view without touching the email flow', () => {
-    const state = stateWith({ emailStep: 'folder', selectedKey: 'b', files: [ready] })
-
-    const next = expectUntouched({ type: 'view-set', view: 'drive' }, state)
-
-    expect(next).toMatchObject({ view: 'drive', emailStep: 'folder', selectedKey: 'b' })
-  })
-
-  it('opens a ready file on the requested email step', () => {
-    const state = stateWith({ view: 'email', files: [ready] })
-
-    expect(expectUntouched({ type: 'file-opened', key: 'b', next: 'edit' }, state)).toMatchObject({
-      emailStep: 'edit',
-      selectedKey: 'b',
-      uploaded: null
-    })
-    expect(appReducer(state, { type: 'file-opened', key: 'b', next: 'folder' })).toMatchObject({
-      emailStep: 'folder'
-    })
-  })
-
-  it('ignores opening a file that is not ready', () => {
-    const state = stateWith({ view: 'email', files: [loading, failed] })
-
-    expect(appReducer(state, { type: 'file-opened', key: 'a', next: 'folder' })).toBe(state)
-    expect(appReducer(state, { type: 'file-opened', key: 'c', next: 'folder' })).toBe(state)
-  })
-
-  it('stores a listed file once, replacing an older copy', () => {
-    const listed: ReadyFile = { ...ready, key: 'listed-1', listed: true }
-    const state = stateWith({ files: [listed] })
-    const updated = { ...listed, emailId: 'id-new' }
-
-    const next = expectUntouched({ type: 'listed-file-stored', file: updated }, state)
-
-    expect(next.files).toEqual([updated])
-    expect(appReducer(stateWith({}), { type: 'listed-file-stored', file: listed }).files).toEqual([
-      listed
-    ])
-  })
-
-  it('adds, resolves and removes imported files', () => {
-    const added = appReducer(initialState, { type: 'files-added', files: [loading] })
-    const resolved = appReducer(added, {
-      type: 'file-resolved',
-      file: { ...ready, key: 'a' }
-    })
-    const removed = appReducer(
-      {
-        ...resolved,
-        selectedKey: 'a',
-        drafts: { a: { type: 'doc' } },
-        fills: { a: { templateId: 'ods', values: {} } }
-      },
-      { type: 'file-removed', key: 'a' }
-    )
-
-    expect(resolved.files[0]).toMatchObject({ key: 'a', status: 'ready' })
-    expect(removed).toMatchObject({ files: [], selectedKey: null, drafts: {}, fills: {} })
-  })
-
-  it('ignores a resolution for a file that was removed', () => {
-    const state = stateWith({ files: [] })
-
-    expect(appReducer(state, { type: 'file-resolved', file: ready })).toBe(state)
-  })
-
-  it('merges preference changes', () => {
-    const next = expectUntouched(
-      { type: 'preferences-set', preferences: { format: 'docx', includeAttachments: false } },
+  it('ignores a form upload when no form is being filled', () => {
+    expect(appReducer(initialState, { type: 'drive-fill-uploaded', result: UPLOADED })).toBe(
       initialState
     )
-
-    expect(next.preferences).toEqual({
-      format: 'docx',
-      includeAttachments: false,
-      defaultTemplateId: null,
-      fillEmailWidth: null
-    })
-  })
-
-  it('keeps drafts per file', () => {
-    const next = appReducer(initialState, {
-      type: 'draft-changed',
-      key: 'b',
-      content: { type: 'doc' }
-    })
-
-    expect(next.drafts).toEqual({ b: { type: 'doc' } })
-  })
-
-  it('moves to the done step after an upload and keeps the result', () => {
-    const state = stateWith({ view: 'email', emailStep: 'folder' })
-
-    expect(expectUntouched({ type: 'upload-succeeded', result: UPLOADED }, state)).toMatchObject({
-      emailStep: 'done',
-      uploaded: UPLOADED
-    })
-  })
-
-  it('starts a new email from the choose step and forgets the last upload', () => {
-    const state = stateWith({ view: 'email', emailStep: 'done', uploaded: UPLOADED })
-
-    expect(appReducer(state, { type: 'email-step-set', step: 'choose' })).toMatchObject({
-      emailStep: 'choose',
-      uploaded: null
-    })
-  })
-
-  it('keeps the current view when an upload ends after leaving the email section', () => {
-    const state = stateWith({ view: 'drive', emailStep: 'folder' })
-
-    expect(appReducer(state, { type: 'upload-succeeded', result: UPLOADED })).toMatchObject({
-      view: 'drive',
-      emailStep: 'done',
-      uploaded: UPLOADED
-    })
-  })
-
-  it('ignores an upload that ends after the conversion was abandoned', () => {
-    const state = stateWith({ view: 'email', emailStep: 'choose', selectedKey: null })
-
-    expect(expectUntouched({ type: 'upload-succeeded', result: UPLOADED }, state)).toBe(state)
-  })
-
-  it('leaves the done step when showing the uploaded folder in Drive', () => {
-    const folder = { id: 'folder-1', name: 'Condominio' }
-    const state = stateWith({ view: 'email', emailStep: 'done', uploaded: UPLOADED })
-
-    expect(expectUntouched({ type: 'drive-folder-shown', folder }, state)).toMatchObject({
-      view: 'drive',
-      driveStart: folder,
-      emailStep: 'choose',
-      uploaded: null
-    })
-  })
-
-  it('opens Drive from the root when switching section after showing a folder', () => {
-    const state = stateWith({ view: 'email', driveStart: { id: 'folder-1', name: 'Condominio' } })
-
-    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
-      view: 'drive',
-      driveStart: null
-    })
-  })
-
-  it('resets the email section to the list when leaving the done step', () => {
-    const uploaded = {
-      fileName: 'a.pdf',
-      fileId: 'f',
-      folderName: 'C',
-      folderId: 'c',
-      attachments: { uploaded: 0, failed: [] }
-    } as DriveUploadDone
-    const state = stateWith({ view: 'email', emailStep: 'done', uploaded })
-
-    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
-      view: 'drive',
-      emailStep: 'choose',
-      uploaded: null
-    })
-  })
-
-  it('keeps the conversion in progress when switching section', () => {
-    const state = stateWith({
-      view: 'email',
-      emailStep: 'folder',
-      selectedKey: 'b',
-      files: [ready],
-      drafts: { b: { type: 'doc' } }
-    })
-
-    expect(appReducer(state, { type: 'view-set', view: 'drive' })).toMatchObject({
-      view: 'drive',
-      emailStep: 'folder',
-      selectedKey: 'b',
-      drafts: { b: { type: 'doc' } }
-    })
-  })
-
-  it('opens a folder in the Drive view', () => {
-    const folder = { id: 'folder-1', name: 'Condominio' }
-
     expect(
-      expectUntouched({ type: 'drive-folder-shown', folder }, stateWith({ view: 'email' }))
-    ).toMatchObject({ view: 'drive', driveStart: folder })
+      appReducer(initialState, { type: 'drive-fill-step-set', step: 'folder' }).templates
+    ).toBe(initialState.templates)
+  })
+
+  it('opens the templates from Drive and goes back to Drive', () => {
+    const drive = run(initialState, openApp('drive'))
+
+    const templates = appReducer(drive, goToTemplates('drive'))
+
+    expect(templates.shell.active).toBe('templates')
+    expect(templates.templates.nav.current).toEqual({ route: { screen: 'list' }, origin: 'drive' })
+    expect(appReducer(templates, goBackAction).shell.active).toBe('drive')
+  })
+
+  it('opens a template in its editor and goes back to the list', () => {
+    const opened = run(initialState, openApp('templates'), openTemplate('tpl-1'))
+
+    expect(opened.shell.active).toBe('templates')
+    expect(openTemplateId(opened.templates)).toBe('tpl-1')
+    expect(backTarget(opened)).toEqual({
+      text: 'Modelli',
+      label: "Torna all'elenco dei modelli"
+    })
+
+    const back = appReducer(opened, goBackAction)
+    expect(openTemplateId(back.templates)).toBeNull()
+    expect(forwardTarget(back)).toEqual({ text: 'Modello', label: 'Avanti: Modello' })
+    expect(openTemplateId(appReducer(back, goForwardAction).templates)).toBe('tpl-1')
   })
 })
 
-describe('selectedReadyFile', () => {
-  it('returns the selected file only when it is ready', () => {
-    expect(selectedReadyFile(stateWith({ files: [ready], selectedKey: 'b' }))).toBe(ready)
-    expect(selectedReadyFile(stateWith({ files: [loading], selectedKey: 'a' }))).toBeNull()
-    expect(selectedReadyFile(stateWith({ files: [ready], selectedKey: null }))).toBeNull()
-  })
-})
+describe('history of each app', () => {
+  it('goes back and forward between the email steps', () => {
+    const folder = run(
+      withEmail,
+      { type: 'file-opened', key: 'b', next: 'edit' },
+      { type: 'email-step-set', step: 'folder' }
+    )
 
-describe('toImportedFile', () => {
-  it('maps parse results to ready or error files', () => {
-    expect(
-      toImportedFile('k', { name: 'x.eml', size: 1, ok: true, emailId: 'e', document: DOCUMENT })
-    ).toMatchObject({ key: 'k', status: 'ready', emailId: 'e' })
-    expect(toImportedFile('k', { name: 'x', size: 1, ok: false, reason: 'empty' })).toMatchObject({
-      key: 'k',
-      status: 'error',
-      reason: 'empty'
+    expect(backTarget(folder)).toEqual({ text: 'Modifica', label: 'Torna a modificare il testo' })
+
+    const edit = appReducer(folder, goBackAction)
+    expect(emailStep(edit.email)).toBe('edit')
+    expect(forwardLocation(edit)).toEqual({ app: 'email', route: { screen: 'folder' } })
+
+    const list = appReducer(edit, goBackAction)
+    expect(emailStep(list.email)).toBe('choose')
+    expect(backLocation(list)).toBeNull()
+    expect(emailStep(appReducer(list, goForwardAction).email)).toBe('edit')
+  })
+
+  it('names the Drive folder to go back to', () => {
+    const uploadInto = (state: AppState, folderId: string, folderName: string): AppState =>
+      run(state, fillFromDriveFile(DOCUMENT_FILE, 'ods'), {
+        type: 'drive-fill-uploaded',
+        result: { ...UPLOADED, folderId, folderName }
+      })
+    const inside = uploadInto(appReducer(initialState, openApp('drive')), FOLDER.id, FOLDER.name)
+
+    const deeper = uploadInto(inside, 'folder-2', 'Archivio')
+
+    expect(backTarget(inside)).toEqual({ text: 'Drive', label: 'Torna ai documenti su Drive' })
+    expect(backTarget(deeper)).toEqual({
+      text: 'Condominio',
+      label: 'Torna alla cartella «Condominio»'
     })
+  })
+
+  it('does nothing on back or forward on the start screen or at the ends of the history', () => {
+    expect(appReducer(initialState, goBackAction)).toBe(initialState)
+    expect(appReducer(initialState, goForwardAction)).toBe(initialState)
+    expect(forwardLocation(initialState)).toBeNull()
+
+    const email = appReducer(initialState, openApp('email'))
+    expect(appReducer(email, goBackAction).email).toBe(email.email)
+    expect(appReducer(email, goForwardAction).email).toBe(email.email)
   })
 })

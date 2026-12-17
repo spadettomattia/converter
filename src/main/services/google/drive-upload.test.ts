@@ -341,16 +341,23 @@ describe('requireUploadableFolder', () => {
 })
 
 describe('trashFile', () => {
-  it('moves the item to the Drive trash without deleting it', async () => {
+  it('moves the item to the Drive trash without deleting it and returns its name', async () => {
     const { api, update } = filesApi()
+    update.mockResolvedValueOnce({ data: { name: 'Verbale.pdf' } })
 
-    await trashFile(api, 'Doc_1234567')
-
+    expect(await trashFile(api, 'Doc_1234567')).toBe('Verbale.pdf')
     expect(update).toHaveBeenCalledWith({
       fileId: 'Doc_1234567',
       requestBody: { trashed: true },
+      fields: 'name',
       supportsAllDrives: true
     })
+  })
+
+  it('returns no name when Drive does not send one', async () => {
+    const { api } = filesApi()
+
+    expect(await trashFile(api, 'Doc_1234567')).toBeNull()
   })
 })
 

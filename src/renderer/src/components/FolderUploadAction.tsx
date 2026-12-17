@@ -1,7 +1,7 @@
 import { Button } from '@renderer/components/ui/button'
 import { Icon } from '@renderer/components/ui/icon'
 import { Tooltip } from '@renderer/components/ui/tooltip'
-import type { ExplorerFolder } from '@renderer/hooks/use-drive-explorer'
+import type { ExplorerFolder } from '@renderer/apps/drive/hooks/use-drive-explorer'
 
 type FolderUploadActionProps = {
   folder: ExplorerFolder | null

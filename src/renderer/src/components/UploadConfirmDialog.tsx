@@ -1,7 +1,7 @@
 import { Button } from '@renderer/components/ui/button'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 import { Icon } from '@renderer/components/ui/icon'
-import type { ExplorerFolder } from '@renderer/hooks/use-drive-explorer'
+import type { ExplorerFolder } from '@renderer/apps/drive/hooks/use-drive-explorer'
 import { joinNames } from '@renderer/lib/share-people'
 import { cn } from '@renderer/lib/utils'
 

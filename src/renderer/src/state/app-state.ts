@@ -1,381 +1,274 @@
-import type { JSONContent } from '@tiptap/core'
+import {
+  backToEmailList,
+  emailReducer,
+  initialEmailState,
+  leaveEmail,
+  selectedFile,
+  type EmailAction,
+  type EmailRoute,
+  type EmailState
+} from '@renderer/apps/email/state'
+import {
+  driveFolder,
+  initialDriveState,
+  showDriveFolder,
+  type DriveRoute,
+  type DriveState
+} from '@renderer/apps/drive/state'
+import {
+  initialTemplatesState,
+  openTemplateEditor,
+  showTemplateList,
+  startDriveFill,
+  templatesReducer,
+  type TemplatesAction,
+  type TemplatesRoute,
+  type TemplatesState
+} from '@renderer/apps/templates/state'
+import type { Intent, NavigationAction } from '@renderer/intents/intents'
+import { goBack, goForward, type AppId, type History } from '@renderer/shell/history'
+import {
+  driveFillKey,
+  forgetFill,
+  initialSharedState,
+  sharedReducer,
+  type DriveUploadDone,
+  type SharedAction,
+  type SharedState
+} from '@renderer/state/shared-state'
 
-import type { EmailDocument } from '@shared/email'
-import type { DriveAttachmentsOutcome, EmlFailureReason, EmlParseResult } from '@shared/ipc'
-import type { OutputFormat } from '@shared/output-format'
-import type { TemplateValue, TemplateValues } from '@shared/template'
+export type { AppId } from '@renderer/shell/history'
+export * from '@renderer/apps/email/state'
+export * from '@renderer/apps/templates/state'
+export * from '@renderer/state/shared-state'
+export type { DriveRoute, DriveState } from '@renderer/apps/drive/state'
 
-import { DEFAULT_PREFERENCES, type Preferences } from '@renderer/lib/preferences'
-
-export type ViewId = 'home' | 'email' | 'drive' | 'templates'
-export type EmailStepId = 'choose' | 'edit' | 'folder' | 'done'
-export type { OutputFormat, Preferences }
-
-export type ChosenFolder = { readonly id: string; readonly name: string }
-
-export type DriveUploadDone = {
-  readonly fileName: string
-  readonly fileId: string
-  readonly folderName: string
-  readonly folderId: string
-  readonly attachments: DriveAttachmentsOutcome
-}
-
-export type ImportedFile =
-  | {
-      readonly key: string
-      readonly name: string
-      readonly size: number
-      readonly status: 'loading'
-    }
-  | {
-      readonly key: string
-      readonly name: string
-      readonly size: number
-      readonly status: 'ready'
-      readonly emailId: string
-      readonly document: EmailDocument
-      readonly listed?: boolean
-    }
-  | {
-      readonly key: string
-      readonly name: string
-      readonly size: number
-      readonly status: 'error'
-      readonly reason: EmlFailureReason
-    }
-
-export type ReadyFile = Extract<ImportedFile, { status: 'ready' }>
-
-export type FillNumber = {
-  readonly fieldId: string
-  readonly proposed: string
-  readonly used: ReadonlyArray<string>
-}
-
-export type FillValues = {
-  readonly values: TemplateValues
-  readonly number?: FillNumber
-  readonly fileName?: string
-}
-
-export type FillDraft = FillValues & {
-  readonly templateId: string
-  readonly others?: Readonly<Record<string, FillValues>>
-}
-
-export type OpenStep = 'edit' | 'folder'
-
-export type DriveFillStep = 'fill' | 'folder'
-
-export type DriveFill = {
-  readonly fileId: string
-  readonly name: string
-  readonly folder: ChosenFolder | null
-  readonly templateId: string
-  readonly step: DriveFillStep
-}
+export type ShellState = { readonly active: AppId }
 
 export type AppState = {
-  readonly view: ViewId
-  readonly emailStep: EmailStepId
-  readonly files: ReadonlyArray<ImportedFile>
-  readonly selectedKey: string | null
-  readonly preferences: Preferences
-  readonly drafts: Readonly<Record<string, JSONContent>>
-  readonly fills: Readonly<Record<string, FillDraft>>
-  readonly uploaded: DriveUploadDone | null
-  readonly driveStart: ChosenFolder | null
-  readonly openTemplateId: string | null
-  readonly driveFill: DriveFill | null
+  readonly shell: ShellState
+  readonly email: EmailState
+  readonly drive: DriveState
+  readonly templates: TemplatesState
+  readonly shared: SharedState
 }
 
 export type AppAction =
-  | { readonly type: 'view-set'; readonly view: ViewId }
-  | { readonly type: 'email-step-set'; readonly step: EmailStepId }
-  | { readonly type: 'files-added'; readonly files: ReadonlyArray<ImportedFile> }
-  | { readonly type: 'file-resolved'; readonly file: ImportedFile }
-  | { readonly type: 'file-removed'; readonly key: string }
-  | { readonly type: 'file-opened'; readonly key: string; readonly next: OpenStep }
-  | { readonly type: 'listed-file-stored'; readonly file: ReadyFile }
-  | { readonly type: 'preferences-set'; readonly preferences: Partial<Preferences> }
-  | { readonly type: 'draft-changed'; readonly key: string; readonly content: JSONContent }
-  | {
-      readonly type: 'fill-started'
-      readonly key: string
-      readonly templateId: string
-      readonly values: TemplateValues
-      readonly number?: FillNumber
-    }
-  | {
-      readonly type: 'fill-value-changed'
-      readonly key: string
-      readonly fieldId: string
-      readonly value: TemplateValue
-    }
-  | { readonly type: 'fill-file-named'; readonly key: string; readonly fileName: string }
-  | { readonly type: 'upload-succeeded'; readonly result: DriveUploadDone }
-  | { readonly type: 'drive-folder-shown'; readonly folder: ChosenFolder }
-  | { readonly type: 'template-opened'; readonly id: string }
-  | { readonly type: 'template-closed' }
-  | {
-      readonly type: 'drive-fill-opened'
-      readonly file: {
-        readonly fileId: string
-        readonly name: string
-        readonly folder: ChosenFolder | null
-      }
-      readonly templateId: string
-    }
-  | { readonly type: 'drive-fill-step-set'; readonly step: DriveFillStep }
-  | { readonly type: 'drive-fill-closed' }
+  | EmailAction
+  | SharedAction
+  | TemplatesAction
+  | Intent
+  | NavigationAction
   | { readonly type: 'drive-fill-uploaded'; readonly result: DriveUploadDone }
 
+export type AppLocation =
+  | { readonly app: 'home' }
+  | { readonly app: 'email'; readonly route: EmailRoute }
+  | { readonly app: 'drive'; readonly route: DriveRoute }
+  | { readonly app: 'templates'; readonly route: TemplatesRoute }
+
 export const initialState: AppState = {
-  view: 'home',
-  emailStep: 'choose',
-  files: [],
-  selectedKey: null,
-  preferences: DEFAULT_PREFERENCES,
-  drafts: {},
-  fills: {},
-  uploaded: null,
-  driveStart: null,
-  openTemplateId: null,
-  driveFill: null
+  shell: { active: 'home' },
+  email: initialEmailState,
+  drive: initialDriveState,
+  templates: initialTemplatesState,
+  shared: initialSharedState
 }
 
-export function isReady(file: ImportedFile): file is ReadyFile {
-  return file.status === 'ready'
+export function selectedReadyFile(state: AppState): ReturnType<typeof selectedFile> {
+  return selectedFile(state.email)
 }
 
-export function selectedReadyFile(state: AppState): ReadyFile | null {
-  const found = state.files.find((file) => file.key === state.selectedKey)
-  return found && isReady(found) ? found : null
+export function currentDriveFolder(state: AppState): ReturnType<typeof driveFolder> {
+  return driveFolder(state.drive)
 }
 
-export function toImportedFile(key: string, result: EmlParseResult): ImportedFile {
-  const base = { key, name: result.name, size: result.size }
-  return result.ok
-    ? { ...base, status: 'ready', emailId: result.emailId, document: result.document }
-    : { ...base, status: 'error', reason: result.reason }
-}
-
-function openFile(state: AppState, key: string, next: OpenStep): AppState {
-  const target = state.files.find((file) => file.key === key)
-  return target && isReady(target)
-    ? {
-        ...state,
-        view: 'email',
-        emailStep: next,
-        selectedKey: key,
-        uploaded: null
-      }
-    : state
-}
-
-function storeListedFile(state: AppState, file: ReadyFile): AppState {
-  const exists = state.files.some((candidate) => candidate.key === file.key)
+function switchApp(state: AppState, app: AppId): AppState {
+  const leavingEmail = state.shell.active === 'email' && app !== 'email'
   return {
     ...state,
-    files: exists
-      ? state.files.map((candidate) => (candidate.key === file.key ? file : candidate))
-      : [...state.files, file]
+    shell: { active: app },
+    email: leavingEmail ? leaveEmail(state.email) : state.email
   }
 }
 
-function removeFile(state: AppState, key: string): AppState {
-  return {
-    ...state,
-    files: state.files.filter((file) => file.key !== key),
-    selectedKey: state.selectedKey === key ? null : state.selectedKey,
-    drafts: Object.fromEntries(
-      Object.entries(state.drafts).filter(([draftKey]) => draftKey !== key)
-    ),
-    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
-  }
+type Navigable = Exclude<AppId, 'home'>
+
+function historyOf(state: AppState, app: Navigable): History<unknown> {
+  return state[app].nav
 }
 
-type FillStarted = Extract<AppAction, { type: 'fill-started' }>
-
-function savedValues(fill: FillDraft): FillValues {
-  return {
-    values: fill.values,
-    ...(fill.number && { number: fill.number }),
-    ...(fill.fileName && { fileName: fill.fileName })
-  }
-}
-
-function renameFill(state: AppState, key: string, fileName: string): AppState {
-  const fill = state.fills[key]
-  if (!fill) {
-    return state
-  }
-  const trimmed = fileName.trim()
-  const rest: FillDraft = {
-    templateId: fill.templateId,
-    values: fill.values,
-    ...(fill.number && { number: fill.number }),
-    ...(fill.others && { others: fill.others })
-  }
-  return {
-    ...state,
-    fills: { ...state.fills, [key]: trimmed === '' ? rest : { ...rest, fileName } }
-  }
-}
-
-function startFill(state: AppState, action: FillStarted): AppState {
-  const current = state.fills[action.key]
-  const others: Readonly<Record<string, FillValues>> = current
-    ? { ...current.others, [current.templateId]: savedValues(current) }
-    : {}
-  const kept = others[action.templateId]
-  const started: FillValues = kept ?? {
-    values: action.values,
-    ...(action.number && { number: action.number })
-  }
-  const rest = Object.fromEntries(
-    Object.entries(others).filter(([templateId]) => templateId !== action.templateId)
-  )
-  return {
-    ...state,
-    fills: {
-      ...state.fills,
-      [action.key]: {
-        templateId: action.templateId,
-        ...started,
-        ...(Object.keys(rest).length > 0 && { others: rest })
-      }
+function withHistory(
+  state: AppState,
+  app: Navigable,
+  change: <Route>(history: History<Route>) => History<Route>
+): AppState {
+  switch (app) {
+    case 'email': {
+      const nav = change(state.email.nav)
+      return nav === state.email.nav ? state : { ...state, email: { ...state.email, nav } }
+    }
+    case 'drive': {
+      const nav = change(state.drive.nav)
+      return nav === state.drive.nav ? state : { ...state, drive: { ...state.drive, nav } }
+    }
+    case 'templates': {
+      const nav = change(state.templates.nav)
+      return nav === state.templates.nav
+        ? state
+        : { ...state, templates: { ...state.templates, nav } }
     }
   }
 }
 
-function changeFillValue(
-  state: AppState,
-  key: string,
-  fieldId: string,
-  value: TemplateValue
-): AppState {
-  const fill = state.fills[key]
-  if (!fill) {
+export function currentLocation(state: AppState, app: AppId): AppLocation {
+  switch (app) {
+    case 'home':
+      return { app }
+    case 'email':
+      return { app, route: state.email.nav.current.route }
+    case 'drive':
+      return { app, route: state.drive.nav.current.route }
+    case 'templates':
+      return { app, route: state.templates.nav.current.route }
+  }
+}
+
+function locationAt(state: AppState, app: Navigable, route: unknown): AppLocation {
+  return { ...currentLocation(state, app), route } as AppLocation
+}
+
+export function backLocation(state: AppState): AppLocation | null {
+  const app = state.shell.active
+  if (app === 'home') {
+    return null
+  }
+  const history = historyOf(state, app)
+  if (history.current.origin) {
+    return currentLocation(state, history.current.origin)
+  }
+  const previous = history.back.at(-1)
+  return previous ? locationAt(state, app, previous.route) : null
+}
+
+export function forwardLocation(state: AppState): AppLocation | null {
+  const app = state.shell.active
+  if (app === 'home') {
+    return null
+  }
+  const [next] = historyOf(state, app).forward
+  return next ? locationAt(state, app, next.route) : null
+}
+
+function navigateBack(state: AppState): AppState {
+  const app = state.shell.active
+  if (app === 'home') {
     return state
   }
-  return {
-    ...state,
-    fills: { ...state.fills, [key]: { ...fill, values: { ...fill.values, [fieldId]: value } } }
-  }
+  const { origin } = historyOf(state, app).current
+  const moved = withHistory(state, app, goBack)
+  return origin ? switchApp(moved, origin) : moved
 }
 
-function resolveFile(state: AppState, resolved: ImportedFile): AppState {
-  if (!state.files.some((file) => file.key === resolved.key)) {
-    return state
-  }
-  return {
-    ...state,
-    files: state.files.map((file) => (file.key === resolved.key ? resolved : file))
-  }
+function navigateForward(state: AppState): AppState {
+  const app = state.shell.active
+  return app === 'home' ? state : withHistory(state, app, goForward)
 }
 
-function setEmailStep(state: AppState, step: EmailStepId): AppState {
-  return {
-    ...state,
-    view: 'email',
-    emailStep: step,
-    uploaded: step === 'done' ? state.uploaded : null
-  }
+function originOf(from: AppId, target: AppId): AppId | undefined {
+  return from === target ? undefined : from
 }
 
-export function driveFillKey(fileId: string): string {
-  return `drive:${fileId}`
-}
-
-function openDriveFill(
-  state: AppState,
-  file: { readonly fileId: string; readonly name: string; readonly folder: ChosenFolder | null },
-  templateId: string
-): AppState {
-  const key = driveFillKey(file.fileId)
-  return {
-    ...state,
-    view: 'drive',
-    driveFill: { ...file, templateId, step: 'fill' },
-    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
+function routeIntent(state: AppState, intent: Intent): AppState {
+  switch (intent.type) {
+    case 'app-opened':
+      return switchApp(state, intent.app)
+    case 'email-list-opened':
+      return { ...switchApp(state, 'email'), email: backToEmailList(state.email) }
+    case 'drive-folder-opened': {
+      const left = switchApp(state, 'drive')
+      return {
+        ...left,
+        drive: showDriveFolder(left.drive, intent.folder, {
+          origin: originOf(intent.from, 'drive')
+        })
+      }
+    }
+    case 'drive-file-fill-started': {
+      const left = switchApp(state, 'templates')
+      const folder = intent.file.folder
+      return {
+        ...left,
+        drive: folder ? showDriveFolder(left.drive, folder) : left.drive,
+        templates: startDriveFill(
+          left.templates,
+          { ...intent.file, templateId: intent.templateId },
+          originOf(state.shell.active, 'templates')
+        ),
+        shared: forgetFill(left.shared, driveFillKey(intent.file.fileId))
+      }
+    }
+    case 'template-opened': {
+      const left = switchApp(state, 'templates')
+      return { ...left, templates: openTemplateEditor(left.templates, intent.id) }
+    }
+    case 'templates-opened': {
+      const left = switchApp(state, 'templates')
+      return {
+        ...left,
+        templates: showTemplateList(left.templates, originOf(intent.from, 'templates'))
+      }
+    }
   }
 }
 
 function finishDriveFill(state: AppState, result: DriveUploadDone): AppState {
-  if (!state.driveFill) {
+  const fill = state.templates.driveFill
+  if (!fill) {
     return state
   }
-  const key = driveFillKey(state.driveFill.fileId)
+  const left = switchApp(state, 'drive')
   return {
-    ...state,
-    view: 'drive',
-    driveFill: null,
-    driveStart: { id: result.folderId, name: result.folderName },
-    uploaded: result,
-    emailStep: state.emailStep === 'done' ? 'choose' : state.emailStep,
-    fills: Object.fromEntries(Object.entries(state.fills).filter(([fillKey]) => fillKey !== key))
+    ...left,
+    templates: initialTemplatesState,
+    drive: showDriveFolder(
+      left.drive,
+      { id: result.folderId, name: result.folderName },
+      { highlightedFileId: result.fileId }
+    ),
+    shared: forgetFill(left.shared, driveFillKey(fill.fileId))
   }
-}
-
-function changeView(state: AppState, view: ViewId): AppState {
-  const leavingDone = state.view === 'email' && state.emailStep === 'done' && view !== 'email'
-  const left = { ...state, view, driveStart: null, openTemplateId: null, driveFill: null }
-  return leavingDone ? { ...left, emailStep: 'choose', uploaded: null } : left
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
-    case 'view-set':
-      return changeView(state, action.view)
-    case 'email-step-set':
-      return setEmailStep(state, action.step)
-    case 'files-added':
-      return { ...state, files: [...state.files, ...action.files] }
-    case 'file-resolved':
-      return resolveFile(state, action.file)
-    case 'file-removed':
-      return removeFile(state, action.key)
-    case 'file-opened':
-      return openFile(state, action.key, action.next)
-    case 'listed-file-stored':
-      return storeListedFile(state, action.file)
-    case 'preferences-set':
-      return { ...state, preferences: { ...state.preferences, ...action.preferences } }
-    case 'draft-changed':
-      return { ...state, drafts: { ...state.drafts, [action.key]: action.content } }
-    case 'fill-started':
-      return startFill(state, action)
-    case 'fill-value-changed':
-      return changeFillValue(state, action.key, action.fieldId, action.value)
-    case 'fill-file-named':
-      return renameFill(state, action.key, action.fileName)
-    case 'upload-succeeded':
-      return state.emailStep === 'folder' || state.emailStep === 'done'
-        ? { ...state, emailStep: 'done', uploaded: action.result }
-        : state
-    case 'drive-folder-shown':
-      return {
-        ...state,
-        view: 'drive',
-        driveStart: action.folder,
-        emailStep: state.emailStep === 'done' ? 'choose' : state.emailStep,
-        uploaded: state.emailStep === 'done' ? null : state.uploaded
-      }
+    case 'app-opened':
+    case 'email-list-opened':
+    case 'drive-folder-opened':
+    case 'drive-file-fill-started':
     case 'template-opened':
-      return { ...state, view: 'templates', openTemplateId: action.id }
-    case 'template-closed':
-      return { ...state, openTemplateId: null }
-    case 'drive-fill-opened':
-      return openDriveFill(state, action.file, action.templateId)
-    case 'drive-fill-step-set':
-      return state.driveFill
-        ? { ...state, driveFill: { ...state.driveFill, step: action.step } }
-        : state
-    case 'drive-fill-closed':
-      return { ...state, driveFill: null, driveStart: state.driveFill?.folder ?? state.driveStart }
+    case 'templates-opened':
+      return routeIntent(state, action)
+    case 'nav-back':
+      return navigateBack(state)
+    case 'nav-forward':
+      return navigateForward(state)
     case 'drive-fill-uploaded':
       return finishDriveFill(state, action.result)
+    case 'drive-fill-step-set':
+      return { ...state, templates: templatesReducer(state.templates, action) }
+    case 'preferences-set':
+    case 'fill-started':
+    case 'fill-value-changed':
+    case 'fill-file-named':
+      return { ...state, shared: sharedReducer(state.shared, action) }
+    case 'file-removed':
+      return {
+        ...state,
+        email: emailReducer(state.email, action),
+        shared: sharedReducer(state.shared, action)
+      }
+    default:
+      return { ...state, email: emailReducer(state.email, action) }
   }
 }

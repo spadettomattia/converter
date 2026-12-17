@@ -155,12 +155,12 @@ describe('App', () => {
     fireEvent.click(screen.getByTestId('open-account'))
 
     expect(await screen.findByTestId('account-drive')).toHaveTextContent('Collegato')
+    expect(screen.getByTestId('account-drive')).toHaveAttribute('data-state', 'linked')
     await waitFor(() =>
       expect(screen.getByTestId('account-mailbox')).toHaveTextContent('Non collegata')
     )
-    fireEvent.click(
-      within(screen.getByTestId('account-drive')).getByRole('button', { name: 'Apri Drive' })
-    )
+    expect(screen.getByTestId('account-mailbox')).toHaveAttribute('data-state', 'unlinked')
+    fireEvent.click(screen.getByTestId('account-drive'))
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Google Drive' })
     ).toBeInTheDocument()

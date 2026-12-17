@@ -43,14 +43,28 @@ describe('sharedReducer', () => {
     const other = start(changed, 'verbale')
 
     expect(changed.fills).toEqual({
-      b: { templateId: 'ods', values: { capo: 'Rossi', auto: true } }
+      b: { templateId: 'ods', edited: true, values: { capo: 'Rossi', auto: true } }
     })
     expect(started.fills.b.values).toEqual({ capo: 'Rossi' })
     expect(other.fills.b).toEqual({
       templateId: 'verbale',
+      edited: true,
       values: {},
       others: { ods: { values: { capo: 'Rossi', auto: true } } }
     })
+  })
+
+  it('marks a form as edited only when a value really changes', () => {
+    const started = start(initialSharedState, 'ods', { capo: 'Rossi' })
+    const same = sharedReducer(started, {
+      type: 'fill-value-changed',
+      key: 'b',
+      fieldId: 'capo',
+      value: 'Rossi'
+    })
+
+    expect(same).toBe(started)
+    expect(started.fills.b.edited).toBeUndefined()
   })
 
   it('keeps the proposed number with the form values', () => {
@@ -81,6 +95,7 @@ describe('sharedReducer', () => {
     expect(other.fills.b).toMatchObject({ templateId: 'verbale', values: { luogo: 'Prati' } })
     expect(back.fills.b).toEqual({
       templateId: 'ods',
+      edited: true,
       values: { del: 'oggi', capo: 'Rossi' },
       others: { verbale: { values: { luogo: 'Prati' } } }
     })

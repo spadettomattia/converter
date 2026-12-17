@@ -59,10 +59,8 @@ function folderState(fileName?: string): ReturnType<typeof stateFor> {
     shell: { active: 'templates' },
     templates: {
       nav: templatesAt({ screen: 'fill' }, { screen: 'fill-folder' }),
-      driveFill: {
-        fileId: DOCUMENT_ID,
-        name: 'Segnalazione.pdf',
-        folder: FOLDER,
+      formFill: {
+        source: { fileId: DOCUMENT_ID, name: 'Segnalazione.pdf', folder: FOLDER },
         templateId: ODS_ID
       }
     },
@@ -91,7 +89,7 @@ describe('FillFolderScreen', () => {
     )
     fireEvent.click(screen.getByTestId('upload-confirm-yes'))
 
-    await waitFor(() => expect(getState().templates.driveFill).toBeNull())
+    await waitFor(() => expect(getState().templates.formFill).toBeNull())
     expect(api.uploadFormToDrive).toHaveBeenCalledWith({
       folderId: FOLDER.id,
       form: { id: ODS_ID, values: { numero: '7' } }

@@ -20,10 +20,10 @@ import { joinNames } from '@renderer/lib/share-people'
 import { chosenDocumentName, formDocumentName } from '@renderer/lib/template-fill'
 import { TopAppBar } from '@renderer/shell/TopAppBar'
 import {
-  driveFillKey,
+  formFillKey,
   type AppAction,
   type AppState,
-  type DriveFill,
+  type FormFill,
   type FillDraft
 } from '@renderer/state/app-state'
 
@@ -33,7 +33,7 @@ type FillFolderScreenProps = {
 }
 
 type FillFolderStepProps = {
-  target: DriveFill
+  target: FormFill
   fill: FillDraft
   dispatch: Dispatch<AppAction>
 }
@@ -86,7 +86,7 @@ function useFormUpload(
 }
 
 function FillFolderStep({ target, fill, dispatch }: FillFolderStepProps): React.JSX.Element {
-  const drive = useDrivePanel(target.folder)
+  const drive = useDrivePanel(target.source?.folder ?? null)
   const { control, access } = drive
   const [creating, setCreating] = useState(false)
   const [confirming, setConfirming] = useState<ExplorerFolder | null>(null)
@@ -116,7 +116,7 @@ function FillFolderStep({ target, fill, dispatch }: FillFolderStepProps): React.
             onFileNameChange={(name) =>
               dispatch({
                 type: 'fill-file-named',
-                key: driveFillKey(target.fileId),
+                key: formFillKey(target),
                 fileName: name
               })
             }
@@ -172,10 +172,12 @@ function FillFolderStep({ target, fill, dispatch }: FillFolderStepProps): React.
 }
 
 export function FillFolderScreen({ state, dispatch }: FillFolderScreenProps): React.JSX.Element {
-  const target = state.templates.driveFill
-  const fill = target ? state.shared.fills[driveFillKey(target.fileId)] : undefined
+  const target = state.templates.formFill
+  const fill = target ? state.shared.fills[formFillKey(target)] : undefined
   if (!target || !fill) {
     return <></>
   }
-  return <FillFolderStep key={target.fileId} target={target} fill={fill} dispatch={dispatch} />
+  return (
+    <FillFolderStep key={formFillKey(target)} target={target} fill={fill} dispatch={dispatch} />
+  )
 }

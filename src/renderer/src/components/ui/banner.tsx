@@ -10,6 +10,8 @@ type BannerProps = Omit<React.ComponentProps<'div'>, 'children'> & {
   actionLabel?: string
   actionDisabled?: boolean
   onAction?: () => void
+  secondaryActionLabel?: string
+  onSecondaryAction?: () => void
   children: React.ReactNode
 }
 
@@ -21,6 +23,8 @@ function Banner({
   actionLabel,
   actionDisabled,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   className,
   children,
   ...props
@@ -41,6 +45,11 @@ function Banner({
     >
       <Icon name={icon ?? DEFAULT_ICONS[variant]} size={24} filled />
       <div className="min-w-0 flex-1 leading-normal">{children}</div>
+      {secondaryActionLabel && (
+        <Button variant="text" size="sm" className="text-current" onClick={onSecondaryAction}>
+          {secondaryActionLabel}
+        </Button>
+      )}
       {actionLabel && (
         <Button
           variant="text"

@@ -23,7 +23,7 @@ const FillFolderScreen = lazy(() =>
 
 export function TemplatesApp({ state, dispatch }: ScreenProps): React.JSX.Element {
   const { route } = state.templates.nav.current
-  const filling = state.templates.driveFill !== null
+  const filling = state.templates.formFill !== null
   if (route.screen === 'editor') {
     return <TemplateEditorScreen key={route.id} state={state} dispatch={dispatch} />
   }

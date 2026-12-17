@@ -22,6 +22,17 @@ describe('titleBarOverlayFor', () => {
   })
 })
 
+describe('titleBarOverlayFor under a dialog', () => {
+  it('darkens the window buttons as much as the dialog scrim darkens the page', () => {
+    expect(titleBarOverlayFor(false, true)).toEqual({
+      color: '#a9a9ad',
+      symbolColor: '#2e3035',
+      height: TITLE_BAR_HEIGHT
+    })
+    expect(titleBarOverlayFor(true, true).color).toBe('#0c0d10')
+  })
+})
+
 describe('syncTitleBarWithTheme', () => {
   function setup(dark: boolean): {
     readonly theme: EventEmitter & { shouldUseDarkColors: boolean }
@@ -50,9 +61,9 @@ describe('syncTitleBarWithTheme', () => {
 
   it('stops listening once the window is destroyed', () => {
     const { theme, window } = setup(false)
-    const stop = syncTitleBarWithTheme(window, theme)
+    const sync = syncTitleBarWithTheme(window, theme)
 
-    stop()
+    sync.stop()
     theme.emit('updated')
 
     expect(window.setTitleBarOverlay).not.toHaveBeenCalled()
@@ -67,5 +78,21 @@ describe('syncTitleBarWithTheme', () => {
     theme.emit('updated')
 
     expect(window.setTitleBarOverlay).not.toHaveBeenCalled()
+  })
+
+  it('dims the window buttons while a dialog is open and keeps it across theme changes', () => {
+    const { theme, window } = setup(false)
+    const sync = syncTitleBarWithTheme(window, theme)
+
+    sync.setDimmed(true)
+    theme.shouldUseDarkColors = true
+    theme.emit('updated')
+    sync.setDimmed(false)
+
+    expect(window.setTitleBarOverlay.mock.calls.map(([options]) => options)).toEqual([
+      titleBarOverlayFor(false, true),
+      titleBarOverlayFor(true, true),
+      titleBarOverlayFor(true)
+    ])
   })
 })

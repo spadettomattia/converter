@@ -10,6 +10,7 @@ import type { ThemeMode } from '@shared/theme'
 
 type NavigationRailProps = {
   active: AppId
+  pending: ReadonlyArray<AppId>
   theme: ThemeMode
   onOpenApp: (app: AppId) => void
   onThemeChange: (theme: ThemeMode) => void
@@ -17,6 +18,7 @@ type NavigationRailProps = {
 
 export function NavigationRail({
   active,
+  pending,
   theme,
   onOpenApp,
   onThemeChange
@@ -37,6 +39,7 @@ export function NavigationRail({
           icon={app.icon}
           label={app.label}
           active={app.id === active}
+          pending={app.id !== active && pending.includes(app.id)}
           onClick={() => onOpenApp(app.id)}
         />
       ))}

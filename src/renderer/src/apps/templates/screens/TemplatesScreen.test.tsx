@@ -125,15 +125,14 @@ describe('TemplatesScreen', () => {
     expect(api.importTemplateFile).not.toHaveBeenCalled()
   })
 
-  it('shows only Modifica i campi on the row and the rest in its menu', async () => {
+  it('shows Modifica and Compila on the row and the rest in its menu', async () => {
     installMockApi({
       listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] })
     })
     renderScreen(TemplatesScreen, withDefault(ODS_ID))
 
-    expect(await screen.findByTestId(`template-edit-${ODS_ID}`)).toHaveTextContent(
-      'Modifica i campi'
-    )
+    expect(await screen.findByTestId(`template-fill-${ODS_ID}`)).toHaveTextContent('Compila')
+    expect(screen.getByTestId(`template-edit-${ODS_ID}`)).toHaveTextContent('Modifica')
     const menu = openRowMenu(`template-menu-${ODS_ID}`)
     expect(
       within(menu)
@@ -167,13 +166,41 @@ describe('TemplatesScreen', () => {
     expect(openTemplateId(getState().templates)).toBeNull()
   })
 
-  it('opens a template in the editor', async () => {
+  it('opens a template in the editor with Modifica', async () => {
     installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }) })
     const { getState } = renderScreen(TemplatesScreen, TEMPLATES_STATE)
 
     fireEvent.click(await screen.findByTestId(`template-edit-${ODS_ID}`))
 
     expect(openTemplateId(getState().templates)).toBe(ODS_ID)
+  })
+
+  it('only shows the template when its row is clicked, with Modifica and Compila at hand', async () => {
+    const api = installMockApi({
+      listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] })
+    })
+    const { getState } = renderScreen(TemplatesScreen, TEMPLATES_STATE)
+
+    fireEvent.click(await screen.findByTestId(`template-open-${ODS_ID}`))
+
+    const view = await screen.findByRole('dialog', { name: ODS.name })
+    expect(api.getTemplate).toHaveBeenCalledWith({ id: ODS_ID })
+    expect(openTemplateId(getState().templates)).toBeNull()
+    expect(getState().templates.formFill).toBeNull()
+    expect(within(view).getByTestId('document-print')).toBeInTheDocument()
+    fireEvent.click(within(view).getByTestId('template-view-fill'))
+
+    expect(getState().templates.formFill).toEqual({ source: null, templateId: ODS_ID })
+  })
+
+  it('starts filling a template without a document to take data from', async () => {
+    installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }) })
+    const { getState } = renderScreen(TemplatesScreen, TEMPLATES_STATE)
+
+    fireEvent.click(await screen.findByTestId(`template-fill-${ODS_ID}`))
+
+    expect(getState().templates.formFill).toEqual({ source: null, templateId: ODS_ID })
+    expect(getState().templates.nav.current.route).toEqual({ screen: 'fill' })
   })
 
   it('makes a template the default one and back', async () => {
@@ -267,5 +294,76 @@ describe('TemplatesScreen', () => {
     renderScreen(TemplatesScreen, TEMPLATES_STATE)
 
     expect(await screen.findByTestId('templates-error')).toBeVisible()
+  })
+
+  it('tells that a form is still to finish and resumes it', async () => {
+    installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }) })
+    const state = stateFor({
+      shell: { active: 'templates' },
+      templates: {
+        ...TEMPLATES_STATE.templates,
+        formFill: {
+          source: { fileId: 'doc-1', name: 'Segnalazione.pdf', folder: null },
+          templateId: ODS_ID
+        }
+      },
+      shared: {
+        ...TEMPLATES_STATE.shared,
+        fills: { 'drive:doc-1': { templateId: ODS_ID, edited: true, values: { capo: 'Rossi' } } }
+      }
+    })
+    const { getState } = renderScreen(TemplatesScreen, state)
+
+    expect(await screen.findByTestId('templates-fill-pending')).toHaveTextContent(
+      'Hai un modulo da finire partendo da «Segnalazione.pdf».'
+    )
+    fireEvent.click(
+      within(screen.getByTestId('templates-fill-pending')).getByRole('button', { name: 'Riprendi' })
+    )
+
+    expect(getState().templates.nav.current.route).toEqual({ screen: 'fill' })
+  })
+
+  it('throws away the unfinished form with Elimina', async () => {
+    installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }) })
+    const { getState } = renderScreen(
+      TemplatesScreen,
+      stateFor({
+        shell: { active: 'templates' },
+        templates: { ...TEMPLATES_STATE.templates, formFill: { source: null, templateId: ODS_ID } },
+        shared: {
+          ...TEMPLATES_STATE.shared,
+          fills: { blank: { templateId: ODS_ID, edited: true, values: { capo: 'Rossi' } } }
+        }
+      })
+    )
+
+    fireEvent.click(
+      within(await screen.findByTestId('templates-fill-pending')).getByRole('button', {
+        name: 'Elimina'
+      })
+    )
+
+    expect(getState().templates.formFill).toBeNull()
+    expect(getState().shared.fills).toEqual({})
+    expect(screen.queryByTestId('templates-fill-pending')).toBeNull()
+  })
+
+  it('says nothing about a form opened with Compila and left untouched', async () => {
+    installMockApi({ listTemplates: vi.fn().mockResolvedValue({ ok: true, templates: [ODS] }) })
+    renderScreen(
+      TemplatesScreen,
+      stateFor({
+        shell: { active: 'templates' },
+        templates: { ...TEMPLATES_STATE.templates, formFill: { source: null, templateId: ODS_ID } },
+        shared: {
+          ...TEMPLATES_STATE.shared,
+          fills: { blank: { templateId: ODS_ID, values: { data: '17/12/2026' } } }
+        }
+      })
+    )
+
+    expect(await screen.findByTestId(`template-fill-${ODS_ID}`)).toBeInTheDocument()
+    expect(screen.queryByTestId('templates-fill-pending')).toBeNull()
   })
 })

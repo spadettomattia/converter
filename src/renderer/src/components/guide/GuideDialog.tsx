@@ -5,6 +5,7 @@ import { Chip } from '@renderer/components/ui/chip'
 import { Dialog, DialogContent } from '@renderer/components/ui/dialog'
 
 import { DriveSection, MoreSection, ProblemsSection, UploadSection } from './GuideSections'
+import { FormsSection, ViewSection } from './GuideToolSections'
 import { MailSection } from './MailSection'
 import type { MailClientId } from './mail-clients'
 
@@ -19,6 +20,8 @@ const PARTS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
   { id: 'guide-mail', label: '1. La tua posta' },
   { id: 'guide-drive', label: '2. Collega Google Drive' },
   { id: 'guide-upload', label: "3. Metti un'email su Drive" },
+  { id: 'guide-view', label: '4. Guarda e stampa' },
+  { id: 'guide-forms', label: '5. Compila un modulo' },
   { id: 'guide-more', label: 'Altre cose che puoi fare' },
   { id: 'guide-problems', label: 'Se qualcosa non va' }
 ]
@@ -45,7 +48,7 @@ export function GuideDialog({
       <DialogContent
         title="Guida a Converti"
         icon="help"
-        description="Dall'email nella tua casella al documento su Google Drive, un passo alla volta."
+        description="Email, Google Drive e modelli: come si usa Converti, un passo alla volta."
         data-testid="guide-dialog"
         className="h-[calc(100vh-48px-env(titlebar-area-height,0px))] w-[1000px]"
         actions={
@@ -66,6 +69,8 @@ export function GuideDialog({
           <MailSection initialClient={initialClient} />
           <DriveSection />
           <UploadSection />
+          <ViewSection />
+          <FormsSection />
           <MoreSection />
           <ProblemsSection />
         </div>

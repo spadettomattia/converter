@@ -6,6 +6,8 @@ import type { TemplateDefinition, TemplateNumberResult } from '@shared/template'
 import { prefillValues } from '@renderer/lib/template-prefill'
 import type { AppAction, FillDraft, FillNumber } from '@renderer/state/app-state'
 
+export type FillStart = { readonly document: EmailDocument | null }
+
 const NO_NUMBER: TemplateNumberResult = { ok: false, reason: 'failed' }
 
 async function proposedNumber(template: TemplateDefinition): Promise<FillNumber | undefined> {
@@ -21,14 +23,14 @@ async function proposedNumber(template: TemplateDefinition): Promise<FillNumber 
 
 export function useStartFill(
   key: string,
-  source: EmailDocument | null,
+  start: FillStart | null,
   fill: FillDraft | undefined,
   template: TemplateDefinition | null,
   dispatch: Dispatch<AppAction>
 ): void {
   const startedId = fill?.templateId
   useEffect(() => {
-    if (!template || !source || startedId === template.id) {
+    if (!template || !start || startedId === template.id) {
       return undefined
     }
     let cancelled = false
@@ -36,7 +38,7 @@ export function useStartFill(
       if (cancelled) {
         return
       }
-      const values = prefillValues(template, source, new Date())
+      const values = prefillValues(template, start.document, new Date())
       dispatch({
         type: 'fill-started',
         key,
@@ -48,5 +50,5 @@ export function useStartFill(
     return () => {
       cancelled = true
     }
-  }, [template, startedId, key, source, dispatch])
+  }, [template, startedId, key, start, dispatch])
 }

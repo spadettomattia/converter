@@ -61,13 +61,20 @@ export function emailPlainText(document: EmailDocument): string {
   return text || tidy(htmlText(document.html))
 }
 
-function valueFor(field: TemplateField, document: EmailDocument, today: Date): string {
+function valueFor(field: TemplateField, document: EmailDocument | null, today: Date): string {
   const prefill = field.prefill
   switch (prefill?.kind) {
     case 'fixed':
       return prefill.value
     case 'today':
       return dateValue(today, field)
+    default:
+      return document ? emailValue(field, document) : ''
+  }
+}
+
+function emailValue(field: TemplateField, document: EmailDocument): string {
+  switch (field.prefill?.kind) {
     case 'email-date': {
       const date = emailDate(document)
       return date ? dateValue(date, field) : ''
@@ -85,7 +92,7 @@ function valueFor(field: TemplateField, document: EmailDocument, today: Date): s
 
 export function prefillValues(
   template: TemplateDefinition,
-  document: EmailDocument,
+  document: EmailDocument | null,
   today: Date
 ): TemplateValues {
   return Object.fromEntries(

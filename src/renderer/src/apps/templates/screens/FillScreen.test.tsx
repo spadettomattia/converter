@@ -128,10 +128,8 @@ function fillState(templateId: string = ODS_ID): ReturnType<typeof stateFor> {
     shell: { active: 'templates' },
     templates: {
       nav: templatesAt({ screen: 'fill' }),
-      driveFill: {
-        fileId: DOCUMENT_ID,
-        name: 'Rifiuti in Via dei Prati.docx',
-        folder: FOLDER,
+      formFill: {
+        source: { fileId: DOCUMENT_ID, name: 'Rifiuti in Via dei Prati.docx', folder: FOLDER },
         templateId
       }
     },
@@ -159,6 +157,21 @@ describe('FillScreen', () => {
       templateId: ODS_ID,
       values: { oggetto: 'Rifiuti in Via dei Prati' }
     })
+  })
+
+  it('fills a template from the list without a document beside the form', async () => {
+    const api = installTemplates()
+    const state = fillState()
+    const { getState } = renderScreen(FillScreen, {
+      ...state,
+      templates: { ...state.templates, formFill: { source: null, templateId: ODS_ID } }
+    })
+
+    expect(await screen.findByTestId('fill-field-oggetto')).toHaveValue('')
+    expect(screen.queryByTestId('fill-email-pane')).not.toBeInTheDocument()
+    expect(screen.getByTestId('fill-next')).toBeInTheDocument()
+    expect(api.readDriveDocument).not.toHaveBeenCalled()
+    expect(getState().shared.fills.blank).toEqual({ templateId: ODS_ID, values: {} })
   })
 
   it('keeps what is written and shows it in the preview', async () => {

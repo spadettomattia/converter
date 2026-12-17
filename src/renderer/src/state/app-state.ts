@@ -1,5 +1,6 @@
 import {
   backToEmailList,
+  emailStep,
   emailReducer,
   initialEmailState,
   leaveEmail,
@@ -19,8 +20,12 @@ import {
   initialTemplatesState,
   openTemplateEditor,
   showTemplateList,
-  startDriveFill,
+  BLANK_FILL_KEY,
+  formFillKey,
+  resumeFormFill,
+  startFormFill,
   templatesReducer,
+  type FormFill,
   type TemplatesAction,
   type TemplatesRoute,
   type TemplatesState
@@ -138,6 +143,19 @@ function locationAt(state: AppState, app: Navigable, route: unknown): AppLocatio
   return { ...currentLocation(state, app), route } as AppLocation
 }
 
+export function unfinishedFormFill(state: AppState): FormFill | null {
+  const fill = state.templates.formFill
+  return fill && state.shared.fills[formFillKey(fill)]?.edited ? fill : null
+}
+
+export function appsInProgress(state: AppState): ReadonlyArray<AppId> {
+  const email = emailStep(state.email)
+  return [
+    ...(email === 'edit' || email === 'folder' ? (['email'] as const) : []),
+    ...(unfinishedFormFill(state) ? (['templates'] as const) : [])
+  ]
+}
+
 export function backLocation(state: AppState): AppLocation | null {
   const app = state.shell.active
   if (app === 'home') {
@@ -157,7 +175,7 @@ export function forwardLocation(state: AppState): AppLocation | null {
     return null
   }
   const [next] = historyOf(state, app).forward
-  return next ? locationAt(state, app, next.route) : null
+  return next && app === 'email' ? locationAt(state, app, next.route) : null
 }
 
 function navigateBack(state: AppState): AppState {
@@ -172,7 +190,7 @@ function navigateBack(state: AppState): AppState {
 
 function navigateForward(state: AppState): AppState {
   const app = state.shell.active
-  return app === 'home' ? state : withHistory(state, app, goForward)
+  return app === 'home' || !forwardLocation(state) ? state : withHistory(state, app, goForward)
 }
 
 function originOf(from: AppId, target: AppId): AppId | undefined {
@@ -200,13 +218,35 @@ function routeIntent(state: AppState, intent: Intent): AppState {
       return {
         ...left,
         drive: folder ? showDriveFolder(left.drive, folder) : left.drive,
-        templates: startDriveFill(
+        templates: startFormFill(
           left.templates,
-          { ...intent.file, templateId: intent.templateId },
+          { source: intent.file, templateId: intent.templateId },
           originOf(state.shell.active, 'templates')
         ),
         shared: forgetFill(left.shared, driveFillKey(intent.file.fileId))
       }
+    }
+    case 'template-fill-started': {
+      const left = switchApp(state, 'templates')
+      return {
+        ...left,
+        templates: startFormFill(left.templates, { source: null, templateId: intent.templateId }),
+        shared: forgetFill(left.shared, BLANK_FILL_KEY)
+      }
+    }
+    case 'template-fill-resumed': {
+      const left = switchApp(state, 'templates')
+      return { ...left, templates: resumeFormFill(left.templates) }
+    }
+    case 'template-fill-discarded': {
+      const fill = state.templates.formFill
+      return fill
+        ? {
+            ...state,
+            templates: { ...state.templates, formFill: null },
+            shared: forgetFill(state.shared, formFillKey(fill))
+          }
+        : state
     }
     case 'template-opened': {
       const left = switchApp(state, 'templates')
@@ -223,7 +263,7 @@ function routeIntent(state: AppState, intent: Intent): AppState {
 }
 
 function finishDriveFill(state: AppState, result: DriveUploadDone): AppState {
-  const fill = state.templates.driveFill
+  const fill = state.templates.formFill
   if (!fill) {
     return state
   }
@@ -236,7 +276,7 @@ function finishDriveFill(state: AppState, result: DriveUploadDone): AppState {
       { id: result.folderId, name: result.folderName },
       { highlightedFileId: result.fileId }
     ),
-    shared: forgetFill(left.shared, driveFillKey(fill.fileId))
+    shared: forgetFill(left.shared, formFillKey(fill))
   }
 }
 
@@ -246,6 +286,9 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case 'email-list-opened':
     case 'drive-folder-opened':
     case 'drive-file-fill-started':
+    case 'template-fill-started':
+    case 'template-fill-resumed':
+    case 'template-fill-discarded':
     case 'template-opened':
     case 'templates-opened':
       return routeIntent(state, action)

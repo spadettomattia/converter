@@ -7,10 +7,11 @@ type RailItemProps = Omit<React.ComponentProps<'button'>, 'children'> & {
   icon: string
   label: string
   active?: boolean
+  pending?: boolean
 }
 
 export const RailItem = forwardRef<HTMLButtonElement, RailItemProps>(function RailItem(
-  { icon, label, active = false, className, ...props },
+  { icon, label, active = false, pending = false, className, ...props },
   ref
 ) {
   return (
@@ -28,13 +29,19 @@ export const RailItem = forwardRef<HTMLButtonElement, RailItemProps>(function Ra
       <span
         data-testid={active ? 'nav-indicator' : undefined}
         className={cn(
-          'flex h-8 w-14 items-center justify-center rounded-full transition-colors group-focus-visible:ring-[3px] group-focus-visible:ring-ring/40',
+          'relative flex h-8 w-14 items-center justify-center rounded-full transition-colors group-focus-visible:ring-[3px] group-focus-visible:ring-ring/40',
           active
             ? 'bg-secondary-container text-on-secondary-container'
             : 'group-hover:bg-on-surface/8 group-active:bg-on-surface/12'
         )}
       >
         <Icon name={icon} size={24} filled={active} />
+        {pending && (
+          <span
+            data-testid="nav-pending"
+            className="absolute top-0.5 right-3 size-2.5 rounded-full bg-error ring-2 ring-surface-container"
+          />
+        )}
       </span>
       <span className={cn('text-[13px] leading-4', active ? 'font-semibold' : 'font-medium')}>
         {label}

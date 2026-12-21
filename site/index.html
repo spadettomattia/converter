@@ -4,308 +4,625 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="google-site-verification" content="zBj2GC6hAc5x2KYQ2MBp97h65vgyzpWwc-mL440nd-M" />
-    <title>Converti – le tue email diventano documenti PDF e Word su Google Drive</title>
+    <title>Convertire email in PDF e Word su Google Drive | Converti</title>
     <meta
       name="description"
-      content="Converti trasforma le tue email in documenti PDF o Word e le mette su Google Drive, nella cartella che scegli tu. Gratis per Windows 10 e 11 e per Mac."
+      content="App gratuita per Windows e Mac: trasforma le email in PDF o Word, salvale nella cartella di Google Drive che scegli e compila i tuoi moduli dai documenti."
     />
+    <meta name="theme-color" content="#415f91" />
     <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="preload" href="fonts/google-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="fx.css" />
+    <link rel="stylesheet" href="app-demo.css" />
+    <script>
+      {
+        const root = document.documentElement
+        const platform = navigator.userAgentData?.platform ?? navigator.platform ?? ''
+        root.classList.add('js')
+        root.dataset.os = /mac/i.test(platform) && navigator.maxTouchPoints < 2 ? 'mac' : 'win'
+      }
+    </script>
   </head>
   <body>
-    <header class="appbar">
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="spark" viewBox="0 0 24 24"><path d="M12 0l3.2 8.8L24 12l-8.8 3.2L12 24l-3.2-8.8L0 12l8.8-3.2z" /></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+      <symbol id="i-form" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v2h6V3M9 11h6M9 15h4" /></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 13h6M9 17h4" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-5H9v5H4z" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18zM12 15V9m-3 3 3-3 3 3" /></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" /></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></symbol>
+      <symbol id="i-rail" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="11" height="16" rx="1.5" /></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" /></symbol>
+      <symbol id="os-win" viewBox="0 0 24 24"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z" /></symbol>
+      <symbol id="os-mac" viewBox="0 0 24 24">
+        <path
+          d="M12.15 6.9c-.95 0-2.42-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3.01-2.12 3.68-.55 9.1 1.52 12.09 1.01 1.45 2.2 3.09 3.79 3.04 1.52-.07 2.09-.99 3.94-.99 1.83 0 2.35.99 3.96.95 1.64-.03 2.68-1.48 3.68-2.95 1.16-1.69 1.63-3.33 1.66-3.42-.04-.01-3.18-1.22-3.22-4.86-.03-3.04 2.48-4.49 2.6-4.56-1.43-2.09-3.62-2.32-4.39-2.38-2-.16-3.68 1.09-4.62 1.09zm3.38-3.07c.84-1.01 1.4-2.43 1.25-3.83-1.21.05-2.66.8-3.53 1.82-.78.9-1.46 2.34-1.27 3.71 1.34.1 2.71-.68 3.55-1.7"
+        />
+      </symbol>
+    </svg>
+
+    <header class="appbar" data-appbar>
       <div class="appbar-inner">
         <a class="brand" href="index.html"
-          ><img src="img/logo.svg" alt="" width="32" height="32" /><span>Converti</span></a
+          ><img src="img/logo.svg" alt="" width="36" height="36" /><span>Converti</span></a
         >
         <nav class="tabs" aria-label="Sezioni">
+          <a href="#come-funziona">Come funziona</a>
           <a href="#cosa-fa">Cosa fa</a>
+          <a href="#modelli">Modelli</a>
           <a href="#installa">Installa</a>
           <a href="guida.html">Guida</a>
         </nav>
+        <a class="btn btn-small" data-download="auto" href="https://github.com/spadettomattia/converter/releases/latest"
+          ><svg class="os only-win"><use href="#os-win" /></svg><svg class="os only-mac"><use href="#os-mac" /></svg>Scarica</a
+        >
       </div>
     </header>
 
-    <main class="page">
-      <section class="showcase">
-        <div class="hero">
-          <img src="img/logo.svg" alt="Logo di Converti" width="88" height="88" />
-          <h1>Converti: le tue email, diventate documenti.</h1>
-          <p class="lead">
-            Converti è un'app gratuita per Windows e Mac che tiene insieme la tua posta, Google Drive e i
-            moduli da compilare. Scegli un'email: Converti la trasforma in PDF o Word e la mette nella
-            cartella di Drive che vuoi tu. Nel Riepilogo ritrovi tutto quello che hai fatto.
-          </p>
-          <div class="actions">
-            <a
-              class="button"
-              data-download
-              href="https://github.com/spadettomattia/converter/releases/latest"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Scarica per Windows</a
-            >
-            <a
-              class="button tonal"
-              data-download-mac
-              href="https://github.com/spadettomattia/converter/releases/latest"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Scarica per Mac</a
-            >
-            <a class="button tonal" href="guida.html">Vai alla guida</a>
-          </div>
-          <p class="release" data-release>Gratis · Windows 10 e 11 · macOS 12 o successivo</p>
-          <p class="release">
-            Hai un Mac con processore Intel?
-            <a data-download-mac-intel href="https://github.com/spadettomattia/converter/releases/latest">Scarica questa versione</a>.
-          </p>
+    <main>
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-spot" aria-hidden="true"></div>
+        <div class="floaties" aria-hidden="true">
+          <span class="fl" style="--x: 4%; --d: 19s; --t: -3s">PDF</span>
+          <span class="fl" style="--x: 16%; --d: 24s; --t: -14s"><svg class="ico"><use href="#i-mail" /></svg></span>
+          <svg class="fl spk" style="--x: 30%; --d: 17s; --t: -8s"><use href="#spark" /></svg>
+          <span class="fl" style="--x: 46%; --d: 26s; --t: -19s">W</span>
+          <span class="fl" style="--x: 60%; --d: 21s; --t: -5s"><svg class="ico"><use href="#i-folder" /></svg></span>
+          <svg class="fl spk" style="--x: 72%; --d: 18s; --t: -12s"><use href="#spark" /></svg>
+          <span class="fl" style="--x: 84%; --d: 23s; --t: -1s">EML</span>
+          <span class="fl" style="--x: 94%; --d: 20s; --t: -16s"><svg class="ico"><use href="#i-form" /></svg></span>
         </div>
-
-        <div class="mock" aria-hidden="true">
-          <div class="mock-bar"><span>– ▢ ✕</span></div>
-          <div class="mock-shell">
-            <div class="mock-rail">
-              <span class="mock-rail-item on"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11 12 4l8 7v9h-5v-5H9v5H4z" /></svg></i>Riepilogo</span>
-              <span class="mock-rail-item"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></i>Email</span>
-              <span class="mock-rail-item"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></i>Drive</span>
-              <span class="mock-rail-item"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v2h6V3M9 11h6M9 15h4" /></svg></i>Modelli</span>
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow enter"><svg class="spark-ico"><use href="#spark" /></svg>Email, Drive e Modelli · gratis per Windows e Mac</p>
+            <h1 class="display enter" style="--i: 1">
+              <span class="sr-only">Converti: trasforma le email in PDF e Word, mettile su Google Drive e compila i moduli.</span>
+              <span class="sentence" aria-hidden="true" data-sentence>
+                <span class="verb"
+                  ><span class="ch" style="--l: 0">C</span><span class="ch" style="--l: 1">o</span><span class="ch" style="--l: 2">n</span
+                  ><span class="ch" style="--l: 3">v</span><span class="ch" style="--l: 4">e</span><span class="ch" style="--l: 5">r</span
+                  ><span class="ch" style="--l: 6">t</span><span class="ch tittle" style="--l: 7">ı<svg><use href="#spark" /></svg></span
+                ></span>
+                <span class="line"
+                  ><span class="pill from"
+                    ><span class="pill-word is-on"><svg class="ico"><use href="#i-mail" /></svg>quell'email</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-mail" /></svg>il preventivo</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-mail" /></svg>l'ordine</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-doc" /></svg>il documento</span></span
+                  ></span>
+                <span class="line"
+                  >in
+                  <span class="pill to"
+                    ><span class="pill-word is-on"><svg class="ico"><use href="#i-doc" /></svg>un PDF.</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-pen" /></svg>un Word.</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-folder" /></svg>un file su Drive.</span
+                    ><span class="pill-word"><svg class="ico"><use href="#i-form" /></svg>un modulo.</span></span
+                  ></span>
+              </span>
+            </h1>
+            <p class="hero-lead enter" style="--i: 2">
+              Scegli un'email e salvala in PDF o Word, sul computer o nella cartella di Google Drive
+              che vuoi. Con i documenti su Drive compili anche i tuoi moduli. Nel Riepilogo ritrovi
+              tutto quello che hai fatto.
+            </p>
+            <div class="actions os-actions enter" style="--i: 3">
+              <a class="btn btn-light" data-download="win" href="https://github.com/spadettomattia/converter/releases/latest"
+                ><svg class="os"><use href="#os-win" /></svg>Scarica per Windows</a
+              >
+              <a class="btn btn-ghost" data-download="mac" href="https://github.com/spadettomattia/converter/releases/latest"
+                ><svg class="os"><use href="#os-mac" /></svg>Scarica per Mac</a
+              >
             </div>
-            <div class="mock-body">
-              <p class="mock-title">Attività recenti</p>
-              <div class="mock-chips">
-                <span class="mock-chip on">Email: 4</span>
-                <span class="mock-chip">Drive: 2</span>
-                <span class="mock-chip">Modelli: 1</span>
+            <p class="release enter" style="--i: 4" data-release>Gratis · Windows 10 e 11 · macOS 12 o successivo</p>
+            <p class="release only-mac enter" style="--i: 4">
+              Hai un Mac con processore Intel?
+              <a data-download-mac-intel href="https://github.com/spadettomattia/converter/releases/latest">Scarica questa versione</a>.
+            </p>
+            <a class="cue enter" style="--i: 5" href="#come-funziona">Guarda come funziona<svg class="ico"><use href="#i-down" /></svg></a>
+          </div>
+
+          <div class="demo-wrap enter" style="--i: 2">
+            <div class="stage" data-stage>
+              <div class="ghost g1" aria-hidden="true"></div>
+              <div class="ghost g2" aria-hidden="true"></div>
+              <div class="app" data-app data-screen="home" role="group" aria-label="Prova Converti: premi i pulsanti per esplorare l'app">
+                <div class="app-bar">
+                  <img src="img/logo.svg" alt="" width="22" height="22" /><b>Converti</b>
+                  <span class="app-hint" data-app-hint><svg class="spk"><use href="#spark" /></svg>Clicca ed esplora</span>
+                  <span class="app-win" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+                <div class="app-body">
+                  <nav class="app-rail" aria-label="Sezioni dell'app">
+                    <button type="button" data-go="home"><i><svg class="ico"><use href="#i-home" /></svg></i>Riepilogo</button>
+                    <button type="button" data-go="email"><i><svg class="ico"><use href="#i-mail" /></svg></i>Email</button>
+                    <button type="button" data-go="drive"><i><svg class="ico"><use href="#i-folder" /></svg></i>Drive</button>
+                    <button type="button" data-go="forms"><i><svg class="ico"><use href="#i-form" /></svg></i>Modelli</button>
+                  </nav>
+                  <div class="app-main">
+                    <div class="app-screen" data-for="home">
+                      <div class="app-pane is-on">
+                        <p class="app-title">Riepilogo</p>
+                        <p class="app-day">Oggi</p>
+                        <div class="app-list" data-log>
+                          <button type="button" class="app-row" data-open-folder="Ordini 2026"
+                            ><span class="app-ico"><svg class="ico"><use href="#i-cloud" /></svg></span
+                            ><span class="app-text"><b>Email messa su Drive</b><small>Ordine fornitore n. 418 · 10:24</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-form="Preventivo 2027"
+                            ><span class="app-ico tert"><svg class="ico"><use href="#i-form" /></svg></span
+                            ><span class="app-text"><b>Modulo compilato su Drive</b><small>Ordine di Servizio n. 12 · 09:12</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-mail="0"
+                            ><span class="app-ico"><svg class="ico"><use href="#i-doc" /></svg></span
+                            ><span class="app-text"><b>Salvata come PDF</b><small>Verbale della riunione · 08:41</small></span></button
+                          >
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="app-screen" data-for="email">
+                      <div class="app-pane is-on" data-pane="list">
+                        <p class="app-title">Posta in arrivo</p>
+                        <div class="app-list">
+                          <button type="button" class="app-row" data-open-mail="0"
+                            ><span class="av third">UT</span
+                            ><span class="app-text"><b>Verbale della riunione</b><small>Ufficio tecnico · 08:40</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-mail="1"
+                            ><span class="av alt">SR</span
+                            ><span class="app-text"><b>Preventivo 2027</b><small>Studio Rossi · 09:58 · 2 allegati</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-mail="2"
+                            ><span class="av">LF</span
+                            ><span class="app-text"><b>Ordine fornitore n. 418</b><small>Logistica Ferri · 10:24 · 1 allegato</small></span></button
+                          >
+                        </div>
+                      </div>
+                      <div class="app-pane" data-pane="message">
+                        <button type="button" class="app-back" data-back><svg class="ico"><use href="#i-arrow" /></svg>Posta in arrivo</button>
+                        <p class="app-subject" data-mail-subject>Verbale della riunione</p>
+                        <small class="app-from" data-mail-from>Ufficio tecnico · 08:40</small>
+                        <div class="app-lines" aria-hidden="true">
+                          <i style="--w: 94%"></i><i style="--w: 86%"></i><i style="--w: 90%"></i><i style="--w: 52%"></i>
+                        </div>
+                        <div class="app-actions">
+                          <button type="button" class="app-chip" data-save="pdf">PDF</button>
+                          <button type="button" class="app-chip" data-save="word">Word</button>
+                          <button type="button" class="app-chip primary" data-save="drive"><svg class="ico"><use href="#i-cloud" /></svg>Metti su Drive</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="app-screen" data-for="drive">
+                      <div class="app-pane is-on" data-pane="list">
+                        <p class="app-title">Il mio Drive</p>
+                        <div class="app-list">
+                          <button type="button" class="app-row" data-open-folder="Clienti"
+                            ><span class="app-ico"><svg class="ico"><use href="#i-folder" /></svg></span
+                            ><span class="app-text"><b>Clienti</b><small>2 file</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-folder="Preventivi 2027"
+                            ><span class="app-ico"><svg class="ico"><use href="#i-folder" /></svg></span
+                            ><span class="app-text"><b>Preventivi 2027</b><small>2 file</small></span></button
+                          >
+                          <button type="button" class="app-row" data-open-folder="Ordini 2026"
+                            ><span class="app-ico"><svg class="ico"><use href="#i-folder" /></svg></span
+                            ><span class="app-text"><b>Ordini 2026</b><small>2 file</small></span></button
+                          >
+                        </div>
+                      </div>
+                      <div class="app-pane" data-pane="folder">
+                        <button type="button" class="app-back" data-back><svg class="ico"><use href="#i-arrow" /></svg>Il mio Drive</button>
+                        <p class="app-title" data-folder-name>Preventivi 2027</p>
+                        <div class="app-list" data-files></div>
+                      </div>
+                    </div>
+
+                    <div class="app-screen" data-for="forms">
+                      <div class="app-pane is-on" data-pane="list">
+                        <p class="app-title">Modelli</p>
+                        <div class="app-list">
+                          <button type="button" class="app-row" data-open-form=""
+                            ><span class="app-ico tert"><svg class="ico"><use href="#i-form" /></svg></span
+                            ><span class="app-text"><b>Ordine di Servizio</b><small>Modulo PDF · 3 campi</small></span></button
+                          >
+                        </div>
+                        <p class="app-note">Su un documento in Drive premi <b>Compila modulo</b>: data, oggetto e numero si riempiono da soli.</p>
+                      </div>
+                      <div class="app-pane" data-pane="form">
+                        <button type="button" class="app-back" data-back><svg class="ico"><use href="#i-arrow" /></svg>Modelli</button>
+                        <p class="app-subject">Ordine di Servizio n. 12</p>
+                        <small class="app-from" data-form-source>Da Preventivo 2027.pdf</small>
+                        <div class="app-fields">
+                          <div class="app-field"><small>Data</small><span data-field="date"></span></div>
+                          <div class="app-field"><small>Oggetto</small><span data-field="subject"></span></div>
+                          <div class="app-field"><small>Numero</small><span data-field="number"></span></div>
+                        </div>
+                        <div class="app-actions">
+                          <button type="button" class="app-chip primary" data-save="form"><svg class="ico"><use href="#i-cloud" /></svg>Metti su Drive</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="app-toast" data-toast role="status"><svg class="ico"><use href="#i-check" /></svg><span></span></div>
+                <span class="app-cursor" data-cursor aria-hidden="true"></span>
               </div>
-              <p class="mock-day">Oggi</p>
-              <div class="mock-activity"><span class="mock-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></span><div><b>Ordine fornitore</b><small>Email messa su Drive · in Ordini 2026</small></div><time>10:24</time></div>
-              <div class="mock-activity"><span class="mock-icon alt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></span><div><b>Preventivi 2027</b><small>Cartella creata · in Il mio Drive</small></div><time>09:58</time></div>
-              <div class="mock-activity"><span class="mock-icon third"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v2h6V3M9 11h6M9 15h4" /></svg></span><div><b>Ordine di Servizio n. 12</b><small>Modulo compilato su Drive</small></div><time>09:12</time></div>
+            </div>
+          </div>
+        </div>
+        <div class="ribbons" aria-hidden="true">
+        <div class="ribbon alt">
+          <div class="ribbon-track">
+            <span>Windows</span><svg><use href="#spark" /></svg><span>Mac</span><svg><use href="#spark" /></svg
+            ><span>Gratis</span><svg><use href="#spark" /></svg><span>Senza account</span><svg><use href="#spark" /></svg
+            ><span>Su Drive</span><svg><use href="#spark" /></svg><span>Sul computer</span><svg><use href="#spark" /></svg>
+            <span>Windows</span><svg><use href="#spark" /></svg><span>Mac</span><svg><use href="#spark" /></svg
+            ><span>Gratis</span><svg><use href="#spark" /></svg><span>Senza account</span><svg><use href="#spark" /></svg
+            ><span>Su Drive</span><svg><use href="#spark" /></svg><span>Sul computer</span><svg><use href="#spark" /></svg>
+            <span>Windows</span><svg><use href="#spark" /></svg><span>Mac</span><svg><use href="#spark" /></svg
+            ><span>Gratis</span><svg><use href="#spark" /></svg><span>Senza account</span><svg><use href="#spark" /></svg
+            ><span>Su Drive</span><svg><use href="#spark" /></svg><span>Sul computer</span><svg><use href="#spark" /></svg>
+            <span>Windows</span><svg><use href="#spark" /></svg><span>Mac</span><svg><use href="#spark" /></svg
+            ><span>Gratis</span><svg><use href="#spark" /></svg><span>Senza account</span><svg><use href="#spark" /></svg
+            ><span>Su Drive</span><svg><use href="#spark" /></svg><span>Sul computer</span><svg><use href="#spark" /></svg>
+          </div>
+        </div>
+        <div class="ribbon">
+          <div class="ribbon-track">
+            <span>EML</span><svg><use href="#spark" /></svg><span>PDF</span><svg><use href="#spark" /></svg
+            ><span>Word</span><svg><use href="#spark" /></svg><span>Google Drive</span><svg><use href="#spark" /></svg
+            ><span>Gmail</span><svg><use href="#spark" /></svg><span>Libero</span><svg><use href="#spark" /></svg
+            ><span>iCloud</span><svg><use href="#spark" /></svg><span>Modelli</span><svg><use href="#spark" /></svg>
+            <span>EML</span><svg><use href="#spark" /></svg><span>PDF</span><svg><use href="#spark" /></svg
+            ><span>Word</span><svg><use href="#spark" /></svg><span>Google Drive</span><svg><use href="#spark" /></svg
+            ><span>Gmail</span><svg><use href="#spark" /></svg><span>Libero</span><svg><use href="#spark" /></svg
+            ><span>iCloud</span><svg><use href="#spark" /></svg><span>Modelli</span><svg><use href="#spark" /></svg>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <section class="story" id="come-funziona">
+        <header class="section-head reveal">
+          <p class="kicker">Come funziona</p>
+          <h2>Dall'email al <span class="mark">documento</span>,<br />in quattro passi.</h2>
+        </header>
+        <div class="story-grid">
+          <ol class="story-steps">
+            <li class="story-step reveal" data-step="1">
+              <span class="num">01</span>
+              <h3>Scegli un'email</h3>
+              <p>Collega la tua casella (Gmail, Libero, iCloud e altre) e vedi le email con le loro cartelle. Oppure apri un file .eml.</p>
+            </li>
+            <li class="story-step reveal" data-step="2">
+              <span class="num">02</span>
+              <h3>Correggi prima di salvare</h3>
+              <p>Togli firme, saluti o parti che non servono in un editor semplice come un foglio. Gli allegati restano con il documento.</p>
+            </li>
+            <li class="story-step reveal" data-step="3">
+              <span class="num">03</span>
+              <h3>Mettila su Drive, o sul PC</h3>
+              <p>PDF o Word: scegli la cartella di Google Drive, o creane una nuova, e decidi chi può vedere il documento. Oppure salvalo sul computer.</p>
+            </li>
+            <li class="story-step reveal" data-step="4">
+              <span class="num">04</span>
+              <h3>Compila il modulo</h3>
+              <p>Su un documento in Drive premi Compila modulo: Converti riempie data, oggetto e numero, tu scrivi il resto guardandolo e lo metti nella stessa cartella.</p>
+            </li>
+          </ol>
+
+          <div class="device-wrap" aria-hidden="true">
+            <div class="device" data-device data-active="1">
+              <div class="device-bar"><span>Converti</span><span class="dots">– ▢ ✕</span></div>
+              <div class="device-shell">
+                <nav class="rail">
+                  <span class="rail-item" data-for="0"><i><svg class="ico"><use href="#i-home" /></svg></i>Riepilogo</span>
+                  <span class="rail-item" data-for="1 2"><i><svg class="ico"><use href="#i-mail" /></svg></i>Email</span>
+                  <span class="rail-item" data-for="3"><i><svg class="ico"><use href="#i-folder" /></svg></i>Drive</span>
+                  <span class="rail-item" data-for="4"><i><svg class="ico"><use href="#i-form" /></svg></i>Modelli</span>
+                </nav>
+                <div class="screens">
+                  <div class="screen" data-screen="1">
+                    <p class="screen-title">Posta in arrivo</p>
+                    <div class="row"><span class="av">LF</span><div><b>Ordine fornitore</b><small>Logistica Ferri · 10:24</small></div></div>
+                    <div class="row pick"><span class="av alt">SR</span><div><b>Preventivo 2027</b><small>Studio Rossi · 09:58</small></div></div>
+                    <div class="row"><span class="av third">CM</span><div><b>Verbale riunione</b><small>Comune · ieri</small></div></div>
+                    <div class="row"><span class="av">AN</span><div><b>Fattura n. 418</b><small>Amministrazione · ieri</small></div></div>
+                  </div>
+                  <div class="screen" data-screen="2">
+                    <p class="screen-title">Preventivo 2027</p>
+                    <div class="paper">
+                      <i style="--w: 94%"></i><i style="--w: 88%"></i><i style="--w: 72%"></i><i style="--w: 90%"></i>
+                      <i class="cut" style="--w: 40%"></i><i class="cut" style="--w: 58%"></i>
+                    </div>
+                    <div class="chips"><span class="chip on">PDF</span><span class="chip">Word</span><span class="chip">2 allegati</span></div>
+                  </div>
+                  <div class="screen" data-screen="3">
+                    <p class="screen-title">Il mio Drive</p>
+                    <div class="row folder-row"><svg class="ico"><use href="#i-folder" /></svg><b>Clienti</b></div>
+                    <div class="row folder-row on"><svg class="ico"><use href="#i-folder" /></svg><b>Preventivi 2027</b></div>
+                    <div class="row folder-row"><svg class="ico"><use href="#i-folder" /></svg><b>Ordini 2026</b></div>
+                    <div class="progress"><span></span></div>
+                    <p class="done"><svg class="ico"><use href="#i-check" /></svg>Caricato su Drive</p>
+                  </div>
+                  <div class="screen" data-screen="4">
+                    <p class="screen-title">Ordine di Servizio n. 12</p>
+                    <div class="field"><small>Data</small><span class="type" style="--n: 10">18/12/2026</span></div>
+                    <div class="field"><small>Oggetto</small><span class="type" style="--n: 15">Preventivo 2027</span></div>
+                    <div class="field"><small>Numero</small><span class="type" style="--n: 2">12</span></div>
+                    <div class="field caret"><small>Note</small><span></span></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="section" id="cosa-fa">
-        <h2>Cosa puoi fare</h2>
-        <p class="section-lead">
-          Pensata per chi non vuole perdere tempo: pochi pulsanti grandi, sempre spiegati.
-        </p>
-        <ul class="features">
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="11" height="16" rx="1.5" /></svg></span
-            >
-            <strong>Tutto in un'unica app</strong>
-            <span>Email, Google Drive e Modelli sono sempre a sinistra: passi dall'uno all'altro con un clic, e con le frecce in alto torni dove eri.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg></span
-            >
-            <strong>Ritrova quello che hai fatto</strong>
-            <span>Il Riepilogo mostra giorno per giorno le email messe su Drive, le cartelle create e i moduli compilati. Premi una riga e torni subito lì.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg
-            ></span>
-            <strong>Collega la tua posta</strong>
-            <span>Vedi le email della tua casella, con le sue cartelle, direttamente in Converti. Gmail, Libero, iCloud e altre.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18zM12 15V9m-3 3 3-3 3 3" /></svg
-            ></span>
-            <strong>Mettila su Google Drive</strong>
-            <span>Scegli la cartella, o creane una nuova, e decidi chi può vedere i documenti. I PDF e i Word li apri direttamente in Converti.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 13h6M9 17h4" /></svg
-            ></span>
-            <strong>Salvala come PDF o Word</strong>
-            <span>Il documento finisce sul computer, nella cartella che scegli. Gli allegati arrivano con lui.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" /></svg
-            ></span>
-            <strong>Correggi prima di salvare</strong>
-            <span>Togli firme, saluti o parti che non servono in un editor semplice come un foglio.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v2h6V3M9 11h6M9 15h4" /></svg
-            ></span>
-            <strong>Compila un modulo dai documenti su Drive</strong>
-            <span>Prepara una volta il tuo modulo PDF. Su un documento in Drive premi Compila modulo: Converti riempie data, oggetto e numero, tu scrivi il resto guardando il documento e lo metti nella stessa cartella.</span>
-          </li>
-          <li>
-            <span class="icon"
-              ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z" /></svg></span
-            >
-            <strong>Leggera e veloce</strong>
-            <span>Il programma di installazione pesa un terzo in meno e Converti si apre più in fretta.</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="section" id="google">
-        <h2>Come Converti usa il tuo account Google</h2>
-        <p class="section-lead">
-          Collegare Google è facoltativo: serve solo per mettere i documenti su Google Drive e
-          decidere chi può vederli. Per salvare un documento come PDF o Word sul computer non serve.
-        </p>
-        <ul class="features">
-          <li>
-            <strong>Un solo permesso, il più limitato</strong>
-            <span>Converti chiede l'accesso «drive.file»: vede soltanto i documenti che crea e le cartelle che scegli tu. Gli altri file del tuo Drive restano invisibili all'app.</span>
-          </li>
-          <li>
-            <strong>Tutto resta sul tuo computer</strong>
-            <span>Converti non ha server: le email, i documenti e l'accesso a Google restano sul tuo PC. Su Drive va solo il documento che carichi tu, quando premi il pulsante.</span>
-          </li>
-          <li>
-            <strong>Nessun uso dei dati per altri scopi</strong>
-            <span>Niente pubblicità, niente analisi, niente intelligenza artificiale: Converti non crea né modifica immagini e non passa i tuoi dati a nessuno.</span>
-          </li>
-          <li>
-            <strong>Lo scolleghi quando vuoi</strong>
-            <span>Con «Scollega» nell'app, oppure dalla pagina dei permessi del tuo account Google.</span>
-          </li>
-        </ul>
-        <p>Tutti i dettagli sono nell'<a href="privacy.html">informativa sulla privacy</a>.</p>
-      </section>
-
-      <section class="section" id="english" lang="en">
-        <h2>About Converti</h2>
-        <p class="section-lead">
-          Converti is a free Windows and Mac desktop app that turns emails into PDF or Word documents. You
-          pick an email from your mailbox or from a .eml file, edit the text if you want, and save
-          the document on your computer or upload it to the Google Drive folder you choose.
-        </p>
-        <p>
-          Signing in with Google is optional and is used only to upload the documents you choose to
-          Google Drive and to share them with the people you pick. The app requests only the
-          <code>drive.file</code> scope, so it can access only the files it creates and the folders
-          you select. Converti runs entirely on your computer and has no server: your data is never
-          sent to the developer, never shared with third parties, never used for advertising, and
-          never used for AI or to create or alter images. This page and the download are public and
-          need no sign-in. Read the full <a href="privacy.html">privacy policy</a>.
-        </p>
-      </section>
-
-      <section class="section" id="installa">
-        <h2>Installala in 3 passi</h2>
-        <p class="section-lead">
-          Ci vuole un minuto. Non serve essere esperti: segui le figure, una alla volta.
-        </p>
-        <h3 class="platform-title" id="installa-windows">Su Windows</h3>
-        <ol class="steps">
-          <li class="step">
-            <div>
-              <h3>Premi «Scarica per Windows»</h3>
-              <p>Il pulsante «Scarica per Windows» qui sopra scarica il programma di installazione, un file che si chiama <b>Converti-Setup</b>.</p>
-              <p>Quando ha finito, il browser lo mostra in alto a destra (o in basso): premi <span class="key">Apri file</span>.</p>
-              <p>Non lo vedi? Lo trovi nella cartella <b>Download</b> del computer.</p>
+      <section class="features-sec" id="cosa-fa">
+        <header class="section-head reveal">
+          <p class="kicker">Cosa fa</p>
+          <h2>Cosa puoi fare<br />con <span class="mark">Converti</span>.</h2>
+          <p class="section-lead">Pochi pulsanti grandi, sempre spiegati.</p>
+        </header>
+        <ul class="bento">
+          <li class="tile tile-wide tile-primary reveal">
+            <svg class="ico tile-ico"><use href="#i-history" /></svg>
+            <h3>Ritrova quello che hai fatto</h3>
+            <p>Il Riepilogo mostra giorno per giorno le email messe su Drive, le cartelle create e i moduli compilati. Premi una riga e torni subito lì.</p>
+            <div class="timeline" aria-hidden="true">
+              <span><svg class="ico"><use href="#i-mail" /></svg>Ordine fornitore<time>10:24</time></span>
+              <span><svg class="ico"><use href="#i-folder" /></svg>Preventivi 2027<time>09:58</time></span>
+              <span><svg class="ico"><use href="#i-form" /></svg>Ordine di Servizio n. 12<time>09:12</time></span>
             </div>
+          </li>
+          <li class="tile reveal" style="--i: 1">
+            <svg class="ico tile-ico"><use href="#i-rail" /></svg>
+            <h3>Tutto in un'unica app</h3>
+            <p>Email, Google Drive e Modelli sono sempre a sinistra: passi dall'uno all'altro con un clic.</p>
+          </li>
+          <li class="tile tile-wide tile-tertiary tile-forms reveal" id="modelli">
+            <svg class="ico tile-ico"><use href="#i-form" /></svg>
+            <h3>Modelli: compila un modulo dai documenti su Drive</h3>
+            <p>Prepara una volta il tuo modulo PDF. Su un documento in Drive premi Compila modulo: Converti riempie data, oggetto e numero, tu scrivi il resto guardando il documento e lo metti nella stessa cartella.</p>
+            <div class="form-demo" aria-hidden="true">
+              <div class="form-src"><span class="badge sm">PDF</span>Preventivo 2027.pdf</div>
+              <svg class="ico form-arrow"><use href="#spark" /></svg>
+              <div class="form-fields">
+                <div class="field"><small>Data</small><span class="type" style="--n: 10">18/12/2026</span></div>
+                <div class="field"><small>Oggetto</small><span class="type" style="--n: 15">Preventivo 2027</span></div>
+                <div class="field"><small>Numero</small><span class="type" style="--n: 2">12</span></div>
+              </div>
+            </div>
+          </li>
+          <li class="tile reveal" style="--i: 2">
+            <svg class="ico tile-ico"><use href="#i-mail" /></svg>
+            <h3>Collega la tua posta</h3>
+            <p>Vedi le email della tua casella, con le sue cartelle, direttamente in Converti.</p>
+            <div class="providers" aria-hidden="true"><span>Gmail</span><span>Libero</span><span>iCloud</span><span>+ altre</span></div>
+          </li>
+          <li class="tile reveal" style="--i: 1">
+            <svg class="ico tile-ico"><use href="#i-cloud" /></svg>
+            <h3>Mettila su Google Drive</h3>
+            <p>Scegli la cartella e decidi chi può vedere i documenti. I PDF e i Word li apri in Converti.</p>
+          </li>
+          <li class="tile reveal" style="--i: 2">
+            <svg class="ico tile-ico"><use href="#i-doc" /></svg>
+            <h3>Salvala come PDF o Word</h3>
+            <p>Il documento finisce sul computer, nella cartella che scegli. Gli allegati arrivano con lui.</p>
+          </li>
+          <li class="tile reveal" style="--i: 3">
+            <svg class="ico tile-ico"><use href="#i-pen" /></svg>
+            <h3>Correggi prima di salvare</h3>
+            <p>Togli firme, saluti o parti che non servono, in un editor semplice come un foglio.</p>
+          </li>
+          <li class="tile tile-full tile-inverse reveal" style="--i: 1">
+            <svg class="ico tile-ico bolt"><use href="#i-bolt" /></svg>
+            <h3>Leggera e veloce</h3>
+            <p>Il programma di installazione pesa un terzo in meno e Converti si apre più in fretta. Quando esce una nuova versione si aggiorna da sola e ti avvisa con un banner.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="trust" id="google">
+        <div class="trust-inner">
+          <header class="section-head reveal">
+            <p class="kicker">Privacy</p>
+            <h2>Come Converti usa il tuo account Google</h2>
+            <p class="section-lead">
+              Collegare Google è facoltativo: serve solo per mettere i documenti su Google Drive e
+              decidere chi può vederli. Per salvare un documento come PDF o Word sul computer non serve.
+            </p>
+          </header>
+          <div class="pass reveal" aria-hidden="true">
+            <svg class="ico"><use href="#i-lock" /></svg>
+            <div><small>Permesso richiesto</small><b>drive.file</b></div>
+            <span>solo i file che crea</span>
+          </div>
+          <ul class="trust-list">
+            <li class="reveal">
+              <h3>Un solo permesso, il più limitato</h3>
+              <p>Converti chiede l'accesso «drive.file»: vede soltanto i documenti che crea e le cartelle che scegli tu. Gli altri file del tuo Drive restano invisibili all'app.</p>
+            </li>
+            <li class="reveal" style="--i: 1">
+              <h3>Tutto resta sul tuo computer</h3>
+              <p>Converti non ha server: le email, i documenti e l'accesso a Google restano sul tuo PC. Su Drive va solo il documento che carichi tu, quando premi il pulsante.</p>
+            </li>
+            <li class="reveal" style="--i: 2">
+              <h3>Nessun uso dei dati per altri scopi</h3>
+              <p>Niente pubblicità, niente analisi, niente intelligenza artificiale: Converti non crea né modifica immagini e non passa i tuoi dati a nessuno.</p>
+            </li>
+            <li class="reveal" style="--i: 3">
+              <h3>Lo scolleghi quando vuoi</h3>
+              <p>Con «Scollega» nell'app, oppure dalla pagina dei permessi del tuo account Google.</p>
+            </li>
+          </ul>
+          <p class="trust-link reveal">Tutti i dettagli sono nell'<a href="privacy.html">informativa sulla privacy</a>.</p>
+
+          <div class="english reveal" id="english" lang="en">
+            <h2>About Converti</h2>
+            <p>
+              Converti is a free desktop app for Windows and Mac that turns emails into PDF or Word documents. You
+              pick an email from your mailbox or from a .eml file, edit the text if you want, and save
+              the document on your computer or upload it to the Google Drive folder you choose.
+            </p>
+            <p>
+              Signing in with Google is optional and is used only to upload the documents you choose to
+              Google Drive and to share them with the people you pick. The app requests only the
+              <code>drive.file</code> scope, so it can access only the files it creates and the folders
+              you select. Converti runs entirely on your computer and has no server: your data is never
+              sent to the developer, never shared with third parties, never used for advertising, and
+              never used for AI or to create or alter images. This page and the download are public and
+              need no sign-in. Read the full <a href="privacy.html">privacy policy</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="install" id="installa" data-install>
+        <header class="section-head reveal">
+          <p class="kicker">Installa</p>
+          <h2>Un minuto, <span class="mark">tre passi</span>.</h2>
+          <p class="section-lead">Scegli il tuo computer e segui le figure, una alla volta.</p>
+        </header>
+        <div class="seg reveal" role="group" aria-label="Il tuo computer">
+          <button type="button" data-platform="win" aria-pressed="true"><svg class="os"><use href="#os-win" /></svg>Windows</button>
+          <button type="button" data-platform="mac" aria-pressed="false"><svg class="os"><use href="#os-mac" /></svg>Mac</button>
+        </div>
+        <ol class="tickets" data-tickets="win">
+          <li class="ticket reveal">
             <img src="img/guida/installa-1-scarica.svg" alt="Il pulsante Scarica per Windows e il file Converti-Setup.exe con la voce Apri file" width="640" height="360" loading="lazy" />
-          </li>
-          <li class="step">
             <div>
-              <h3>Se Windows ti avvisa, va bene così</h3>
-              <p>Può comparire una finestra blu: <b>«Windows ha protetto il PC»</b>. Succede perché l'app è nuova e Windows non la conosce ancora.</p>
-              <p>Premi <span class="key">Ulteriori informazioni</span> e poi <span class="key">Esegui comunque</span>.</p>
+              <span class="num">01</span>
+              <h3>Premi «Scarica per Windows»</h3>
+              <p>Scarica il file <b>Converti-Setup</b>. Quando ha finito, il browser lo mostra in alto a destra (o in basso): premi <span class="key">Apri file</span>. Non lo vedi? È nella cartella <b>Download</b>.</p>
             </div>
+          </li>
+          <li class="ticket reveal" style="--i: 1">
             <img src="img/guida/installa-2-smartscreen.svg" alt="La finestra Windows ha protetto il PC, con evidenziati Ulteriori informazioni e Esegui comunque" width="640" height="360" loading="lazy" />
-          </li>
-          <li class="step">
             <div>
-              <h3>Fatto: Converti si apre da sola</h3>
-              <p>L'installazione non fa domande. Dopo qualche secondo l'app si apre e ti chiede <b>«Cosa vuoi fare?»</b>.</p>
-              <p>La prossima volta la trovi sul <b>Desktop</b> e nel menu <b>Start</b>: basta un doppio clic sull'icona.</p>
+              <span class="num">02</span>
+              <h3>Se Windows ti avvisa, va bene così</h3>
+              <p>Può comparire <b>«Windows ha protetto il PC»</b>: l'app è nuova e Windows non la conosce ancora. Premi <span class="key">Ulteriori informazioni</span> e poi <span class="key">Esegui comunque</span>.</p>
             </div>
+          </li>
+          <li class="ticket reveal" style="--i: 2">
             <img src="img/guida/installa-3-avvia.svg" alt="L'icona di Converti sul Desktop e la schermata iniziale Cosa vuoi fare?" width="640" height="360" loading="lazy" />
+            <div>
+              <span class="num">03</span>
+              <h3>Fatto: Converti si apre da sola</h3>
+              <p>L'installazione non fa domande: l'app si apre e ti chiede <b>«Cosa vuoi fare?»</b>. La prossima volta la trovi sul <b>Desktop</b> e nel menu <b>Start</b>.</p>
+            </div>
           </li>
         </ol>
-        <h3 class="platform-title" id="installa-mac">Su Mac</h3>
-        <ol class="steps">
-          <li class="step">
+        <ol class="tickets" data-tickets="mac">
+          <li class="ticket reveal">
+            <figure class="scene" aria-hidden="true">
+              <div class="mac-dl">
+                <span class="file-ico">DMG</span>
+                <div><b>Converti-mac.dmg</b><small>Download completato</small><span class="bar"><i></i></span></div>
+              </div>
+            </figure>
             <div>
-              <h3>Premi «Scarica per Mac» e trascina l'app</h3>
-              <p>Il pulsante scarica un file che si chiama <b>Converti-…-mac.dmg</b>. Hai un Mac con processore Intel? Usa il link per Intel sotto i pulsanti.</p>
-              <p>Aprilo dalla cartella <b>Download</b>: nella finestra che compare trascina l'icona di Converti sulla cartella <b>Applicazioni</b>.</p>
+              <span class="num">01</span>
+              <h3>Premi «Scarica per Mac»</h3>
+              <p>Scarica un file che si chiama <b>Converti-…-mac.dmg</b>. Quando ha finito, aprilo con un doppio clic: lo trovi anche nella cartella <b>Download</b>. Hai un Mac con processore Intel? Usa il link per Intel sotto i pulsanti in alto.</p>
             </div>
-            <img src="img/guida/installa-mac-1-dmg.svg" alt="La finestra del file scaricato: l'icona di Converti va trascinata sulla cartella Applicazioni" width="640" height="360" loading="lazy" />
           </li>
-          <li class="step">
+          <li class="ticket reveal" style="--i: 1">
+            <figure class="scene" aria-hidden="true">
+              <div class="mac-drag">
+                <span class="slot"><img src="img/logo.svg" alt="" width="56" height="56" /><small>Converti</small></span>
+                <svg class="ico arrow"><use href="#i-arrow" /></svg>
+                <span class="slot"><span class="apps"><svg class="ico"><use href="#i-folder" /></svg></span><small>Applicazioni</small></span>
+                <img class="dragged" src="img/logo.svg" alt="" width="56" height="56" />
+              </div>
+            </figure>
             <div>
+              <span class="num">02</span>
+              <h3>Trascina Converti in Applicazioni</h3>
+              <p>Nella finestra che si apre, tieni premuta l'icona di <b>Converti</b> e lasciala sulla cartella <b>Applicazioni</b>. Fatto: è copiata sul Mac.</p>
+            </div>
+          </li>
+          <li class="ticket reveal" style="--i: 2">
+            <figure class="scene" aria-hidden="true">
+              <div class="mac-alert">
+                <img src="img/logo.svg" alt="" width="44" height="44" />
+                <b>Impossibile verificare «Converti»</b>
+                <small>Apri comunque da Privacy e sicurezza.</small>
+                <div class="mac-alert-actions"><span class="on">Fine</span></div>
+              </div>
+            </figure>
+            <div>
+              <span class="num">03</span>
               <h3>Se il Mac ti avvisa, va bene così</h3>
-              <p>Al primo avvio può dire che non riesce a verificare l'app: succede perché Converti non è ancora firmata da Apple. Premi <span class="key">Fine</span>.</p>
-              <p>Apri <b>Impostazioni di Sistema</b>, scegli <span class="key">Privacy e sicurezza</span>, scorri in basso e premi <span class="key">Apri comunque</span>.</p>
+              <p>Al primo avvio può dire che non riesce a verificare l'app: succede perché Converti non è ancora firmata da Apple. Premi <span class="key">Fine</span>, apri <b>Impostazioni di Sistema › Privacy e sicurezza</b>, scorri in basso e premi <span class="key">Apri comunque</span>. L'avviso non compare più.</p>
             </div>
-            <img src="img/guida/installa-mac-2-privacy.svg" alt="Impostazioni di Sistema, Privacy e sicurezza, con evidenziato il pulsante Apri comunque" width="640" height="360" loading="lazy" />
-          </li>
-          <li class="step">
-            <div>
-              <h3>Fatto: Converti si apre</h3>
-              <p>L'app si apre e ti chiede <b>«Cosa vuoi fare?»</b>. L'avviso non compare più.</p>
-              <p>La prossima volta la trovi in <b>Applicazioni</b> e nel <b>Launchpad</b>. Per averla sempre a portata di mano, tienila nel <b>Dock</b>.</p>
-            </div>
-            <img src="img/guida/installa-mac-3-avvia.svg" alt="La schermata iniziale Cosa vuoi fare? e l'icona di Converti nel Dock" width="640" height="360" loading="lazy" />
           </li>
         </ol>
-        <aside class="tip">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" /></svg>
-          <span><strong>Si aggiorna da sola.</strong> Quando esce una nuova versione, Converti la scarica e ti avvisa con un banner: non devi tornare su questa pagina. Su Mac il banner ti porta alla pagina da cui scaricarla.</span>
-        </aside>
       </section>
 
-      <section class="section">
-        <h2>E adesso?</h2>
-        <p class="section-lead">
-          La guida ti accompagna dal primo passo: come scaricare un'email da Gmail e come metterla
-          su Drive o salvarla come PDF.
-        </p>
-        <a class="button" href="guida.html">Vai alla guida</a>
+      <section class="faq" id="domande">
+        <header class="section-head reveal">
+          <p class="kicker">Domande frequenti</p>
+          <h2>Le risposte <span class="mark">brevi</span>.</h2>
+        </header>
+        <div class="faq-list">
+          <details class="reveal">
+            <summary>Quanto costa?<svg class="ico"><use href="#i-chev" /></svg></summary>
+            <p>Niente: Converti è gratuita.</p>
+          </details>
+          <details class="reveal" style="--i: 1">
+            <summary>Devo creare un account?<svg class="ico"><use href="#i-chev" /></svg></summary>
+            <p>No. Scarichi Converti senza registrarti. Colleghi la tua posta o Google Drive solo se vuoi usarli, e puoi scollegarli quando vuoi.</p>
+          </details>
+          <details class="reveal" style="--i: 2">
+            <summary>Funziona su Mac o sul telefono?<svg class="ico"><use href="#i-chev" /></svg></summary>
+            <p>Funziona sui computer con Windows 10 o 11 e sui Mac con macOS 12 o successivo. Sul telefono no.</p>
+          </details>
+          <details class="reveal" style="--i: 3">
+            <summary>Le mie email finiscono da qualche parte?<svg class="ico"><use href="#i-chev" /></svg></summary>
+            <p>Converti lavora sul tuo computer: i documenti vanno su Google Drive solo quando premi tu il pulsante. Trovi tutti i dettagli nell'<a href="privacy.html">informativa sulla privacy</a>.</p>
+          </details>
+        </div>
       </section>
 
-      <section class="section faq" id="domande">
-        <h2>Domande frequenti</h2>
-        <details>
-          <summary>Quanto costa?</summary>
-          <p>Niente: Converti è gratuita.</p>
-        </details>
-        <details>
-          <summary>Devo creare un account?</summary>
-          <p>
-            No. Scarichi Converti senza registrarti. Colleghi la tua posta o Google Drive solo se
-            vuoi usarli, e puoi scollegarli quando vuoi.
-          </p>
-        </details>
-        <details>
-          <summary>Funziona su Mac o sul telefono?</summary>
-          <p>
-            Funziona sui computer con Windows 10 o 11 e sui Mac con macOS 12 o successivo. Sul
-            telefono no.
-          </p>
-        </details>
-        <details>
-          <summary>Le mie email finiscono da qualche parte?</summary>
-          <p>
-            Converti lavora sul tuo computer: i documenti vanno su Google Drive solo quando premi
-            tu il pulsante. Trovi tutti i dettagli nell'<a href="privacy.html">informativa sulla privacy</a>.
-          </p>
-        </details>
+      <section class="finale">
+        <div class="finale-inner reveal">
+          <svg class="finale-spark"><use href="#spark" /></svg>
+          <h2>Apri un'email.<br />Chiudi un documento.</h2>
+          <div class="actions">
+            <a class="btn btn-light" data-download="auto" href="https://github.com/spadettomattia/converter/releases/latest"
+              ><svg class="os only-win"><use href="#os-win" /></svg><svg class="os only-mac"><use href="#os-mac" /></svg>Scarica Converti gratis</a
+            >
+            <a class="btn btn-ghost" href="guida.html">Vai alla guida</a>
+          </div>
+        </div>
+        <p class="wordmark" aria-hidden="true">Converti</p>
       </section>
-
-      <footer class="site-footer">
-        <span>&copy; Converti</span>
-        <nav aria-label="Link utili">
-          <a href="guida.html">Guida</a>
-          <a href="privacy.html">Privacy</a>
-          <a href="https://github.com/spadettomattia/converter">Codice sorgente</a>
-        </nav>
-      </footer>
     </main>
+
+    <footer class="site-footer">
+      <span><img src="img/logo.svg" alt="" width="24" height="24" />&copy; Converti</span>
+      <nav aria-label="Link utili">
+        <a href="guida.html">Guida</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/spadettomattia/converter">Codice sorgente</a>
+      </nav>
+    </footer>
     <script src="download.js" defer></script>
+    <script src="app-demo.js" defer></script>
+    <script src="home.js" defer></script>
   </body>
 </html>

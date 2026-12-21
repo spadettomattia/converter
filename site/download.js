@@ -1,32 +1,30 @@
 const LATEST_RELEASE_API = 'https://api.github.com/repos/spadettomattia/converter/releases/latest'
 const DOWNLOAD_PREFIX = 'https://github.com/spadettomattia/converter/releases/download/'
-const INSTALLER_PATTERN = /^Converti-Setup-[\d.]+\.exe$/
-const MAC_PATTERNS = {
-  '[data-download-mac]': /^Converti-[\d.]+-mac-arm64\.dmg$/,
-  '[data-download-mac-intel]': /^Converti-[\d.]+-mac-x64\.dmg$/
+const INSTALLER_PATTERNS = {
+  win: /^Converti-Setup-[\d.]+\.exe$/,
+  mac: /^Converti-[\d.]+-mac-arm64\.dmg$/,
+  macIntel: /^Converti-[\d.]+-mac-x64\.dmg$/
+}
+const PLATFORMS_LABEL = 'Windows 10 e 11 · macOS 12 o successivo'
+
+function platformOf(button) {
+  const platform = button.dataset.download
+  if (platform === 'mac' || platform === 'win') {
+    return platform
+  }
+  return document.documentElement.dataset.os === 'mac' ? 'mac' : 'win'
 }
 
-function findAsset(assets, pattern) {
+function findInstaller(assets, pattern) {
   return assets.find(
-    (asset) =>
-      pattern.test(asset.name) && asset.browser_download_url?.startsWith(DOWNLOAD_PREFIX)
+    (asset) => pattern.test(asset.name) && asset.browser_download_url?.startsWith(DOWNLOAD_PREFIX)
   )
 }
 
-function pointToMacInstallers(assets) {
-  for (const [selector, pattern] of Object.entries(MAC_PATTERNS)) {
-    const link = document.querySelector(selector)
-    const asset = findAsset(assets, pattern)
-    if (link && asset) {
-      link.href = asset.browser_download_url
-    }
-  }
-}
-
-async function pointToLatestInstaller() {
-  const button = document.querySelector('[data-download]')
+async function pointToLatestInstallers() {
+  const buttons = document.querySelectorAll('[data-download]')
   const release = document.querySelector('[data-release]')
-  if (!button || !release) {
+  if (buttons.length === 0) {
     return
   }
   try {
@@ -37,33 +35,34 @@ async function pointToLatestInstaller() {
       return
     }
     const data = await response.json()
-    const assets = data.assets ?? []
-    pointToMacInstallers(assets)
-    const installer = findAsset(assets, INSTALLER_PATTERN)
-    if (!installer) {
-      return
+    const assets = Array.isArray(data.assets) ? data.assets : []
+    const urls = {
+      win: findInstaller(assets, INSTALLER_PATTERNS.win)?.browser_download_url,
+      mac: findInstaller(assets, INSTALLER_PATTERNS.mac)?.browser_download_url,
+      macIntel: findInstaller(assets, INSTALLER_PATTERNS.macIntel)?.browser_download_url
     }
-    button.href = installer.browser_download_url
+    document.querySelectorAll('[data-download-mac-intel]').forEach((link) => {
+      if (urls.macIntel) {
+        link.href = urls.macIntel
+      }
+    })
+    buttons.forEach((button) => {
+      const platform = platformOf(button)
+      const url = urls[platform]
+      button.toggleAttribute('data-soon', platform === 'mac' && !url)
+      if (url) {
+        button.href = url
+      }
+    })
     const version = String(data.tag_name ?? '').replace(/^v/, '')
-    release.textContent = `Versione ${version} · Gratis · Windows 10 e 11 · macOS 12 o successivo`
+    if (release && version) {
+      release.textContent = `Versione ${version} · Gratis · ${PLATFORMS_LABEL}`
+    }
   } catch {
-    release.textContent = 'Gratis · Windows 10 e 11 · macOS 12 o successivo'
+    if (release) {
+      release.textContent = `Gratis · ${PLATFORMS_LABEL}`
+    }
   }
 }
 
-function highlightMacDownload() {
-  if (!/Macintosh|Mac OS X/.test(navigator.userAgent)) {
-    return
-  }
-  const windows = document.querySelector('[data-download]')
-  const mac = document.querySelector('[data-download-mac]')
-  if (!windows || !mac) {
-    return
-  }
-  windows.classList.add('tonal')
-  mac.classList.remove('tonal')
-  windows.before(mac)
-}
-
-highlightMacDownload()
-pointToLatestInstaller()
+pointToLatestInstallers()

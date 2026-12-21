@@ -5,16 +5,105 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy Policy - Converti</title>
     <meta name="description" content="Informativa sulla privacy / Privacy policy di Converti." />
-    <link rel="icon" type="image/png" href="icon.png" />
-    <link rel="stylesheet" href="style.css" />
+    <meta name="theme-color" content="#415f91" />
+    <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
+    <link rel="preload" href="fonts/google-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="fx.css" />
+    <link rel="stylesheet" href="pages.css" />
+    <script>
+      {
+        const root = document.documentElement
+        const platform = navigator.userAgentData?.platform ?? navigator.platform ?? ''
+        root.classList.add('js')
+        root.dataset.os = /mac/i.test(platform) && navigator.maxTouchPoints < 2 ? 'mac' : 'win'
+      }
+    </script>
   </head>
   <body>
-    <main class="wrap">
-      <p><a href="index.html">&larr; Converti</a></p>
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="spark" viewBox="0 0 24 24"><path d="M12 0l3.2 8.8L24 12l-8.8 3.2L12 24l-3.2-8.8L0 12l8.8-3.2z" /></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+      <symbol id="i-form" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 3v2h6V3M9 11h6M9 15h4" /></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 13h6M9 17h4" /></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-5H9v5H4z" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18zM12 15V9m-3 3 3-3 3 3" /></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13 7 4 4" /></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></symbol>
+      <symbol id="i-rail" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="11" height="16" rx="1.5" /></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" /></symbol>
+      <symbol id="os-win" viewBox="0 0 24 24"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z" /></symbol>
+      <symbol id="os-mac" viewBox="0 0 24 24">
+        <path
+          d="M12.15 6.9c-.95 0-2.42-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3.01-2.12 3.68-.55 9.1 1.52 12.09 1.01 1.45 2.2 3.09 3.79 3.04 1.52-.07 2.09-.99 3.94-.99 1.83 0 2.35.99 3.96.95 1.64-.03 2.68-1.48 3.68-2.95 1.16-1.69 1.63-3.33 1.66-3.42-.04-.01-3.18-1.22-3.22-4.86-.03-3.04 2.48-4.49 2.6-4.56-1.43-2.09-3.62-2.32-4.39-2.38-2-.16-3.68 1.09-4.62 1.09zm3.38-3.07c.84-1.01 1.4-2.43 1.25-3.83-1.21.05-2.66.8-3.53 1.82-.78.9-1.46 2.34-1.27 3.71 1.34.1 2.71-.68 3.55-1.7"
+        />
+      </symbol>
+    </svg>
 
-      <article class="doc" lang="it">
-        <h1>Informativa sulla privacy</h1>
-        <p class="updated">Ultimo aggiornamento: 10 dicembre 2026</p>
+    <header class="appbar" data-appbar>
+      <div class="appbar-inner">
+        <a class="brand" href="index.html"
+          ><img src="img/logo.svg" alt="" width="36" height="36" /><span>Converti</span></a
+        >
+        <nav class="tabs" aria-label="Sezioni">
+          <a href="index.html#come-funziona">Come funziona</a>
+          <a href="index.html#cosa-fa">Cosa fa</a>
+          <a href="index.html#modelli">Modelli</a>
+          <a href="index.html#installa">Installa</a>
+          <a href="guida.html">Guida</a>
+        </nav>
+        <a class="btn btn-small" data-download="auto" href="https://github.com/spadettomattia/converter/releases/latest"
+          ><svg class="os only-win"><use href="#os-win" /></svg><svg class="os only-mac"><use href="#os-mac" /></svg>Scarica</a
+        >
+      </div>
+    </header>
+
+    <main>
+      <section class="hero page-hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-spot" aria-hidden="true"></div>
+        <div class="floaties" aria-hidden="true">
+          <span class="fl" style="--x: 8%; --d: 21s; --t: -4s">PDF</span>
+          <svg class="fl spk" style="--x: 26%; --d: 17s; --t: -9s"><use href="#spark" /></svg>
+          <span class="fl" style="--x: 52%; --d: 24s; --t: -15s"><svg class="ico"><use href="#i-mail" /></svg></span>
+          <svg class="fl spk" style="--x: 70%; --d: 19s; --t: -2s"><use href="#spark" /></svg>
+          <span class="fl" style="--x: 88%; --d: 23s; --t: -11s">W</span>
+        </div>
+        <div class="page-hero-inner">
+          <svg class="page-spark" aria-hidden="true"><use href="#spark" /></svg>
+          <p class="eyebrow enter"><svg class="spark-ico"><use href="#spark" /></svg>Privacy · Privacy policy</p>
+          <h1 class="enter" style="--i: 1">Informativa sulla privacy</h1>
+          <p class="updated enter" style="--i: 2">Ultimo aggiornamento: 10 dicembre 2026</p>
+          <ul class="hero-links enter" style="--i: 3">
+            <li><a href="#it">Italiano</a></li>
+            <li><a href="#en" lang="en">English</a></li>
+          </ul>
+        </div>
+      </section>
+
+      <div class="legal">
+        <nav class="legal-toc" aria-label="Indice">
+          <p>Italiano</p>
+          <a href="#it-locale">Funzionamento locale</a>
+          <a href="#it-drive">Accesso a Google Drive (facoltativo)</a>
+          <a href="#it-posta">Casella di posta (facoltativa)</a>
+          <a href="#it-aggiornamenti">Aggiornamenti</a>
+          <a href="#it-contatti">Contatti</a>
+          <p>English</p>
+          <a href="#en-local">Local operation</a>
+          <a href="#en-drive">Google Drive access (optional)</a>
+          <a href="#en-mailbox">Mailbox (optional)</a>
+          <a href="#en-updates">Updates</a>
+          <a href="#en-contact">Contact</a>
+        </nav>
+        <div>
+        <article class="doc" lang="it" id="it">
 
         <p>
           Converti è un'applicazione desktop per Windows e Mac che apre le email (dalla tua casella di
@@ -24,7 +113,7 @@
           per quanto tempo, con chi li condivide e come puoi cancellarli.
         </p>
 
-        <h2>Funzionamento locale</h2>
+        <h2 id="it-locale">Funzionamento locale</h2>
         <p>
           L'app funziona interamente sul tuo computer. I file .eml che importi e i documenti che
           generi restano sul tuo dispositivo e non vengono inviati allo sviluppatore né a server
@@ -32,7 +121,7 @@
           telemetria e lo sviluppatore non gestisce alcun server che riceva dati dell'app.
         </p>
 
-        <h2>Accesso a Google Drive (facoltativo)</h2>
+        <h2 id="it-drive">Accesso a Google Drive (facoltativo)</h2>
         <p>
           Il collegamento a Google è facoltativo e serve solo a caricare su Google Drive i documenti
           che scegli tu, nelle cartelle che selezioni, e a gestire chi può accedere ai documenti e
@@ -111,7 +200,7 @@
           learning, né per generare testi, immagini o altri contenuti.
         </p>
 
-        <h2>Casella di posta (facoltativa)</h2>
+        <h2 id="it-posta">Casella di posta (facoltativa)</h2>
         <p>
           Se colleghi la tua casella di posta, l'app vi accede con IMAP su connessione cifrata (TLS)
           usando l'indirizzo e la password per le app che inserisci. Se scegli di ricordarla, la
@@ -124,7 +213,7 @@
           l'app dimentica la casella e la password.
         </p>
 
-        <h2>Aggiornamenti</h2>
+        <h2 id="it-aggiornamenti">Aggiornamenti</h2>
         <p>
           L'app verifica e scarica gli aggiornamenti da GitHub Releases
           (<a href="https://github.com/spadettomattia/converter/releases"
@@ -133,7 +222,7 @@
           propria informativa.
         </p>
 
-        <h2>Contatti</h2>
+        <h2 id="it-contatti">Contatti</h2>
         <p>
           Per domande su questa informativa o sui tuoi dati scrivi a
           <a href="mailto:mat.spadetto@gmail.com">mat.spadetto@gmail.com</a> oppure apri una
@@ -144,8 +233,8 @@
         </p>
       </article>
 
-      <article class="doc" lang="en">
-        <h1>Privacy Policy</h1>
+        <article class="doc" lang="en">
+        <h1 id="en">Privacy Policy</h1>
         <p class="updated">Last updated: 10 December 2026</p>
 
         <p>
@@ -156,7 +245,7 @@
           long, who it is shared with and how you can delete it.
         </p>
 
-        <h2>Local operation</h2>
+        <h2 id="en-local">Local operation</h2>
         <p>
           The app runs entirely on your computer. The .eml files you import and the documents you
           generate stay on your device and are not sent to the developer or to any server operated
@@ -164,7 +253,7 @@
           not operate any server that receives data from the app.
         </p>
 
-        <h2>Google Drive access (optional)</h2>
+        <h2 id="en-drive">Google Drive access (optional)</h2>
         <p>
           Connecting to Google is optional and is used only to upload documents you choose to the
           Google Drive folders you pick, and to manage who can access the documents and folders the
@@ -242,7 +331,7 @@
           other content.
         </p>
 
-        <h2>Mailbox (optional)</h2>
+        <h2 id="en-mailbox">Mailbox (optional)</h2>
         <p>
           If you connect your mailbox, the app accesses it over IMAP on an encrypted (TLS)
           connection, using the address and app password you enter. If you choose to remember it,
@@ -255,7 +344,7 @@
           forgets the mailbox and the password.
         </p>
 
-        <h2>Updates</h2>
+        <h2 id="en-updates">Updates</h2>
         <p>
           The app checks for and downloads updates from GitHub Releases
           (<a href="https://github.com/spadettomattia/converter/releases"
@@ -264,7 +353,7 @@
           own privacy statement.
         </p>
 
-        <h2>Contact</h2>
+        <h2 id="en-contact">Contact</h2>
         <p>
           For questions about this policy or your data, write to
           <a href="mailto:mat.spadetto@gmail.com">mat.spadetto@gmail.com</a> or open an issue at
@@ -273,10 +362,19 @@
           >.
         </p>
       </article>
-
-      <footer>
-        <p>&copy; Converti</p>
-      </footer>
+        </div>
+      </div>
     </main>
+
+    <footer class="site-footer">
+      <span><img src="img/logo.svg" alt="" width="24" height="24" />&copy; Converti</span>
+      <nav aria-label="Link utili">
+        <a href="index.html">Home</a>
+        <a href="guida.html">Guida</a>
+        <a href="https://github.com/spadettomattia/converter">Codice sorgente</a>
+      </nav>
+    </footer>
+    <script src="download.js" defer></script>
+    <script src="home.js" defer></script>
   </body>
 </html>

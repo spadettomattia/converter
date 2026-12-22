@@ -1,15 +1,11 @@
+import { driveDocumentKind, type DriveDocumentKind } from '../../../shared/drive-document-kind'
 import { readEmailProperties, type EmailProperties } from './email-properties'
 import type { DriveFile, DriveFilesApi } from './drive-upload'
 
 export const MAX_DRIVE_DOCUMENT_BYTES = 30 * 1024 * 1024
-export const PDF_MIME_TYPE = 'application/pdf'
-export const DOCX_MIME_TYPE =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 const DOCUMENT_FIELDS = 'id, name, mimeType, size, parents, appProperties'
 const PARENT_FIELDS = 'id, name'
-
-export type DriveDocumentKind = 'pdf' | 'docx'
 
 export type DriveDocumentFile = {
   readonly fileId: string
@@ -30,13 +26,6 @@ export class DocumentRejectedError extends Error {
     this.name = 'DocumentRejectedError'
     this.reason = reason
   }
-}
-
-export function documentKindOf(mimeType: string | null | undefined): DriveDocumentKind | null {
-  if (mimeType === PDF_MIME_TYPE) {
-    return 'pdf'
-  }
-  return mimeType === DOCX_MIME_TYPE ? 'docx' : null
 }
 
 async function parentFolder(
@@ -64,7 +53,7 @@ export async function readDriveDocument(
   fileId: string
 ): Promise<DriveDocumentFile> {
   const { data } = await files.get({ fileId, fields: DOCUMENT_FIELDS, supportsAllDrives: true })
-  const kind = documentKindOf(data.mimeType)
+  const kind = driveDocumentKind(data)
   if (!kind || !data.id) {
     throw new DocumentRejectedError('unsupported')
   }

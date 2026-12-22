@@ -1,3 +1,4 @@
+import { driveDocumentKind, type DriveDocumentKind } from '@shared/drive-document-kind'
 import type { DriveFileItem, DriveFolder, DriveItemAccess } from '@shared/ipc'
 
 import {
@@ -17,7 +18,6 @@ import {
   itemAccessSegments,
   type ItemKind
 } from '@renderer/lib/folder-access'
-import { isFillableDocument } from '@renderer/lib/drive-source'
 import { cn } from '@renderer/lib/utils'
 
 const ROW_CLASS = cn(
@@ -26,19 +26,28 @@ const ROW_CLASS = cn(
   'cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40'
 )
 
-const FILE_ICONS: ReadonlyArray<{
-  readonly match: RegExp
-  readonly icon: string
-  readonly tone: string
-}> = [
-  { match: /pdf/, icon: 'picture_as_pdf', tone: 'bg-error-container text-error' },
-  { match: /word|document/, icon: 'article', tone: 'bg-primary-container text-primary' },
+type FileIcon = { readonly icon: string; readonly tone: string }
+
+const DOCUMENT_ICONS: Readonly<Record<DriveDocumentKind, FileIcon>> = {
+  pdf: { icon: 'picture_as_pdf', tone: 'bg-error-container text-error' },
+  docx: { icon: 'article', tone: 'bg-primary-container text-primary' }
+}
+
+const FILE_ICONS: ReadonlyArray<FileIcon & { readonly match: RegExp }> = [
+  { match: /word|document/, ...DOCUMENT_ICONS.docx },
   { match: /^image\//, icon: 'image', tone: 'bg-tertiary-container text-on-tertiary-container' }
 ]
 
-const DEFAULT_FILE_ICON = {
+const DEFAULT_FILE_ICON: FileIcon = {
   icon: 'draft',
   tone: 'bg-surface-container-highest text-on-surface-variant'
+}
+
+function fileIcon(file: DriveFileItem): FileIcon {
+  const kind = driveDocumentKind(file)
+  return kind
+    ? DOCUMENT_ICONS[kind]
+    : (FILE_ICONS.find(({ match }) => match.test(file.mimeType)) ?? DEFAULT_FILE_ICON)
 }
 
 type ItemActions = {
@@ -136,7 +145,7 @@ function RowActions({
     <>
       {onFill && (
         <DataListSlot width={DATA_LIST_SLOT.labelled}>
-          {file && isFillableDocument(file.mimeType) && (
+          {file && driveDocumentKind(file) && (
             <DataListAction
               variant="tertiary"
               icon="assignment"
@@ -245,7 +254,7 @@ export function FileRow({
   onOpen,
   ...actions
 }: FileRowProps): React.JSX.Element {
-  const kind = FILE_ICONS.find(({ match }) => match.test(file.mimeType)) ?? DEFAULT_FILE_ICON
+  const { icon, tone } = fileIcon(file)
   const item = { id: file.id, name: file.name, isFolder: false }
 
   return (
@@ -261,7 +270,7 @@ export function FileRow({
         onClick={() => onOpen(file)}
       >
         <span className="flex min-w-0 items-center gap-3">
-          <Tile icon={kind.icon} tone={kind.tone} />
+          <Tile icon={icon} tone={tone} />
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-base font-medium">{file.name}</span>
             {highlighted && (

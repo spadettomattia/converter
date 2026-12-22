@@ -49,7 +49,7 @@ describe('DrivePreviewDialog', () => {
     })
     renderPreview()
 
-    expect(await screen.findByTestId('preview-error')).toHaveTextContent('PDF e Word')
+    expect(await screen.findByTestId('preview-error')).toHaveTextContent('PDF e Word (.docx)')
     expect(screen.queryByTestId('preview-fill')).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('preview-open-in-drive'))
 

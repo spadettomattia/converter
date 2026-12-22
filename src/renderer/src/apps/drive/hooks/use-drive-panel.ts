@@ -45,6 +45,7 @@ export function useDrivePanel(start: ChosenFolder | null = null, accessKey = 0):
       const result = await window.api.pickDriveFolder()
       if (result.ok) {
         control.showFolder(toExplorerFolder(result.folder))
+        control.reload()
       } else if (result.reason !== 'cancelled') {
         setPickError(GENERIC_ERROR_MESSAGE)
       }

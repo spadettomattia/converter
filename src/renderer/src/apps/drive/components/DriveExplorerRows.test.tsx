@@ -209,6 +209,20 @@ describe('FileRow', () => {
     )
   })
 
+  it('offers Compila modulo on a PDF that the email labelled as a generic file', () => {
+    const file = { ...FILE, mimeType: 'application/octet-stream' }
+    renderInList(<FileRow file={file} onOpen={vi.fn()} onFill={vi.fn()} />)
+
+    expect(screen.getByTestId(`explorer-fill-${FILE.id}`)).toBeVisible()
+  })
+
+  it('does not offer Compila modulo on an old Word document', () => {
+    const file = { ...FILE, name: 'Verbale.doc', mimeType: 'application/msword' }
+    renderInList(<FileRow file={file} onOpen={vi.fn()} onFill={vi.fn()} />)
+
+    expect(screen.queryByTestId(`explorer-fill-${FILE.id}`)).not.toBeInTheDocument()
+  })
+
   it('shares a file and tells it is open to anyone with the link', () => {
     const onShare = vi.fn()
     renderInList(<FileRow file={FILE} onOpen={vi.fn()} onShare={onShare} onTrash={vi.fn()} />)

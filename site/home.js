@@ -192,9 +192,23 @@ function switchInstallPlatform() {
   select(document.documentElement.dataset.os === 'mac' ? 'mac' : 'win')
 }
 
+function openLinkedAnswer() {
+  const open = (hash) => {
+    const answer = hash.length > 1 ? document.getElementById(hash.slice(1)) : null
+    if (answer instanceof HTMLDetailsElement) {
+      answer.open = true
+    }
+  }
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', () => open(link.hash))
+  })
+  open(window.location.hash)
+}
+
 revealOnScroll()
 followStorySteps()
 convertInLoop()
 tintAppbarOnScroll()
 tiltWithPointer()
 switchInstallPlatform()
+openLinkedAnswer()

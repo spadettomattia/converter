@@ -567,7 +567,7 @@
             <div>
               <span class="num">03</span>
               <h3>Se il Mac ti avvisa, va bene così</h3>
-              <p>Al primo avvio può dire che non riesce a verificare l'app: succede perché Converti non è ancora firmata da Apple. Premi <span class="key">Fine</span>, apri <b>Impostazioni di Sistema › Privacy e sicurezza</b>, scorri in basso e premi <span class="key">Apri comunque</span>. L'avviso non compare più.</p>
+              <p>Al primo avvio può dire che non riesce a verificare l'app: succede perché Converti non è ancora firmata da Apple. Premi <span class="key">Fine</span>, apri <b>Impostazioni di Sistema › Privacy e sicurezza</b>, scorri in basso e premi <span class="key">Apri comunque</span>. L'avviso torna solo quando installi una nuova versione. Ti chiede anche una password? <a href="#portachiavi">Ecco perché</a>.</p>
             </div>
           </li>
         </ol>
@@ -591,7 +591,11 @@
             <summary>Funziona su Mac o sul telefono?<svg class="ico"><use href="#i-chev" /></svg></summary>
             <p>Funziona sui computer con Windows 10 o 11 e sui Mac con macOS 12 o successivo. Sul telefono no.</p>
           </details>
-          <details class="reveal" style="--i: 3">
+          <details class="reveal" style="--i: 3" id="portachiavi">
+            <summary>Perché il Mac mi chiede la password per «Converti Safe Storage»?<svg class="ico"><use href="#i-chev" /></svg></summary>
+            <p>È normale, può succedere dopo un aggiornamento. Converti tiene cifrati gli accessi a Google Drive e alla posta con una chiave custodita nel <b>Portachiavi</b> del Mac, e il Mac vuole sapere se la nuova versione può usarla. Scrivi la password con cui accedi al Mac e premi <b>Consenti sempre</b>: per quella versione non te lo chiede più. La password la chiede macOS, Converti non la vede.</p>
+          </details>
+          <details class="reveal" style="--i: 4">
             <summary>Le mie email finiscono da qualche parte?<svg class="ico"><use href="#i-chev" /></svg></summary>
             <p>Converti lavora sul tuo computer: i documenti vanno su Google Drive solo quando premi tu il pulsante. Trovi tutti i dettagli nell'<a href="privacy.html">informativa sulla privacy</a>.</p>
           </details>

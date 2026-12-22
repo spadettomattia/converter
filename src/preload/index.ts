@@ -43,6 +43,7 @@ const api: RendererApi = {
   openMailboxMessage: (entryId) => ipcRenderer.invoke(IPC_CHANNELS.mailboxOpen, { entryId }),
   getMailboxContacts: () => ipcRenderer.invoke(IPC_CHANNELS.mailboxContacts),
   getUpdateState: () => ipcRenderer.invoke(IPC_CHANNELS.updateState),
+  downloadUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateDownload),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.updateInstall),
   listTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.templatesList),
   importTemplate: () => ipcRenderer.invoke(IPC_CHANNELS.templatesImport),
@@ -58,6 +59,17 @@ const api: RendererApi = {
   clearActivity: () => ipcRenderer.invoke(IPC_CHANNELS.activityClear),
   setTheme: (mode) => ipcRenderer.invoke(IPC_CHANNELS.themeSet, mode),
   dimTitleBar: (dimmed) => ipcRenderer.invoke(IPC_CHANNELS.titleBarDim, dimmed),
+  onUpdateProgress: (listener) => {
+    const handler = (_event: unknown, payload: unknown): void => {
+      if (typeof payload === 'number') {
+        listener(payload)
+      }
+    }
+    ipcRenderer.on(IPC_CHANNELS.updateProgress, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.updateProgress, handler)
+    }
+  },
   onUpdateReady: (listener) => {
     const handler = (_event: unknown, payload: unknown): void => {
       const info = parseUpdateReadyInfo(payload)

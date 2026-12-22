@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   UPDATE_CHECK_INTERVAL_MS,
+  UPDATE_RETRY_MS,
   createUpdateService,
   type AppUpdater,
+  type ManualDelivery,
   type UpdateServiceDeps
 } from './auto-update'
 
@@ -78,17 +80,19 @@ describe('createUpdateService', () => {
     expect(UPDATE_CHECK_INTERVAL_MS).toBe(4 * 60 * 60 * 1000)
   })
 
-  it('does not start a second schedule when started twice', () => {
+  it('checks again when the window opens again, on the same schedule', () => {
     const { updater, service } = setup()
 
     service.start()
     service.start()
-    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
-
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+    expect(updater.listenerCount('update-downloaded')).toBe(1)
+
+    vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(3)
   })
 
-  it('logs a rejected check and keeps checking', async () => {
+  it('logs a rejected check and tries again soon, once', async () => {
     const { updater, logError, service } = setup()
     const failure = new Error('offline')
     updater.checkForUpdates.mockRejectedValueOnce(failure)
@@ -97,8 +101,21 @@ describe('createUpdateService', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(logError).toHaveBeenCalledWith(failure)
 
-    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS)
+    await vi.advanceTimersByTimeAsync(UPDATE_RETRY_MS)
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(UPDATE_RETRY_MS * 3)
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not try again after stop', async () => {
+    const { updater, service } = setup()
+    updater.checkForUpdates.mockRejectedValueOnce(new Error('offline'))
+    service.start()
+    service.stop()
+
+    await vi.advanceTimersByTimeAsync(UPDATE_RETRY_MS)
+
+    expect(updater.checkForUpdates).toHaveBeenCalledTimes(1)
   })
 
   it('logs a synchronous failure of the check', () => {
@@ -181,20 +198,32 @@ describe('createUpdateService', () => {
   })
 
   describe('with manual download', () => {
-    function setupManual(): Harness & { readonly openDownloadPage: ReturnType<typeof vi.fn> } {
+    const DMG_PATH = '/updates/Converti-1.4.0-mac-arm64.dmg'
+    const release = (version: string): object => ({
+      version,
+      files: [{ url: `Converti-${version}-mac-arm64.dmg`, sha512: `${'A'.repeat(86)}==`, size: 10 }]
+    })
+
+    function setupManual(): Harness & { readonly manual: ManualDelivery } {
       const updater = new FakeUpdater()
       const notifyReady = vi.fn<UpdateServiceDeps['notifyReady']>()
       const logError = vi.fn<UpdateServiceDeps['logError']>()
-      const openDownloadPage = vi.fn()
+      const manual: ManualDelivery = {
+        arch: 'arm64',
+        installer: { clean: vi.fn(async () => undefined), download: vi.fn(async () => DMG_PATH) },
+        notifyProgress: vi.fn(),
+        openInstaller: vi.fn(async () => undefined),
+        openDownloadPage: vi.fn(async () => undefined),
+        quit: vi.fn()
+      }
       const service = createUpdateService({
         isPackaged: true,
         updater,
-        delivery: 'download',
-        openDownloadPage,
+        manual,
         notifyReady,
         logError
       })
-      return { updater, notifyReady, logError, service, openDownloadPage }
+      return { updater, notifyReady, logError, service, manual }
     }
 
     it('only checks, without downloading or installing on quit', () => {
@@ -217,24 +246,70 @@ describe('createUpdateService', () => {
       expect(service.getState()).toEqual({ readyVersion: '1.4.0', delivery: 'download' })
     })
 
-    it('opens the download page instead of installing', () => {
-      const { updater, service, openDownloadPage } = setupManual()
+    it('downloads the installer once, then opens it and quits', async () => {
+      const { updater, service, manual } = setupManual()
       service.start()
-      updater.emit('update-available', { version: '1.4.0' })
+      updater.emit('update-available', release('1.4.0'))
 
-      service.install()
+      expect(await Promise.all([service.download(), service.download()])).toEqual([
+        { ok: true },
+        { ok: true }
+      ])
+      expect(await service.download()).toEqual({ ok: true })
+      expect(manual.installer.download).toHaveBeenCalledTimes(1)
+      expect(manual.quit).not.toHaveBeenCalled()
 
-      expect(openDownloadPage).toHaveBeenCalledTimes(1)
+      await service.install()
+
+      expect(manual.openInstaller).toHaveBeenCalledWith(DMG_PATH)
+      expect(manual.quit).toHaveBeenCalledTimes(1)
       expect(updater.quitAndInstall).not.toHaveBeenCalled()
     })
 
-    it('does not open the download page before an update is found', () => {
-      const { service, openDownloadPage } = setupManual()
+    it('downloads again when a newer version comes out', async () => {
+      const { updater, service, manual } = setupManual()
+      service.start()
+      updater.emit('update-available', release('1.4.0'))
+      await service.download()
+      updater.emit('update-available', release('1.5.0'))
+      await service.download()
+
+      expect(manual.installer.download).toHaveBeenCalledTimes(2)
+    })
+
+    it('stays open when the installer cannot be opened', async () => {
+      const { updater, service, manual } = setupManual()
+      vi.mocked(manual.openInstaller).mockRejectedValueOnce(new Error('damaged'))
+      service.start()
+      updater.emit('update-available', release('1.4.0'))
+      await service.download()
+
+      await expect(service.install()).rejects.toThrow('damaged')
+      expect(manual.quit).not.toHaveBeenCalled()
+    })
+
+    it('opens the download page when the installer could not be downloaded', async () => {
+      const { updater, service, manual, logError } = setupManual()
+      vi.mocked(manual.installer.download).mockRejectedValueOnce(new Error('offline'))
+      service.start()
+      updater.emit('update-available', release('1.4.0'))
+
+      expect(await service.download()).toEqual({ ok: false })
+      expect(logError).toHaveBeenCalled()
+      await service.install()
+
+      expect(manual.openDownloadPage).toHaveBeenCalledTimes(1)
+      expect(manual.quit).not.toHaveBeenCalled()
+    })
+
+    it('does nothing before an update is found', async () => {
+      const { service, manual } = setupManual()
       service.start()
 
-      service.install()
+      expect(await service.download()).toEqual({ ok: false })
+      await service.install()
 
-      expect(openDownloadPage).not.toHaveBeenCalled()
+      expect(manual.openDownloadPage).not.toHaveBeenCalled()
     })
   })
 })

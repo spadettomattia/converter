@@ -155,6 +155,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     getUpdateState: vi
       .fn<RendererApi['getUpdateState']>()
       .mockResolvedValue({ readyVersion: null }),
+    downloadUpdate: vi.fn<RendererApi['downloadUpdate']>().mockResolvedValue({ ok: true }),
     installUpdate: vi.fn<RendererApi['installUpdate']>().mockResolvedValue(undefined),
     listTemplates: vi
       .fn<RendererApi['listTemplates']>()
@@ -184,6 +185,7 @@ export function installMockApi(overrides: Partial<RendererApi> = {}): MockApi {
     previewTemplate: vi
       .fn<RendererApi['previewTemplate']>()
       .mockResolvedValue({ ok: false, reason: 'missing' }),
+    onUpdateProgress: vi.fn<RendererApi['onUpdateProgress']>().mockReturnValue(() => undefined),
     onUpdateReady: vi.fn<RendererApi['onUpdateReady']>().mockReturnValue(() => undefined),
     listActivity: vi.fn<RendererApi['listActivity']>().mockResolvedValue({ ok: true, entries: [] }),
     clearActivity: vi.fn<RendererApi['clearActivity']>().mockResolvedValue(undefined),

@@ -1,4 +1,9 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  _electron as electron,
+  type ElectronApplication,
+  type Locator,
+  type Page
+} from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { PDFDocument } from 'pdf-lib'
@@ -141,4 +146,21 @@ export async function stubDrive(app: ElectronApplication, documentPdf: Uint8Arra
     },
     { drive: FAKE_DRIVE, pdf: Array.from(documentPdf) }
   )
+}
+
+// The system moves the window from drag areas whatever is painted above them, and Playwright
+// clicks skip that step: the last element in document order with an app-region decides.
+export async function isInDragArea(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    const x = left + width / 2
+    const y = top + height / 2
+    const regions = [...document.querySelectorAll('*')].flatMap((candidate) => {
+      const region = getComputedStyle(candidate).getPropertyValue('-webkit-app-region')
+      const box = candidate.getBoundingClientRect()
+      const covers = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+      return covers && (region === 'drag' || region === 'no-drag') ? [region] : []
+    })
+    return regions.at(-1) === 'drag'
+  })
 }

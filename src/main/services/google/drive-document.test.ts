@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { DOCX_MIME_TYPE } from '../../../shared/drive-document-kind'
 import {
-  DOCX_MIME_TYPE,
   DocumentRejectedError,
   MAX_DRIVE_DOCUMENT_BYTES,
   readDriveDocument
@@ -65,6 +65,12 @@ describe('readDriveDocument', () => {
     const document = await readDriveDocument(api, FILE_ID)
 
     expect(document).toMatchObject({ kind: 'docx', folder: null, email: null })
+  })
+
+  it('reads a PDF attachment that the email labelled as a generic file', async () => {
+    const { api } = filesApi({ ...PDF_FILE, mimeType: 'application/octet-stream' })
+
+    expect(await readDriveDocument(api, FILE_ID)).toMatchObject({ kind: 'pdf' })
   })
 
   it('refuses a file that is neither a PDF nor a Word document', async () => {

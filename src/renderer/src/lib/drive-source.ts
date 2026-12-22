@@ -3,15 +3,6 @@ import type { DriveDocument } from '@shared/ipc'
 
 import { formatDateTime, formatSenderName } from '@renderer/lib/format'
 
-const FILLABLE_MIME_TYPES: ReadonlyArray<string> = [
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-]
-
-export function isFillableDocument(mimeType: string): boolean {
-  return FILLABLE_MIME_TYPES.includes(mimeType)
-}
-
 export type SourceText = { readonly html: string; readonly text: string }
 
 export function sourceDocument(document: DriveDocument, content: SourceText): EmailDocument {

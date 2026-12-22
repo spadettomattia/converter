@@ -42,7 +42,7 @@ type DocumentFailure = Extract<DriveDocumentResult, { ok: false }>['reason']
 const DOCUMENT_MESSAGES: Readonly<Partial<Record<DocumentFailure, string>>> = {
   'access-denied': 'Non hai il permesso di aprire questo documento.',
   'not-found': 'Questo documento non è più su Drive.',
-  unsupported: 'Si possono compilare moduli solo da documenti PDF o Word.',
+  unsupported: 'Si possono compilare moduli solo da documenti PDF o Word (.docx).',
   'too-large': 'Il documento è troppo grande da aprire qui.',
   unreadable: 'Non riesco a leggere questo documento.',
   invalid: 'Apri di nuovo la cartella e riprova.'
@@ -54,7 +54,8 @@ export function documentMessage(reason: DocumentFailure): string {
 
 const PREVIEW_MESSAGES: Readonly<Partial<Record<DocumentFailure, string>>> = {
   ...DOCUMENT_MESSAGES,
-  unsupported: 'Qui si vedono solo i documenti PDF e Word: per questo file premi Apri in Drive.'
+  unsupported:
+    'Qui si vedono solo i documenti PDF e Word (.docx): per questo file premi Apri in Drive.'
 }
 
 export function previewMessage(reason: DocumentFailure): string {

@@ -34,6 +34,8 @@ export const IPC_CHANNELS = {
   openListedEml: 'eml:open-listed',
   updateReady: 'update:ready',
   updateState: 'update:state',
+  updateDownload: 'update:download',
+  updateProgress: 'update:progress',
   updateInstall: 'update:install',
   mailboxStatus: 'mailbox:status',
   mailboxConnect: 'mailbox:connect',

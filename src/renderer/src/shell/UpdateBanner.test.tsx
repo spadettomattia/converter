@@ -1,5 +1,5 @@
 import { SUITE_NAME } from '@renderer/shell/brand'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { UpdateBanner } from './UpdateBanner'
@@ -16,19 +16,55 @@ describe('UpdateBanner', () => {
     expect(screen.getByTestId('update-install')).toHaveTextContent('Riavvia e aggiorna')
   })
 
-  it('asks to download the update by hand when it cannot install itself', async () => {
-    const api = installMockApi()
-    render(<UpdateBanner version="1.4.0" delivery="download" onDismiss={vi.fn()} />)
+  describe('when the app cannot install the update by itself', () => {
+    it('downloads the update, shows the progress and then opens it', async () => {
+      let finish: (result: { ok: boolean }) => void = () => undefined
+      let progress: (fraction: number) => void = () => undefined
+      const api = installMockApi({
+        downloadUpdate: vi.fn().mockReturnValue(new Promise((done) => (finish = done))),
+        onUpdateProgress: vi.fn((listener: typeof progress) => {
+          progress = listener
+          return () => undefined
+        })
+      })
+      render(<UpdateBanner version="1.4.0" delivery="download" onDismiss={vi.fn()} />)
 
-    const banner = screen.getByTestId('update-banner')
-    expect(banner).toHaveTextContent(`È disponibile una nuova versione di ${SUITE_NAME} (1.4.0).`)
-    expect(banner).toHaveTextContent("Scaricala e sostituisci l'app nella cartella Applicazioni.")
-    expect(screen.getByTestId('update-install')).toHaveTextContent('Scarica')
+      expect(screen.getByTestId('update-banner')).toHaveTextContent(
+        `È disponibile una nuova versione di ${SUITE_NAME} (1.4.0).`
+      )
+      await userEvent.click(screen.getByTestId('update-download'))
+      act(() => progress(0.42))
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42')
+      expect(screen.queryByTestId('update-download')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByTestId('update-install'))
+      await act(async () => finish({ ok: true }))
+      expect(screen.getByTestId('update-banner')).toHaveTextContent('in Applicazioni')
+      expect(api.installUpdate).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByTestId('update-install'))
 
-    expect(api.installUpdate).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(screen.getByTestId('update-install')).toBeEnabled())
+      expect(api.installUpdate).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers to retry or to open the site when the download fails', async () => {
+      const api = installMockApi({ downloadUpdate: vi.fn().mockResolvedValue({ ok: false }) })
+      render(<UpdateBanner version="1.4.0" delivery="download" onDismiss={vi.fn()} />)
+
+      await userEvent.click(screen.getByTestId('update-download'))
+      expect(await screen.findByTestId('update-download')).toHaveTextContent('Riprova')
+      await userEvent.click(screen.getByTestId('update-open-page'))
+
+      expect(api.installUpdate).toHaveBeenCalledTimes(1)
+    })
+
+    it('says when the downloaded update cannot be opened', async () => {
+      installMockApi({ installUpdate: vi.fn().mockRejectedValue(new Error('x')) })
+      render(<UpdateBanner version="1.4.0" delivery="download" onDismiss={vi.fn()} />)
+
+      await userEvent.click(screen.getByTestId('update-download'))
+      await userEvent.click(await screen.findByTestId('update-install'))
+
+      expect(await screen.findByText(/Non sono riuscito ad aprirla/)).toBeVisible()
+    })
   })
 
   it('asks the main process to install and shows the pending state', async () => {

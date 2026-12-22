@@ -20,7 +20,7 @@ xattr -dr com.apple.quarantine /Applications/Converti.app
 
 Differenze rispetto a Windows:
 
-- **Aggiornamenti**: senza firma Apple l'app non può installarsi da sola. Quando esce una nuova versione compare un banner con il pulsante "Scarica", che apre la pagina della release.
+- **Aggiornamenti**: senza firma Apple l'app non può installarsi da sola. Quando esce una nuova versione compare un banner: con "Scarica" l'app scarica il DMG adatto al Mac e ne verifica il checksum, con "Installa" lo apre e si chiude, così basta trascinare Converti in Applicazioni.
 - **Formato .doc**: usa LibreOffice se installato in `/Applications`, altrimenti `textutil` di macOS (sempre presente, ma con una resa più semplice).
 - **Credenziali**: token di Drive e password della posta sono cifrati nel Portachiavi. Dopo un aggiornamento macOS può chiedere una volta il permesso di accedervi.
 

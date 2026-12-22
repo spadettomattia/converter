@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 
 import { IPC_CHANNELS } from '../../shared/ipc'
-import type { UpdateState } from '../../shared/update'
+import type { UpdateDownloadResult, UpdateState } from '../../shared/update'
 import type { UpdateService } from '../services/update/auto-update'
 import { createTrustedSenderCheck, type TrustedSenderConfig } from './trusted-sender'
 
@@ -10,6 +10,7 @@ export type UpdateHandlersConfig = TrustedSenderConfig & {
 }
 
 const NO_UPDATE: UpdateState = { readyVersion: null }
+const DOWNLOAD_REJECTED: UpdateDownloadResult = { ok: false }
 
 export function registerUpdateHandlers(config: UpdateHandlersConfig): void {
   const { service } = config
@@ -18,9 +19,12 @@ export function registerUpdateHandlers(config: UpdateHandlersConfig): void {
   ipcMain.handle(IPC_CHANNELS.updateState, (event) =>
     isTrusted(event) ? service.getState() : NO_UPDATE
   )
-  ipcMain.handle(IPC_CHANNELS.updateInstall, (event) => {
+  ipcMain.handle(IPC_CHANNELS.updateDownload, (event) =>
+    isTrusted(event) ? service.download() : DOWNLOAD_REJECTED
+  )
+  ipcMain.handle(IPC_CHANNELS.updateInstall, async (event) => {
     if (isTrusted(event)) {
-      service.install()
+      await service.install()
     }
   })
 }

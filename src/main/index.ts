@@ -1,5 +1,5 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { app, BrowserWindow, Menu, nativeTheme, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, net, session, shell } from 'electron'
 import { join } from 'node:path'
 import { autoUpdater } from 'electron-updater'
 
@@ -48,7 +48,8 @@ import {
 } from './services/attachments/open-attachment'
 import { createEmailStore } from './services/email-store'
 import { IPC_CHANNELS } from '../shared/ipc'
-import { createUpdateService } from './services/update/auto-update'
+import { createUpdateService, type ManualDelivery } from './services/update/auto-update'
+import { createMacInstaller } from './services/update/mac-installer'
 
 const WINDOW_WIDTH = 1100
 const WINDOW_HEIGHT = 760
@@ -59,6 +60,7 @@ const QUIT_CLEANUP_TIMEOUT_MS = 2_000
 const LEGACY_CLEANUP_TIMEOUT_MS = 2_000
 const USER_DATA_DIR_NAME = 'EML Converter'
 const RELEASES_URL = 'https://github.com/spadettomattia/converter/releases/latest'
+const UPDATES_DIR_NAME = 'updates'
 const IS_MAC = process.platform === 'darwin'
 
 if (!app.commandLine.hasSwitch('user-data-dir')) {
@@ -71,16 +73,36 @@ const rendererDevUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
 let mainWindow: BrowserWindow | null = null
 let titleBarSync: TitleBarSync | null = null
 
+function sendToWindow(channel: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload)
+  }
+}
+
+function macDelivery(): ManualDelivery {
+  return {
+    arch: process.arch === 'arm64' || app.runningUnderARM64Translation ? 'arm64' : 'x64',
+    installer: createMacInstaller({
+      dir: join(app.getPath('userData'), UPDATES_DIR_NAME),
+      fetch: (url, init) => net.fetch(url, init)
+    }),
+    notifyProgress: (fraction) => sendToWindow(IPC_CHANNELS.updateProgress, fraction),
+    openInstaller: async (path) => {
+      const failure = await shell.openPath(path)
+      if (failure !== '') {
+        throw new Error(failure)
+      }
+    },
+    openDownloadPage: () => shell.openExternal(RELEASES_URL),
+    quit: () => app.quit()
+  }
+}
+
 const updateService = createUpdateService({
   isPackaged: app.isPackaged,
   updater: autoUpdater,
-  delivery: IS_MAC ? 'download' : 'install',
-  openDownloadPage: () => void shell.openExternal(RELEASES_URL),
-  notifyReady: (info) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(IPC_CHANNELS.updateReady, info)
-    }
-  },
+  manual: IS_MAC ? macDelivery() : undefined,
+  notifyReady: (info) => sendToWindow(IPC_CHANNELS.updateReady, info),
   logError: (error) => logSafeError('Update check failed', error)
 })
 

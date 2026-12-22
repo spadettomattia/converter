@@ -58,7 +58,7 @@ import type {
   TemplateSaveRequest,
   TemplateSaveResult
 } from './template'
-import type { UpdateReadyInfo, UpdateState } from './update'
+import type { UpdateDownloadResult, UpdateReadyInfo, UpdateState } from './update'
 
 export interface RendererApi {
   parseEmlFiles(files: ReadonlyArray<EmlFileEntry>): Promise<EmlParseResult[]>
@@ -98,6 +98,7 @@ export interface RendererApi {
   openMailboxMessage(entryId: string): Promise<EmlParseResult>
   getMailboxContacts(): Promise<MailboxContactsResult>
   getUpdateState(): Promise<UpdateState>
+  downloadUpdate(): Promise<UpdateDownloadResult>
   installUpdate(): Promise<void>
   listTemplates(): Promise<TemplateListResult>
   importTemplate(): Promise<TemplateImportResult>
@@ -113,5 +114,6 @@ export interface RendererApi {
   clearActivity(): Promise<void>
   setTheme(mode: ThemeMode): Promise<void>
   dimTitleBar(dimmed: boolean): Promise<void>
+  onUpdateProgress(listener: (fraction: number) => void): () => void
   onUpdateReady(listener: (info: UpdateReadyInfo) => void): () => void
 }

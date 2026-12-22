@@ -30,7 +30,8 @@ function setup(readyVersion: string | null): { service: UpdateService } {
     start: vi.fn(),
     stop: vi.fn(),
     getState: vi.fn(() => ({ readyVersion })),
-    install: vi.fn()
+    download: vi.fn(async () => ({ ok: true })),
+    install: vi.fn(async () => undefined)
   }
   registerUpdateHandlers({
     service,
@@ -61,6 +62,16 @@ describe('registerUpdateHandlers', () => {
       readyVersion: null
     })
     expect(service.getState).not.toHaveBeenCalled()
+  })
+
+  it('downloads only for a trusted sender', async () => {
+    const { service } = setup('2.0.0')
+
+    expect(await handlerFor(IPC_CHANNELS.updateDownload)(event('https://evil.test/'))).toEqual({
+      ok: false
+    })
+    expect(service.download).not.toHaveBeenCalled()
+    expect(await handlerFor(IPC_CHANNELS.updateDownload)(event(TRUSTED_URL))).toEqual({ ok: true })
   })
 
   it('installs for a trusted sender', () => {

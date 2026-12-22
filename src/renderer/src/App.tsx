@@ -46,6 +46,7 @@ function App(): React.JSX.Element {
             <TitleBar />
             {readyUpdate !== null && !updateDismissed && (
               <UpdateBanner
+                key={readyUpdate.version}
                 version={readyUpdate.version}
                 delivery={readyUpdate.delivery}
                 onDismiss={() => setUpdateDismissed(true)}

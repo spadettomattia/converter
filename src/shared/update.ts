@@ -1,13 +1,13 @@
 /**
- * `install`: the update is downloaded and installs on restart.
- * `download`: the user downloads it by hand (macOS builds are not signed, so they cannot self-update).
+ * Without a delivery the update is already downloaded and installs on restart. With `download` the
+ * user starts the download and replaces the app: macOS builds are not signed and cannot self-update.
  */
-export type UpdateDelivery = 'install' | 'download'
-
 export type UpdateReadyInfo = {
   readonly version: string
   readonly delivery?: 'download'
 }
+
+export type UpdateDownloadResult = { readonly ok: boolean }
 
 export type UpdateState = {
   readonly readyVersion: string | null

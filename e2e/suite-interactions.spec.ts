@@ -7,6 +7,7 @@ import {
   dropEml,
   EML_FIXTURE_SUBJECT,
   FAKE_DRIVE,
+  isInDragArea,
   launchApp,
   stubDrive,
   stubOpenDialog,
@@ -147,4 +148,14 @@ test('goes back across apps with the labelled back button and through each app h
   await expect(page.getByTestId('nav-templates')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByTestId('templates-import')).toBeVisible()
   await expect(page.getByTestId('nav-forward')).toHaveCount(0)
+})
+
+test('the close button of a Drive document stays out of the window drag area', async () => {
+  await page.getByTestId('nav-drive').click()
+  await openClientiOnDrive()
+  await page.getByTestId(`explorer-file-${FAKE_DRIVE.fileId}`).click()
+  const close = page.getByTestId('document-frame-close')
+  await expect(close).toBeVisible()
+
+  expect(await isInDragArea(close)).toBe(false)
 })

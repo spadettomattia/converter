@@ -178,6 +178,13 @@
   }
 }
 
+/* Drag areas take the clicks of whatever is painted above them, so on macOS the
+   dialogs and menus that overlap the top app bar have to opt out. */
+[role='dialog'],
+[data-radix-popper-content-wrapper] {
+  -webkit-app-region: no-drag;
+}
+
 @utility border-hairline {
   border-width: var(--hairline);
 }

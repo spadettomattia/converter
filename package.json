@@ -31,7 +31,7 @@
     "@electron-toolkit/tsconfig": "^2.0.0",
     "@electron-toolkit/utils": "^4.0.0",
     "@electron/asar": "^4.3.4",
-    "@fontsource/google-sans": "^5.3.5",
+    "@fontsource/google-sans": "^6.0.1",
     "@googleapis/drive": "^27.1.0",
     "@playwright/test": "^1.66.1",
     "@radix-ui/react-checkbox": "^1.4.6",
